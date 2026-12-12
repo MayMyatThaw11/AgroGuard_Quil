@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Search, Play, Satellite, ShieldCheck, Columns, Globe, GitFork, BookOpen, Compass, Tractor, SlidersHorizontal, Terminal, LayoutGrid, Map, Workflow, Sprout } from 'lucide-react';
+import { Search, Play, Satellite, ShieldCheck, Columns, GitFork, BookOpen, Compass, Tractor, SlidersHorizontal, Terminal, LayoutGrid, Map, Workflow, Sprout } from 'lucide-react';
 import type { AseanPreset } from '../types';
 
 interface CommandPaletteProps {
@@ -43,7 +43,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = props => {
     { title: 'Load example data', icon: Satellite, run: props.onFetchSatellite },
     { title: 'Apply example input fix', icon: ShieldCheck, run: props.onFixLint },
     { title: props.isSplitView ? 'Focus one panel' : 'Split code and canvas', icon: Columns, run: props.onToggleSplit },
-    { title: 'Open field canvas', icon: Globe, run: () => props.onSetActiveView('spatial') },
     { title: 'Open FastMCP edge actuators', icon: Satellite, run: () => props.onSetActiveView('mcp') },
     { title: 'Open decision ledger', icon: GitFork, run: () => props.onSetActiveView('ledger') },
     { title: 'Open parcel editor', icon: BookOpen, run: () => props.onSetActiveView('editor') },

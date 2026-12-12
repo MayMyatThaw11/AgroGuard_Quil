@@ -6,7 +6,6 @@ import { ActivityBar, type ActivityDestination } from './components/ActivityBar'
 import { Sidebar } from './components/Sidebar';
 import { CodeEditor } from './components/CodeEditor';
 import { FieldScenePanel } from './components/scene/FieldScenePanel';
-import { SpatialCanvas } from './components/SpatialCanvas';
 import type { LayerId } from './components/scene/FieldScene';
 import { StatusBar } from './components/StatusBar';
 import { WorkflowDAG } from './components/WorkflowDAG';
@@ -27,7 +26,7 @@ import { AgronomyView } from './components/agronomy/AgronomyView';
 const FarmMapView = lazy(() => import('./components/farmmap/FarmMapView').then((module) => ({ default: module.FarmMapView })));
 const TwinWorkspace = lazy(() => import('./components/twin/TwinWorkspace').then((module) => ({ default: module.TwinWorkspace })));
 import { REAL_WORLD_EARTH_PARCELS } from './lib/googleEarth';
-import { readView, writeView } from './lib/viewMemory';
+import { DEFAULT_VIEW } from './lib/viewMemory';
 import { DEMO_FARM_ID, INITIAL_AI_AGENTS } from './lib/agents/agentSystem';
 import { deriveReplayMetrics, SEASON_DAYS } from './lib/metrics';
 import { buildRecordHash } from './lib/hash';
@@ -37,21 +36,12 @@ import { notifyParent, planToken, runBlock, type RunBlock } from './lib/quota';
 import { RunLocked } from './components/RunLocked';
 import { ChevronRight, ChevronLeft } from 'lucide-react';
 
-function tabStorage() {
-  try {
-    return window.sessionStorage;
-  } catch {
-    return null;
-  }
-}
 
 export const App: React.FC = () => {
   const { theme, toggle: toggleTheme } = useTheme();
   const [activePreset, setActivePreset] = useState<AseanPreset>(ASEAN_PRESETS[0]);
-  // Farm Simulation opens on the 3D farm model; every other view is one click away.
-  const [remembered] = useState(() => readView(tabStorage()));
-  const [activeDestination, setActiveDestination] = useState<ActivityDestination>(remembered.destination);
-  const [activeView, setActiveView] = useState<string>(remembered.view);
+  const [activeDestination, setActiveDestination] = useState<ActivityDestination>(DEFAULT_VIEW.destination);
+  const [activeView, setActiveView] = useState<string>(DEFAULT_VIEW.view);
   const [activeFile, setActiveFile] = useState<string>('field_01_paddy.agri');
   const [currentDay, setCurrentDay] = useState<number>(42);
   const [isSimulating, setIsSimulating] = useState<boolean>(false);
@@ -93,9 +83,6 @@ export const App: React.FC = () => {
   const [connection, setConnection] = useState<'offline' | 'connecting' | 'online'>('connecting');
   const [dataFreshness, setDataFreshness] = useState<string | null>(null);
 
-  useEffect(() => {
-    writeView(tabStorage(), { view: activeView, destination: activeDestination });
-  }, [activeView, activeDestination]);
 
   useEffect(() => {
     let alive = true;
@@ -273,19 +260,27 @@ export const App: React.FC = () => {
   };
 
   const handleSelectDestination = (dest: ActivityDestination) => {
+    if (dest === 'operations' || dest === 'spatial') {
+      setActiveDestination('operations');
+      setActiveView('farm-map');
+      setSidebarOpen(false);
+      return;
+    }
     if (activeDestination === dest) {
       setSidebarOpen(open => !open);
     } else {
       setActiveDestination(dest);
-      setSidebarOpen(dest !== 'spatial' && dest !== 'operations' && dest !== 'agronomy');
-      if (dest === 'operations') setActiveView('farm-map');
-      else if (dest === 'agronomy') setActiveView('agronomy');
-      else if (dest === 'spatial') setActiveView('spatial');
+      setSidebarOpen(dest !== 'agronomy');
+      if (dest === 'agronomy') setActiveView('agronomy');
       else if (dest === 'workflows') setActiveView('workflow');
       else if (dest === 'agents') setActiveView('agents');
       else if (dest === 'knowledge') setActiveView('vault');
       else if (dest === 'explorer') setActiveView('editor');
-      else if (dest === 'tests') setActiveView('spatial');
+      else if (dest === 'tests') {
+        setActiveView('editor');
+        setOutputDrawerTab('tests');
+        setOutputDrawerOpen(true);
+      }
     }
   };
 
@@ -473,7 +468,7 @@ export const App: React.FC = () => {
             onSelectFile={(file: string) => {
               setActiveFile(file);
               setIsSplitView(false);
-              setActiveView(file.endsWith('.md') ? 'vault' : file.endsWith('.geojson') ? 'spatial' : 'editor');
+              setActiveView(file.endsWith('.md') ? 'vault' : file.endsWith('.geojson') ? 'farm-map' : 'editor');
             }}
             hasLintError={hasLintError}
             onFixLint={handleFixLint}
@@ -519,18 +514,6 @@ export const App: React.FC = () => {
                 />
               )}
 
-              {(showSplitEditor || activeView === 'spatial' || activeView === 'presets') && (
-                <SpatialCanvas
-                  activePreset={activePreset}
-                  onSelectPreset={handleSelectPreset}
-                  currentDay={currentDay}
-                  onSelectDay={setCurrentDay}
-                  isSimulating={isSimulating}
-                  onToggleSimulate={handleToggleSimulate}
-                  mcpValveOpen={mcpValveOpen}
-                  sluiceGateHeight={sluiceGateHeight}
-                />
-              )}
 
               {activeView === 'ops' && (
                 <FarmOpsView
@@ -544,7 +527,7 @@ export const App: React.FC = () => {
               )}
               {activeView === 'agronomy' && <AgronomyView />}
               {activeView === 'paddy-settings' && <PaddySettingsView onBack={() => returnToOperations()} />}
-              {activeView === 'farm-map' && (
+              {(showSplitEditor || ['farm-map','spatial','presets'].includes(activeView)) && (
                 <Suspense fallback={<div className="aq-root aq-farmmap-loading" role="status">Loading the farm map</div>}>
                   <FarmMapView
                     focus={mapFocus}

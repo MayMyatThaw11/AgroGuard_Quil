@@ -238,9 +238,9 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
     [ownFarms, openView],
   );
   openRef.current = (target) => {
-    if (tracing || farmView || !target) return;
+    if (tracing || route || !target || farmView) return;
     if (target.kind === 'farm') openView(fromExample(data.farmById[target.id], target.field ?? null));
-    else if (target.kind === 'own') openOwn(target.farm, null);
+    else if (target.kind === 'own') openOwn(target.farm, target.parcel ?? null);
   };
   const pickTarget = useFarmMapPick({ engine, selectionRef, onSelection: setSelection, onDismissRoute: planner.dismiss, ownCentre, siteCentre });
   const pick = useCallback(
@@ -278,7 +278,10 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
   }, [pick, tracing]);
 
   const pickSearch = (result: SearchResult) => {
-    if (result.kind === 'farm') pick({ kind: 'farm', id: result.id });
+    if (result.kind === 'farm') {
+      pick({ kind: 'farm', id: result.id });
+      openRef.current({ kind: 'farm', id: result.id });
+    }
     else if (result.kind === 'place') pick({ kind: 'place', id: result.id });
     else if (result.kind === 'coord') {
       pick({ kind: 'coord', lat: result.lat, lon: result.lon });
@@ -562,7 +565,7 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
       {farm && !route && !farmView ? (
         <FarmSelectionBar farm={farm} leftOpen={panels.left} rightOpen={panels.right} onOpenField={onOpenOps} onRoute={planner.open} onSell={marketOn ? () => setMarketFarm(farm) : undefined} onClear={() => pick(null)} />
       ) : null}
-      {season ? (
+      {season && (!farmView || season.farmId === farmView.id) ? (
         <SeasonTimeline
           run={season.run}
           parcelId={season.parcelId}
@@ -583,6 +586,7 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
       ) : null}
       {farmView ? (
         <FarmView
+          key={farmView.kind + farmView.id + (farmView.selectedId ?? '')}
           target={farmView}
           season={season && season.farmId === farmView.id ? { run: season.run, year: season.year, day: playback.day, parcelId: season.parcelId } : null}
           capture={capture}

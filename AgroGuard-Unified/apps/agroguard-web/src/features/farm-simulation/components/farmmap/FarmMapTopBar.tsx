@@ -1,3 +1,4 @@
+import { FarmMark } from '../FarmMark';
 import React from 'react';
 import { Keyboard, LayoutGrid, Route } from 'lucide-react';
 import { AqBadge, AqButton, AqIconButton } from '../aq/aqPrimitives.tsx';
@@ -31,7 +32,7 @@ export const FarmMapTopBar: React.FC<FarmMapTopBarProps> = ({ view, farms, canRo
   return (
   <header className="aq-fm-top">
     <div className="aq-fm-title">
-      <h1 className="aq-fm-title-text">{t('farmMap.title')}</h1>
+      <FarmMark name="operations" /><h1 className="aq-fm-title-text">{t('farmMap.title')}</h1>
       <AqBadge>{t('farmMap.top.farms', { n: farms.toLocaleString(activeLocale()) })}</AqBadge>
       <AqBadge tone="warning">{t('farmMap.top.illustrative')}</AqBadge>
     </div>

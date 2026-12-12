@@ -107,7 +107,7 @@ function onClick(ctx: EngineContext, event: MapMouseEvent) {
     return;
   }
   if (layer === 'mill-fill' || layer === 'mill-point') cb.onSelect({ kind: 'mill', id: text(p, 'id') });
-  else if (layer === 'own-fill' || layer === 'own-point') cb.onSelect({ kind: 'own', farm: text(p, 'farm') });
+  else if (layer === 'own-fill' || layer === 'own-point') cb.onSelect({ kind: 'own', farm: text(p, 'farm'), parcel: text(p, 'parcel') || undefined });
   else if (layer === 'farm-pins') cb.onSelect({ kind: 'farm', id: text(p, 'id') });
   else if (layer === 'paddies' || layer === 'crops') cb.onSelect({ kind: 'farm', id: text(p, 'farm'), field: text(p, 'id') });
   else cb.onSelect({ kind: 'poi', id: text(p, 'id') });
