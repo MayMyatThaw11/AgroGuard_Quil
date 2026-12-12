@@ -10,6 +10,7 @@ export type LatLon = readonly [number, number];
 export interface TargetField {
   id: string;
   ring: LatLon[];
+  sensors?: Record<string,string>;
   crop: string | null;
   stage: string | null;
 }
@@ -23,6 +24,7 @@ export interface FarmTarget {
   bbox: BBox;
   selectedId: string | null;
   outline: string | null;
+  farmSensors?: Record<string,string>;
 }
 
 const MIN_HALF_DEG = 0.0005;
@@ -50,7 +52,7 @@ export function fromExample(farm: Farm, fieldId: string | null = null): FarmTarg
 export function fromOwn(farmId: string, spec: ContractSpec, parcelId: string | null = null): FarmTarget | null {
   const fields: TargetField[] = spec.parcels
     .filter((p) => (p.boundary?.length ?? 0) >= 3)
-    .map((p) => ({ id: p.id, ring: (p.boundary ?? []).map(([lat, lon]): LatLon => [lat, lon]), crop: p.crop ?? null, stage: p.stage ?? null }));
+    .map((p) => ({ id: p.id, sensors: p.terms?.sensors, ring: (p.boundary ?? []).map(([lat, lon]): LatLon => [lat, lon]), crop: p.crop ?? null, stage: p.stage ?? null }));
   const points = fields.flatMap((f) => f.ring);
   const location = spec.farm.location;
   let centre: { lat: number; lon: number };
@@ -61,7 +63,7 @@ export function fromOwn(farmId: string, spec: ContractSpec, parcelId: string | n
   } else {
     return null;
   }
-  return { kind: 'own', id: farmId, label: spec.farm.name ?? farmId, fields, centre, bbox: bboxOf(points, centre), selectedId: parcelId, outline: null };
+  return { kind: 'own', farmSensors: spec.farm.terms?.sensors, id: farmId, label: spec.farm.name ?? farmId, fields, centre, bbox: bboxOf(points, centre), selectedId: parcelId, outline: null };
 }
 
 export function mainField(target: FarmTarget): TargetField | null {

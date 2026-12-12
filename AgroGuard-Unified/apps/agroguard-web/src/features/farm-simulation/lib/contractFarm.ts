@@ -3,6 +3,7 @@ import { ApiError } from './apiError.ts';
 import { METERS_PER_UNIT } from './ground/groundSpan.ts';
 
 export interface ContractParcel {
+  terms?: { sensors?: Record<string, string> };
   id: string;
   area_ha: number | null;
   crop?: string | null;
@@ -23,7 +24,7 @@ export interface ContractAsset {
 }
 
 export interface ContractSpec {
-  farm: { id: string | null; name: string | null; country: string | null; location: [number, number] | null; standard: string | null };
+  farm: { terms?: { sensors?: Record<string, string> }; id: string | null; name: string | null; country: string | null; location: [number, number] | null; standard: string | null };
   parcels: ContractParcel[];
   assets: ContractAsset[];
 }

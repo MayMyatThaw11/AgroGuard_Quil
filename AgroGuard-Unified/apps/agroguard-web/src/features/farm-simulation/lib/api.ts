@@ -704,6 +704,11 @@ export async function getRadar(farmId: string, days = 60) {
   return request<FarmRadar>(`/api/v1/agriquill/contracts/${encodeURIComponent(farmId)}/radar?days=${days}`);
 }
 
+export async function getDeviceReading(device: string, metric: string, signal: AbortSignal) {
+  const query = new URLSearchParams({device_id:device, metric});
+  return request<{reading: import('./farmview/fieldLab.ts').Reading | null}>(`/api/v1/agriquill/telemetry/latest?${query}`, { signal });
+}
+
 export async function getMonitoring(farmId: string) {
   return request<FarmMonitoring>(`/api/v1/agriquill/contracts/${encodeURIComponent(farmId)}/monitoring`);
 }
