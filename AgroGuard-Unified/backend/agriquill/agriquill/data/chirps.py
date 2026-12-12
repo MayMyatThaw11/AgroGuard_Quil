@@ -10,6 +10,7 @@ from typing import Any
 import httpx
 import numpy as np
 
+from .. import obs
 from ..cache import TTLCache
 from ..config import get_settings
 from ..store import RecordCache, log_fetch, missing, sha256, source_ref
@@ -19,14 +20,18 @@ HEADER_BYTES = 16384
 WORKERS = 6
 MAX_DAILY_DAYS = 92
 BASELINE = (1991, 2020)
+SPI_SCALES = (1, 3, 6)
+HARVEST_MONTHS = (11, 12, 1)
+HARVEST_RAIN_MM = 25.0
 SPI_SOURCE = "McKee, Doesken and Kleist (1993); WMO-No. 1090 SPI User Guide (2012)"
 _CACHE = RecordCache()
-_HOT = TTLCache()
+_HOT = TTLCache("chirps_hot")
 LISTING_TTL_S = 3600.0
 _TYPES = {3: ("H", 2), 4: ("I", 4), 12: ("d", 8), 16: ("Q", 8), 2: ("s", 1)}
 _TAGS = {
     256: "width",
     257: "height",
+    258: "bits",
     259: "compression",
     317: "predictor",
     322: "tile_w",
@@ -80,7 +85,7 @@ def lzw_decode(data: bytes) -> bytes:
     return bytes(out)
 
 
-def parse_header(head: bytes, fetch_more: Any = None) -> dict[str, Any]:
+def parse_header(head: bytes, fetch_more: Any = None, checks: bool = True) -> dict[str, Any]:
     if head[:2] == b"II":
         bo = "<"
     elif head[:2] == b"MM":
@@ -125,13 +130,15 @@ def parse_header(head: bytes, fetch_more: Any = None) -> dict[str, Any]:
     for need in ("width", "height", "tile_w", "tile_h", "tile_offsets", "tile_bytes"):
         if need not in tags:
             raise ChirpsError(f"missing TIFF tag {need}")
+    tags["byte_order"] = bo
+    if not checks:
+        return tags
     if tags.get("compression") not in (1, 5):
         raise ChirpsError(f"unsupported compression {tags.get('compression')}")
     if tags.get("predictor", 1) != 1:
         raise ChirpsError("unsupported predictor")
     if tags.get("sample_format") != 3:
         raise ChirpsError("expected float samples")
-    tags["byte_order"] = bo
     return tags
 
 
@@ -187,7 +194,13 @@ _CLIENT: list[httpx.Client] = []
 
 def _shared() -> httpx.Client:
     if not _CLIENT:
-        _CLIENT.append(httpx.Client(timeout=get_settings().http_timeout_s, follow_redirects=True))
+        _CLIENT.append(
+            httpx.Client(
+                timeout=get_settings().http_timeout_s,
+                follow_redirects=True,
+                transport=obs.TimedTransport("chirps"),
+            )
+        )
     return _CLIENT[0]
 
 
@@ -386,7 +399,10 @@ def statistics(series: list[dict[str, Any]]) -> dict[str, Any]:
         "baseline": f"{BASELINE[0]}-{BASELINE[1]}",
         "latest_period": latest["period"] if latest else None,
         "latest_percentile": None,
+        "spi1": None,
         "spi3": None,
+        "spi6": None,
+        "harvest_rain": None,
         "spi_source": SPI_SOURCE,
     }
     if latest is None:
@@ -400,28 +416,64 @@ def statistics(series: list[dict[str, Any]]) -> dict[str, Any]:
     out["latest_percentile"] = round(
         100.0 * sum(v <= latest["precip_mm"] for v in base) / len(base), 1
     )
-    out["spi3"] = spi3(series, month)
+    for scale in SPI_SCALES:
+        out[f"spi{scale}"] = spi(series, month, scale)
+    out["harvest_rain"] = harvest_rain(series)
     return out
 
 
 def spi3(series: list[dict[str, Any]], month: int) -> float | None:
+    return spi(series, month, 3)
+
+
+def harvest_rain(series: list[dict[str, Any]]) -> dict[str, Any]:
+    """Baseline odds of a wet harvest month; the damaging total is a named TO VERIFY threshold."""
+    base_years = range(BASELINE[0], BASELINE[1] + 1)
+    values = {s["period"]: s["precip_mm"] for s in series}
+    out: dict[str, Any] = {
+        "baseline": f"{BASELINE[0]}-{BASELINE[1]}",
+        "threshold_mm": HARVEST_RAIN_MM,
+        "threshold_status": "TO VERIFY with DAR Yezin: monthly total treated as harvest-damaging",
+        "months": [],
+    }
+    for month in HARVEST_MONTHS:
+        totals = [v for y in base_years if (v := values.get(f"{y}-{month:02d}")) is not None]
+        if len(totals) < 25:
+            out["months"] = []
+            out["reason"] = f"baseline has {len(totals)} of 30 years for month {month}; need 25"
+            return out
+        arr = np.asarray(totals)
+        out["months"].append(
+            {
+                "month": month,
+                "years": len(totals),
+                "median_mm": round(float(np.median(arr)), 1),
+                "p90_mm": round(float(np.percentile(arr, 90)), 1),
+                "chance_at_or_above": round(float(np.mean(arr >= HARVEST_RAIN_MM)), 3),
+            }
+        )
+    return out
+
+
+def spi(series: list[dict[str, Any]], month: int, scale: int) -> float | None:
+    """SPI over `scale` months ending at `month` (McKee 1993; WMO-No. 1090 gamma-mixed method)."""
     from scipy import stats
 
     values = {s["period"]: s["precip_mm"] for s in series}
     totals: dict[int, float] = {}
     for year in range(BASELINE[0], BASELINE[1] + 2):
-        keys = [_shift(year, month, -k) for k in range(3)]
+        keys = [_shift(year, month, -k) for k in range(scale)]
         parts = [values.get(k) for k in keys]
         if all(p is not None for p in parts):
-            totals[year] = float(sum(parts))
+            totals[year] = float(sum(p for p in parts if p is not None))
     latest_year = max((int(p[:4]) for p in values if int(p[5:7]) == month), default=None)
     if latest_year is None:
         return None
-    keys = [_shift(latest_year, month, -k) for k in range(3)]
+    keys = [_shift(latest_year, month, -k) for k in range(scale)]
     parts = [values.get(k) for k in keys]
     if any(p is None for p in parts):
         return None
-    current = float(sum(parts))
+    current = float(sum(p for p in parts if p is not None))
     base = np.array([v for y, v in totals.items() if BASELINE[0] <= y <= BASELINE[1]])
     if len(base) < 25:
         return None

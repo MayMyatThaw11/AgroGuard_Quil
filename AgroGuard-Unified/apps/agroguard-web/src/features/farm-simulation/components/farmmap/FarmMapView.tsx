@@ -1,0 +1,600 @@
+import 'maplibre-gl/dist/maplibre-gl.css';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Marker } from 'maplibre-gl';
+import { PenLine, X } from 'lucide-react';
+import { isPhone } from '../../lib/farmmap/engine/camera.ts';
+import type { Filters, MapView, PickTarget } from '../../lib/farmmap/engine/engineTypes.ts';
+import { getFarmMap } from '../../lib/farmmap/farmMapData.ts';
+import type { LayerKey } from '../../lib/farmmap/farmMapLayerKeys.ts';
+import { loadLayers } from '../../lib/farmmap/farmMapStorage.ts';
+import type { SearchResult } from '../../lib/farmmap/farmMapViewTypes.ts';
+import { browserStorage } from '../../lib/paddySettingsBoot.ts';
+import { statusLabel } from '../../lib/farmmap/farmMapText.ts';
+import { useT } from '../../lib/i18n.ts';
+import { applyPanelToggle, type PanelState, type PanelToggle } from '../../lib/panelShortcuts.ts';
+import { usePanelShortcuts } from '../../lib/usePanelShortcuts.ts';
+import { AqPanel, AqReopen } from '../aq/aqLayout.tsx';
+import { AqButton } from '../aq/aqPrimitives.tsx';
+import { TechniqueFit } from '../site/TechniqueFit.tsx';
+import { BootScreen } from './BootScreen.tsx';
+import { DetailSection } from './detailParts.tsx';
+import { FarmDetail } from './FarmDetail.tsx';
+import { FarmMapLayerPanel } from './FarmMapLayerPanel.tsx';
+import { FarmMapToasts } from './FarmMapToasts.tsx';
+import { FarmMapTopBar } from './FarmMapTopBar.tsx';
+import { FarmerTopBar } from './FarmerTopBar.tsx';
+import { TodayCard } from './TodayCard.tsx';
+import { motionAllowed } from '../../lib/farmmap/today.ts';
+import { FarmSelectionBar } from './FarmSelectionBar.tsx';
+import { GuideHud } from './GuideHud.tsx';
+import { HoverTip } from './HoverTip.tsx';
+import { KeysDialog } from './KeysDialog.tsx';
+import { MapControls } from './MapControls.tsx';
+import { Minimap } from './Minimap.tsx';
+import { OfflineBanner } from './OfflineBanner.tsx';
+import { FarmsRollup, OverviewPanel } from './OverviewPanel.tsx';
+import { OwnFarmDetail } from './OwnFarmDetail.tsx';
+import { TraceDetail } from './TraceDetail.tsx';
+import { useOwnFarms } from './useOwnFarms.ts';
+import { useTrace } from './useTrace.ts';
+import { farmCentroid } from '../../lib/farmmap/ownFarms.ts';
+import { TRACE_MIN_ZOOM } from '../../lib/farmmap/trace.ts';
+import { AqSectionLabel } from '../aq/aqLayout.tsx';
+import { PoiDetail } from './PoiDetail.tsx';
+import { DeliversTo, SiteDetail, SitesUpload } from './SiteDetail.tsx';
+import { useSites } from './useSites.ts';
+import { SeasonTimeline } from './SeasonTimeline.tsx';
+import { PhotoLocate } from './PhotoLocate.tsx';
+import { FarmView } from '../fieldsim/FarmView.tsx';
+import { captureOmt } from '../../lib/farmview/captureOmt.ts';
+import { fromExample, fromOwn, inAsean, type FarmTarget } from '../../lib/farmview/farmTarget.ts';
+import { useDocumentTheme } from '../../lib/useDocumentTheme.ts';
+import { seasonViewFor, type Playback, type TintVar } from '../../lib/farmmap/seasonPlayback.ts';
+import type { SeasonReplay } from '../../lib/api.ts';
+import { RoutePanel } from './RoutePanel.tsx';
+import { StatusStrip } from './StatusStrip.tsx';
+import { useFarmMapEngine } from './useFarmMapEngine.ts';
+import { useSurroundings } from './useSurroundings.ts';
+import { useFarmMapKeys } from './useFarmMapKeys.ts';
+import { useFarmMapPick } from './useFarmMapPick.ts';
+import { useFarmMapSync } from './useFarmMapSync.ts';
+import { useRoutePlanner, type Selection } from './useRoutePlanner.ts';
+import { useUiMode } from './useUiMode.ts';
+import { MarketPanel } from './MarketPanel.tsx';
+import { RingDetail } from './RingDetail.tsx';
+import { LEVEL_KEY } from './TownOutlook.tsx';
+import { balanceFeatures, getTownsBalance } from '../../lib/farmmap/marketBalance.ts';
+import { loadActiveProducer, myProducers } from '../../lib/farmmap/producers.ts';
+import type { Produce } from '../../lib/farmmap/market.ts';
+import { type BuyerPlace } from './BuyerBoard.tsx';
+import { BuyerMapShell } from './BuyerMapShell.tsx';
+import type { Farm } from '../../lib/farmmap/farmMapTypes.ts';
+import { marketEnabled } from '../../lib/farmmap/market.ts';
+import { useToasts } from './useToasts.ts';
+import { useViewCounts } from './useViewCounts.ts';
+
+interface FarmMapViewProps {
+  onOpenFleet: () => void;
+  onOpenOps: (farmId: string) => void;
+  focus?: { lat: number; lon: number } | null;
+}
+
+const RIGHT_WIDTH = 360;
+const BUYER_WIDTH = 620;
+const NO_FILTERS: Filters = { crops: null, status: null, organic: false };
+const OFFICE_ANCHOR = 'T0';
+const SPOT_DECIMALS = 4;
+
+interface Spot {
+  lat: number;
+  lon: number;
+}
+
+const spotAt = (lat: number, lon: number): Spot => ({ lat: Number(lat.toFixed(SPOT_DECIMALS)), lon: Number(lon.toFixed(SPOT_DECIMALS)) });
+
+export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps, focus = null }) => {
+  const t = useT();
+  const data = useMemo(getFarmMap, []);
+  const mapRef = useRef<HTMLDivElement>(null);
+  const fogRef = useRef<HTMLCanvasElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const meRef = useRef<Marker | null>(null);
+  const errors = useRef(0);
+  const selectionRef = useRef<Selection | null>(null);
+  const [selection, setSelection] = useState<Selection | null>(null);
+  const [spot, setSpot] = useState<Spot | null>(null);
+  const [season, setSeason] = useState<{ farmId: string; parcelId: string; run: SeasonReplay; year: number; engine: string; tint: TintVar } | null>(null);
+  const [playback, setPlayback] = useState<Playback>({ day: 0, playing: false, speed: 4, carry: 0 });
+  const [farmView, setFarmView] = useState<FarmTarget | null>(null);
+  const savedCamera = useRef<{ center: [number, number]; zoom: number; bearing: number; pitch: number } | null>(null);
+  const [layers, setLayers] = useState(() => loadLayers(browserStorage()));
+  const [view, setView] = useState<MapView>('map');
+  const [terrain, setTerrain] = useState(false);
+  const [cinematic, setCinematic] = useState(true);
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [panels, setPanels] = useState<PanelState>(() => ({ left: !isPhone(), right: true }));
+  const [offline, setOffline] = useState(false);
+  const [keysOpen, setKeysOpen] = useState(false);
+  const [tracing, setTracing] = useState(false);
+  const toasts = useToasts();
+  const { push } = toasts;
+
+  selectionRef.current = selection;
+  const ownPicked = selection?.kind === 'own' ? selection.id : null;
+  useEffect(() => {
+    if (ownPicked) setView('sat');
+  }, [ownPicked]);
+  const pickRef = useRef<(target: PickTarget | null, fromMap: boolean) => void>(() => undefined);
+  const openRef = useRef<(target: PickTarget | null) => void>(() => undefined);
+
+  const [ringTown, setRingTown] = useState<string | null>(null);
+  const [balanceProduce, setBalanceProduce] = useState<Produce>('tomato');
+  const { engine, boot, bootFail, stats, hover } = useFarmMapEngine(mapRef, fogRef, {
+    onBalance: (town) => setRingTown(town),
+    onSelect: (target) => {
+      setRingTown(null);
+      pickRef.current(target, true);
+      openRef.current(target);
+    },
+    onChunkError: (key) => {
+      errors.current += 1;
+      push({
+        key: 'chunk-error',
+        tone: 'warning',
+        title: errors.current > 1 ? t('farmMap.toast.regionsFailed', { n: errors.current }) : t('farmMap.toast.regionFailed'),
+        message: t('farmMap.toast.cellFailed', { cell: `${key.replace(':', '° N, ')}° E` }),
+        action: [t('farmMap.common.retry'), () => { errors.current = 0; engine?.retryAll(); }],
+        ms: 7000,
+      });
+    },
+  });
+  const theme = useDocumentTheme();
+  useEffect(() => {
+    engine?.setTheme(theme === 'dark');
+  }, [engine, theme]);
+
+  const guideLayout = useCallback((active: boolean) => setPanels({ left: !active, right: true }), []);
+  const ui = useUiMode();
+  const [marketOn, setMarketOn] = useState(false);
+  const [marketFarm, setMarketFarm] = useState<Farm | null>(null);
+  useEffect(() => {
+    let alive = true;
+    marketEnabled().then((r) => alive && setMarketOn(r.enabled), () => alive && setMarketOn(false));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!marketOn) return;
+    myProducers().then((rows) => {
+      const id = loadActiveProducer(browserStorage());
+      const mine = rows.find((p) => p.id === id) ?? (rows.length === 1 ? rows[0] : null);
+      if (mine?.crops[0]) setBalanceProduce(mine.crops[0].produce);
+    }, () => undefined);
+  }, [marketOn]);
+  useEffect(() => {
+    if (!engine || !marketOn) return undefined;
+    let alive = true;
+    const on = new Date(Date.now() + 21 * 86400000).toISOString().slice(0, 10);
+    getTownsBalance(balanceProduce, on).then(
+      (rows) => alive && engine.setBalance(balanceFeatures(rows, (level) => t(LEVEL_KEY[level]))),
+      () => alive && engine.setBalance(balanceFeatures([], () => '')),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [engine, marketOn, balanceProduce, t]);
+  const planner = useRoutePlanner({ engine, selection, onRestore: setSelection, onFocusRight: guideLayout, toast: push });
+  const { route, guide } = planner;
+
+  const own = useOwnFarms(engine);
+  const ownFarms = own.farms;
+  const yours = ownFarms.filter((f) => !f.seed);
+  const demos = ownFarms.filter((f) => f.seed);
+  const ownCentre = useCallback((farmId: string) => {
+    const found = ownFarms.find((f) => f.id === farmId);
+    return found ? farmCentroid(found.spec) : null;
+  }, [ownFarms]);
+  const millSites = useSites(engine);
+  useEffect(() => {
+    engine?.setSeasonView(season ? seasonViewFor(season.run, season.year, season.engine, playback.day, season.tint, `${season.farmId}|${season.parcelId}`) : null);
+  }, [engine, season, playback.day]);
+  const siteCentre = useCallback((siteId: string) => {
+    const found = millSites.sites.find((s) => s.id === siteId);
+    return found ? { lat: found.centroid[0], lon: found.centroid[1] } : null;
+  }, [millSites.sites]);
+  const openView = useCallback(
+    (target: FarmTarget | null) => {
+      if (!engine || !target) return;
+      if (!inAsean(target.centre)) {
+        push({ tone: 'info', title: t('farmMap.farmView.title'), message: t('farmMap.farmView.outside') });
+        return;
+      }
+      if (!savedCamera.current) {
+        const map = engine.map();
+        const centre = map.getCenter();
+        savedCamera.current = { center: [centre.lng, centre.lat], zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
+      }
+      setFarmView(target);
+    },
+    [engine, push, t],
+  );
+  const capture = useCallback(
+    (centre: { lat: number; lon: number }) => (engine ? captureOmt(engine.map(), centre) : Promise.resolve({ features: [], partial: true })),
+    [engine],
+  );
+  const closeView = useCallback(() => {
+    setFarmView(null);
+    const saved = savedCamera.current;
+    savedCamera.current = null;
+    if (saved && engine) engine.map().jumpTo(saved);
+  }, [engine]);
+  const openOwn = useCallback(
+    (farmId: string, parcelId: string | null) => {
+      const found = ownFarms.find((f) => f.id === farmId);
+      if (found) openView(fromOwn(found.id, found.spec, parcelId));
+    },
+    [ownFarms, openView],
+  );
+  openRef.current = (target) => {
+    if (tracing || farmView || !target) return;
+    if (target.kind === 'farm') openView(fromExample(data.farmById[target.id], target.field ?? null));
+    else if (target.kind === 'own') openOwn(target.farm, null);
+  };
+  const pickTarget = useFarmMapPick({ engine, selectionRef, onSelection: setSelection, onDismissRoute: planner.dismiss, ownCentre, siteCentre });
+  const pick = useCallback(
+    (target: PickTarget | null, fromMap = false) => {
+      setSpot(null);
+      pickTarget(target, fromMap);
+    },
+    [pickTarget],
+  );
+
+  const checkLand = useCallback(() => {
+    if (!engine) return;
+    const centre = engine.map().getCenter();
+    pick(null);
+    planner.dismiss();
+    setSpot(spotAt(centre.lat, centre.lng));
+  }, [engine, pick, planner]);
+
+  const trace = useTrace(engine, tracing);
+  const startTrace = () => {
+    pick(null);
+    planner.dismiss();
+    trace.clear();
+    setView('sat');
+    setPanels({ left: false, right: true });
+    setTracing(true);
+  };
+  const stopTrace = () => {
+    setTracing(false);
+    trace.clear();
+  };
+
+  useEffect(() => {
+    pickRef.current = tracing ? () => undefined : pick;
+  }, [pick, tracing]);
+
+  const pickSearch = (result: SearchResult) => {
+    if (result.kind === 'farm') pick({ kind: 'farm', id: result.id });
+    else if (result.kind === 'place') pick({ kind: 'place', id: result.id });
+    else if (result.kind === 'coord') {
+      pick({ kind: 'coord', lat: result.lat, lon: result.lon });
+      setSpot(spotAt(result.lat, result.lon));
+    }
+    else pick({ kind: 'poi', id: result.id });
+  };
+
+  const booted = useFarmMapSync({ engine, boot, layers, view, filters, terrain, cinematic, focus, notify: push, picked: () => selectionRef.current !== null });
+
+  const changeOffline = useCallback(
+    (next: boolean) => {
+      setOffline(next);
+      engine?.setOffline(next);
+      if (!next) push({ tone: 'success', title: t('farmMap.toast.onlineTitle'), message: t('farmMap.toast.onlineBody') });
+    },
+    [engine, push],
+  );
+
+  const locate = () => {
+    if (!engine) return;
+    const anchor = data.anchorById[OFFICE_ANCHOR];
+    if (!meRef.current) {
+      const element = document.createElement('div');
+      element.className = 'aq-fm-me';
+      meRef.current = new Marker({ element }).setLngLat([anchor.lon - 0.002, anchor.lat + 0.002]).addTo(engine.map());
+    }
+    engine.fly({ center: [anchor.lon, anchor.lat], zoom: 12, duration: 2600 });
+    push({ tone: 'info', title: t('farmMap.toast.locationTitle'), message: t('farmMap.toast.locationBody') });
+  };
+
+  const togglePanels = useCallback((toggle: PanelToggle) => setPanels((state) => applyPanelToggle(state, toggle)), []);
+  usePanelShortcuts(togglePanels);
+
+  useFarmMapKeys({
+    engine,
+    searchRef,
+    guideActive: !!guide,
+    tracing,
+    onCancelTrace: () => stopTrace(),
+    onTraceCorner: () => trace.addCentre(),
+    routeOpen: !!route,
+    keysOpen,
+    onStopGuide: planner.stopGuide,
+    onCloseRoute: planner.close,
+    onCloseKeys: () => setKeysOpen(false),
+    onClearSelection: () => pick(null),
+    onToggleView: () => setView((v) => (v === 'sat' ? 'map' : 'sat')),
+    onToggleTerrain: () => setTerrain((v) => !v),
+    onOpenRoute: planner.open,
+    onOpenField: () => {
+      const picked = selectionRef.current;
+      const target = picked?.kind === 'farm' ? data.farmById[picked.id] : null;
+      if (target?.crop === 'rice') onOpenOps(target.id);
+    },
+    onToggleOffline: () => changeOffline(!offline),
+    onOpenKeys: () => setKeysOpen(true),
+    onCheckLand: checkLand,
+  });
+
+  const inView = useMemo(() => (engine ? engine.inView() : []), [engine, stats, filters]);
+  const counts = useViewCounts(engine, stats);
+
+  const farm = selection?.kind === 'farm' ? data.farmById[selection.id] : null;
+  const surroundings = useSurroundings(engine, farm?.lat ?? Number.NaN, farm?.lon ?? Number.NaN);
+  const poi = selection?.kind === 'poi' ? data.poiById[selection.id] : null;
+  const ownFarm = selection?.kind === 'own' ? ownFarms.find((f) => f.id === selection.id) ?? null : null;
+  const site = selection?.kind === 'mill' ? millSites.sites.find((s) => s.id === selection.id) ?? null : null;
+  const rightKey = tracing ? 'trace' : route ? 'route' : ringTown && !selection ? `ring-${ringTown}` : selection ? `${selection.kind}-${selection.id}` : spot ? `site-${spot.lat}-${spot.lon}` : 'overview';
+  const setLayer = (key: LayerKey, on: boolean) => setLayers((current) => ({ ...current, [key]: on }));
+  const mapWidth = rootRef.current?.clientWidth ?? 1280;
+  const buyerView = ui.shown === 'buyer' && marketOn;
+  const farmerView = ui.shown === 'farmer';
+  const lowMotion = useMemo(() => !motionAllowed(), []);
+  const rightWidth = buyerView ? Math.max(RIGHT_WIDTH, Math.min(BUYER_WIDTH, mapWidth - 420)) : RIGHT_WIDTH;
+
+  const buyerPlace = (): BuyerPlace => {
+    const centre = engine?.map().getCenter();
+    const lat = centre?.lat ?? data.anchors[0].lat;
+    const lon = centre?.lng ?? data.anchors[0].lon;
+    const near = data.anchors.reduce((best, a) => ((a.lat - lat) ** 2 + (a.lon - lon) ** 2 < (best.lat - lat) ** 2 + (best.lon - lon) ** 2 ? a : best), data.anchors[0]);
+    return { town: near.town, lat: near.lat, lon: near.lon };
+  };
+
+  const centreFarm = (): Farm | null => {
+    const centre = engine?.map().getCenter();
+    if (!centre) return data.farms[0] ?? null;
+    return data.farms.reduce<Farm | null>((best, f) => (!best || (f.lat - centre.lat) ** 2 + (f.lon - centre.lng) ** 2 < (best.lat - centre.lat) ** 2 + (best.lon - centre.lng) ** 2 ? f : best), null);
+  };
+  const sellFromTop = () => {
+    const target = farm ?? centreFarm();
+    if (target) setMarketFarm(target);
+  };
+
+  const rightBody = () => {
+    if (tracing) return (
+      <TraceDetail
+        corners={trace.corners}
+        zoom={stats.zoom}
+        onZoomIn={() => {
+          const centre = engine?.map().getCenter();
+          if (centre) engine?.fly({ center: [centre.lng, centre.lat], zoom: TRACE_MIN_ZOOM + 2, duration: 1800 });
+        }}
+        onAddCentre={trace.addCentre}
+        crosshair={trace.crosshair}
+        onReplace={trace.replace}
+        onUndo={trace.undo}
+        onClear={trace.clear}
+        onCancel={stopTrace}
+        existing={yours.map((f) => f.id)}
+        onSaved={(farmId) => {
+          const corners = trace.corners;
+          const lat = corners.reduce((s, c) => s + c[0], 0) / corners.length;
+          const lon = corners.reduce((s, c) => s + c[1], 0) / corners.length;
+          stopTrace();
+          own.reload();
+          pick({ kind: 'own', farm: farmId }, true);
+          engine?.fly({ center: [lon, lat], zoom: 16, duration: 1800 });
+        }}
+      />
+    );
+    if (marketFarm && !route) return (
+      <MarketPanel farm={marketFarm} onClose={() => setMarketFarm(null)} onDirections={(from, to) => planner.openTo(from, to)} />
+    );
+    if (route) return (
+      <RoutePanel route={route} onChange={planner.patch} onClose={planner.close} onStart={planner.start} />
+    );
+    if (farm && selection?.kind === 'farm') return (
+      <FarmDetail farm={farm} field={selection.field} onRoute={planner.open} onMarket={marketOn ? () => setMarketFarm(farm) : undefined} onFocus={() => engine?.focusFarm(farm)} onPick={pick} onOpenOps={onOpenOps} onOpen3d={() => openView(fromExample(farm, selection.field))} surroundings={surroundings} />
+    );
+    if (ownFarm) return (
+      <OwnFarmDetail
+        farm={ownFarm}
+        onLink={(fieldId) => own.link(ownFarm.id, fieldId)}
+        onOpen3d={() => openOwn(ownFarm.id, season?.farmId === ownFarm.id ? season.parcelId : null)}
+        onFocus={() => {
+          const centre = farmCentroid(ownFarm.spec);
+          if (centre) engine?.fly({ center: [centre.lon, centre.lat], zoom: 15, duration: 2200 });
+        }}
+        onPlaySeason={(run, parcelId, replica) => {
+          setSeason({ farmId: ownFarm.id, parcelId, run, year: 0, engine: 'own', tint: 'ponded_mm' });
+          if (isPhone()) setPanels((p) => ({ ...p, right: false }));
+          const ring = ownFarm.spec.parcels.find((p) => p.id === parcelId)?.boundary;
+          if (ring?.length) engine?.fly({ center: [ring.reduce((s, c) => s + c[1], 0) / ring.length, ring.reduce((s, c) => s + c[0], 0) / ring.length], zoom: 17, duration: 2000 });
+          setPlayback({ day: 0, playing: !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, speed: 4, carry: 0 });
+          if (replica) openOwn(ownFarm.id, parcelId);
+        }}
+        extra={<DeliversTo farmId={ownFarm.id} parcels={ownFarm.spec.parcels.map((p) => p.id)} sites={millSites.sites} onChanged={millSites.reload} />}
+      />
+    );
+    if (selection?.kind === 'own') return (
+      <DetailSection>
+        <p className="aq-fm-note">{t('farmMap.view.loadingFarm')}</p>
+      </DetailSection>
+    );
+    if (site) return (
+      <SiteDetail site={site} onFocus={() => engine?.fly({ center: [site.centroid[1], site.centroid[0]], zoom: 16.5, duration: 2200 })} />
+    );
+    if (poi) return (
+      <PoiDetail poi={poi} onRoute={planner.open} onPick={pick} />
+    );
+    if (spot) return (
+      <>
+        <DetailSection className="is-head">
+          <h2 className="aq-title">{t('farmMap.view.landCheck')}</h2>
+          <p className="aq-meta">{spot.lat.toFixed(SPOT_DECIMALS)}, {spot.lon.toFixed(SPOT_DECIMALS)} · {t('farmMap.view.spotNote')}</p>
+        </DetailSection>
+        <DetailSection>
+          <TechniqueFit lat={spot.lat} lon={spot.lon} />
+        </DetailSection>
+      </>
+    );
+    if (ringTown && !selection) return <RingDetail town={ringTown} produce={balanceProduce} onProduce={setBalanceProduce} onClose={() => setRingTown(null)} />;
+    if (buyerView) return <BuyerMapShell place={buyerPlace()} onDirections={(from, to) => planner.openTo(from, to)} />;
+    if (farmerView && !selection) return <TodayCard farm={centreFarm()} onSell={sellFromTop} />;
+    return (
+      <>
+        <DetailSection>
+          <AqSectionLabel aside={own.error ? t('farmMap.common.unavailableLower') : undefined}>{t('farmMap.view.yourFarms')}</AqSectionLabel>
+          {own.error ? <p className="aq-fm-note">{t('farmMap.view.ownFailed', { error: own.error })}</p> : null}
+          {!own.error && yours.length === 0 ? <p className="aq-fm-note">{t('farmMap.view.noOwn')}</p> : null}
+          {own.error ? null : <FarmsRollup farms={ownFarms} />}
+          <AqButton onClick={startTrace}><PenLine size={14} aria-hidden="true" />{t('farmMap.trace.title')}</AqButton>
+          <PhotoLocate onFound={(lat, lon) => (inAsean({ lat, lon }) ? pick({ kind: 'coord', lat, lon }) : push({ tone: 'info', title: t('farmMap.search.label'), message: t('farmMap.search.outsideAsean') }))} />
+          <SitesUpload onDone={millSites.reload} />
+          {millSites.sites.map((s) => (
+            <button key={s.id} type="button" className="aq-fm-near" onClick={() => pick({ kind: 'mill', id: s.id })}>
+              <i className="aq-fm-flag is-unknown" aria-hidden="true" />
+              <span className="aq-fm-near-copy">
+                <span className="aq-fm-near-name">{s.name}</span>
+                <span className="aq-fm-near-sub">{t('farmMap.site.kind')} · {t('farmMap.site.suppliersN', { n: s.suppliers.length })}</span>
+              </span>
+            </button>
+          ))}
+          {[...yours, ...demos].map((f) => (
+            <button key={f.id} type="button" className="aq-fm-near" onClick={() => pick({ kind: 'own', farm: f.id })}>
+              <i className={`aq-fm-flag is-${f.status}`} aria-hidden="true" />
+              <span className="aq-fm-near-copy">
+                <span className="aq-fm-near-name">{f.spec.farm.name ?? f.id}</span>
+                <span className="aq-fm-near-sub">{statusLabel(f.status)} · {t('farmMap.common.parcels', { n: f.spec.parcels.length })} · {f.seed ? t('farmMap.view.demoContract') : t('farmMap.view.fromFile')}</span>
+              </span>
+            </button>
+          ))}
+        </DetailSection>
+        <OverviewPanel farms={inView} stats={stats} onPick={pick} />
+      </>
+    );
+  };
+
+  return (
+    <div ref={rootRef} className={`aq-root aq-farmmap${tracing ? ' is-tracing' : ''}${buyerView ? ' is-buyer' : ''}${farmerView ? ' is-farmer' : ''}${farmerView && lowMotion ? ' is-low-motion' : ''}${panels.right ? ' has-details' : ''}`} style={buyerView ? ({ '--aq-fm-right-w': `${rightWidth}px` } as React.CSSProperties) : undefined}>
+      <div className="aq-fm-stage">
+        <div ref={mapRef} className="aq-fm-map" />
+        <canvas ref={fogRef} className="aq-fm-fog" aria-hidden="true" />
+        <div className="aq-fm-tipbox"><HoverTip info={farmView ? null : hover} width={mapWidth} /></div>
+        {tracing ? <div ref={trace.crosshairRef} className="aq-fm-crosshair" aria-hidden="true" /> : null}
+      </div>
+      {farmerView ? <FarmerTopBar farmName={farm?.name ?? null} onSell={sellFromTop} /> : null}
+      {farmerView ? null : <FarmMapTopBar
+        view={view}
+        farms={data.farms.length}
+        canRoute={!!selection && selection.kind !== 'own' && selection.kind !== 'mill' && !route}
+        searchRef={searchRef}
+        onView={setView}
+        onPick={pickSearch}
+        onRoute={planner.open}
+        onKeys={() => setKeysOpen(true)}
+        onOpenFleet={onOpenFleet}
+        viewAs={ui.viewAs}
+        onViewAs={ui.mode === 'dev' ? ui.setViewAs : undefined}
+      />}
+      {ui.mode === 'dev' && ui.viewAs ? (
+        <p className="aq-fm-viewas-banner" role="status">{t('farmMap.mode.banner', { mode: t(ui.viewAs === 'farmer' ? 'farmMap.mode.farmer' : 'farmMap.mode.buyer') })}</p>
+      ) : null}
+      <div className="aq-fm-left">
+        {panels.left ? (
+          <FarmMapLayerPanel
+            layers={layers}
+            filters={filters}
+            zoom={stats.zoom}
+            counts={counts}
+            onLayer={setLayer}
+            onFilters={setFilters}
+            onHide={() => togglePanels('left')}
+          />
+        ) : (
+          <AqReopen side="left" label={t('farmMap.view.showLayers')} onClick={() => togglePanels('left')} />
+        )}
+        {booted && engine && panels.left ? <Minimap engine={engine} loaded={stats.chunks.loaded} evicted={stats.chunks.evicted} /> : null}
+      </div>
+      <div className="aq-fm-right">
+        {panels.right ? (
+          <AqPanel label={t('farmMap.view.details')} side="right" hideLabel={t('farmMap.view.hideDetails')} onHide={() => togglePanels('right')}>
+            {(selection || spot) && !route && !tracing ? (
+              <button type="button" className="aq-fm-close aq-icon-btn" aria-label={t('farmMap.view.closeDetails')} onClick={() => pick(null)}>
+                <X size={15} aria-hidden="true" />
+              </button>
+            ) : null}
+            <div key={rightKey} className="aq-panel-scroll aq-fm-right-body aq-fm-slide">
+              {rightBody()}
+            </div>
+          </AqPanel>
+        ) : (
+          <AqReopen side="right" label={t('farmMap.view.showDetails')} onClick={() => togglePanels('right')} />
+        )}
+      </div>
+      {engine ? (
+        <MapControls
+          engine={engine}
+          bearing={stats.bearing}
+          pitch={stats.pitch}
+          terrain={terrain}
+          cinematic={cinematic}
+          rightOffset={panels.right ? rightWidth + 22 : 56}
+          onTerrain={setTerrain}
+          onCinematic={setCinematic}
+          onLocate={locate}
+          onCheckLand={checkLand}
+        />
+      ) : null}
+      {farm && !route && !farmView ? (
+        <FarmSelectionBar farm={farm} leftOpen={panels.left} rightOpen={panels.right} onOpenField={onOpenOps} onRoute={planner.open} onSell={marketOn ? () => setMarketFarm(farm) : undefined} onClear={() => pick(null)} />
+      ) : null}
+      {season ? (
+        <SeasonTimeline
+          run={season.run}
+          parcelId={season.parcelId}
+          year={season.year}
+          engine={season.engine}
+          tint={season.tint}
+          playback={playback}
+          onYear={(year) => setSeason((s) => (s ? { ...s, year } : s))}
+          onEngine={(name) => setSeason((s) => (s ? { ...s, engine: name } : s))}
+          onTint={(tint) => setSeason((s) => (s ? { ...s, tint } : s))}
+          onPlayback={setPlayback}
+          onReplica={() => (farmView ? closeView() : openOwn(season.farmId, season.parcelId))}
+          onClose={() => {
+            setSeason(null);
+            closeView();
+          }}
+        />
+      ) : null}
+      {farmView ? (
+        <FarmView
+          target={farmView}
+          season={season && season.farmId === farmView.id ? { run: season.run, year: season.year, day: playback.day, parcelId: season.parcelId } : null}
+          capture={capture}
+          onClose={closeView}
+        />
+      ) : null}
+      {guide && route?.result ? <GuideHud guide={guide} steps={route.result.steps} mode={route.mode} onStop={planner.stopGuide} /> : null}
+      {offline && !guide ? <OfflineBanner cached={stats.chunks.loaded} onReconnect={() => changeOffline(false)} /> : null}
+      <FarmMapToasts items={toasts.items} dismiss={toasts.dismiss} />
+      <StatusStrip stats={stats} offline={offline} onOffline={changeOffline} onRetry={() => engine?.retryAll()} />
+      {keysOpen ? <KeysDialog onClose={() => setKeysOpen(false)} /> : null}
+      {!booted ? <BootScreen step={boot} failed={bootFail} /> : null}
+    </div>
+  );
+};

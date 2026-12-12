@@ -1,18 +1,141 @@
 @import "tailwindcss";
 
 @theme {
-  --color-myanglow-sage: #cde4b5;
-  --color-myanglow-lime: #9ad64c;
-  --color-myanglow-forest: #1c6a3e;
-  --color-myanglow-soft: #90c689;
-  --color-myanglow-dark-green: #36704c;
-  --color-myanglow-navy: #0c2e3d;
-  --color-myanglow-gray-green: #a1bcb2;
-  --color-myanglow-medium: #359244;
-  --color-myanglow-bright-lime: #bde63d;
-  --color-myanglow-fresh: #54b03f;
-  --color-myanglow-pastel: #6ab36a;
-  --color-myanglow-muted: #4e8e52;
+  /* Build plan section 3.2 colours (same values as features/farm-simulation/paddy-tokens.css). */
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Myanmar", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* The old myanglow names now point at plan colours, so existing classes keep working. */
+  --color-myanglow-sage: #dbe2dd;
+  --color-myanglow-lime: #17aa51;
+  --color-myanglow-forest: #137a38;
+  --color-myanglow-soft: #4dbf7a;
+  --color-myanglow-dark-green: #135f30;
+  --color-myanglow-darkGreen: #135f30;
+  --color-myanglow-navy: #141a16;
+  --color-myanglow-gray-green: #6f7a74;
+  --color-myanglow-grayGreen: #6f7a74;
+  --color-myanglow-medium: #137a38;
+  --color-myanglow-bright-lime: #17aa51;
+  --color-myanglow-fresh: #17aa51;
+  --color-myanglow-pastel: #4dbf7a;
+  --color-myanglow-muted: #135f30;
+
+  /* Mint: selected items. */
+  --color-mint-200: #d8f2e9;
+
+  /* Stone: text, borders and surfaces. */
+  --color-slate-50: #f4f6f3;
+  --color-slate-100: #eef1ee;
+  --color-slate-200: #dbe2dd;
+  --color-slate-300: #c3ccc6;
+  --color-slate-400: #9aa39d;
+  --color-slate-500: #6f7a74;
+  --color-slate-600: #535d57;
+  --color-slate-700: #3a423d;
+  --color-slate-800: #232a25;
+  --color-slate-900: #141a16;
+  --color-slate-950: #0d110e;
+  --color-gray-50: #f4f6f3;
+  --color-gray-100: #eef1ee;
+  --color-gray-200: #dbe2dd;
+  --color-gray-300: #c3ccc6;
+  --color-gray-400: #9aa39d;
+  --color-gray-500: #6f7a74;
+  --color-gray-600: #535d57;
+  --color-gray-700: #3a423d;
+  --color-gray-800: #232a25;
+  --color-gray-900: #141a16;
+
+  /* Leaf: healthy, primary actions. */
+  --color-emerald-50: #e2f4e8;
+  --color-emerald-100: #e2f4e8;
+  --color-emerald-200: #c4e9d1;
+  --color-emerald-300: #b6e5d4;
+  --color-emerald-400: #4dbf7a;
+  --color-emerald-500: #17aa51;
+  --color-emerald-600: #12963f;
+  --color-emerald-700: #137a38;
+  --color-emerald-800: #135f30;
+  --color-emerald-900: #135f30;
+  --color-green-50: #e2f4e8;
+  --color-green-100: #e2f4e8;
+  --color-green-200: #c4e9d1;
+  --color-green-300: #b6e5d4;
+  --color-green-400: #4dbf7a;
+  --color-green-500: #17aa51;
+  --color-green-600: #12963f;
+  --color-green-700: #137a38;
+  --color-green-800: #135f30;
+  --color-green-900: #135f30;
+
+  /* Grain: warnings. */
+  --color-amber-50: #fbf1dc;
+  --color-amber-100: #fbf1dc;
+  --color-amber-200: #f0c56a;
+  --color-amber-300: #f0c56a;
+  --color-amber-400: #f0c56a;
+  --color-amber-500: #d77a11;
+  --color-amber-600: #b5660e;
+  --color-amber-700: #94520a;
+  --color-amber-800: #94520a;
+  --color-amber-900: #6e3d07;
+  --color-yellow-50: #fbf1dc;
+  --color-yellow-100: #fbf1dc;
+  --color-yellow-500: #d77a11;
+  --color-yellow-700: #94520a;
+  --color-orange-50: #fbf1dc;
+  --color-orange-100: #fbf1dc;
+  --color-orange-500: #d77a11;
+  --color-orange-700: #94520a;
+
+  /* Clay: errors and disease. */
+  --color-rose-50: #fdeceb;
+  --color-rose-100: #fdeceb;
+  --color-rose-200: #f4c7c5;
+  --color-rose-300: #ec8f8c;
+  --color-rose-400: #e5322d;
+  --color-rose-500: #e5322d;
+  --color-rose-600: #cc2a26;
+  --color-rose-700: #b3241f;
+  --color-rose-800: #8f1d19;
+  --color-rose-900: #8f1d19;
+  --color-red-50: #fdeceb;
+  --color-red-100: #fdeceb;
+  --color-red-200: #f4c7c5;
+  --color-red-300: #ec8f8c;
+  --color-red-400: #e5322d;
+  --color-red-500: #e5322d;
+  --color-red-600: #cc2a26;
+  --color-red-700: #b3241f;
+  --color-red-800: #8f1d19;
+  --color-red-900: #8f1d19;
+
+  /* Water: information. */
+  --color-sky-50: #e6f4f4;
+  --color-sky-100: #e6f4f4;
+  --color-sky-200: #97d3d1;
+  --color-sky-500: #0b9fa9;
+  --color-sky-600: #08808a;
+  --color-sky-700: #08808a;
+  --color-blue-50: #e6f4f4;
+  --color-blue-100: #e6f4f4;
+  --color-blue-200: #97d3d1;
+  --color-blue-500: #0b9fa9;
+  --color-blue-600: #08808a;
+  --color-blue-700: #08808a;
+  --color-blue-800: #065f66;
+  --color-blue-900: #065f66;
+  --color-indigo-50: #e6f4f4;
+  --color-indigo-100: #e6f4f4;
+  --color-indigo-500: #0b9fa9;
+  --color-indigo-600: #08808a;
+  --color-indigo-700: #08808a;
+  --color-purple-50: #e6f4f4;
+  --color-purple-100: #e6f4f4;
+  --color-purple-500: #0b9fa9;
+  --color-purple-600: #08808a;
+  --color-purple-700: #08808a;
 }
 
 :root {
@@ -30,9 +153,10 @@ html {
 body {
   margin: 0;
   min-width: 320px;
-  background: #ffffff;
-  color: #0c2e3d;
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: #f4f6f3;
+  color: #141a16;
+  font-family: var(--font-sans);
+  letter-spacing: -0.01em;
 }
 
 #root {
@@ -53,4 +177,281 @@ body {
   .aq-sidebar {
     height: 100dvh;
   }
+}
+
+/* Dashboard theme. The tokens are what the redesigned dashboard reads; the dark block also
+   re-points the Tailwind palette, so the other pages inside the dashboard shell follow it.
+   data-theme is set on the shell only, so the landing page and Farm Simulation are untouched. */
+:root {
+  --ag-bg: #f1f6f1;
+  --ag-card: #ffffff;
+  --ag-card-2: #e3ede5;
+  --ag-line: #d0dfd3;
+  --ag-text: #14261b;
+  --ag-muted: #46604f;
+  --ag-accent: #1d6a39;
+  --ag-bar: #2e8a4c;
+  --ag-warn-bg: #fff1e3;
+  --ag-warn-line: #c9722f;
+  --ag-warn: #8a3b07;
+  --ag-ok-bg: #e0f1e4;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --ag-bg: #0f1a14;
+  --ag-card: #172a20;
+  --ag-card-2: #22392c;
+  --ag-line: #2c4636;
+  --ag-text: #eaf3ec;
+  --ag-muted: #a9c4b1;
+  --ag-accent: #8fd3a0;
+  --ag-bar: #8fd3a0;
+  --ag-warn-bg: #2b1d14;
+  --ag-warn-line: #c9722f;
+  --ag-warn: #ffd2a8;
+  --ag-ok-bg: #1d3a2a;
+
+  --color-slate-50: #12201a;
+  --color-slate-100: #172a20;
+  --color-slate-200: #2c4636;
+  --color-slate-300: #3a5a45;
+  --color-slate-400: #86a08f;
+  --color-slate-500: #a9c4b1;
+  --color-slate-600: #c4d8ca;
+  --color-slate-700: #d9e8dd;
+  --color-slate-800: #e6f0e8;
+  --color-slate-900: #eaf3ec;
+  --color-gray-50: #12201a;
+  --color-gray-100: #172a20;
+  --color-gray-200: #2c4636;
+  --color-gray-300: #3a5a45;
+  --color-gray-400: #86a08f;
+  --color-gray-500: #a9c4b1;
+  --color-gray-600: #c4d8ca;
+  --color-gray-700: #d9e8dd;
+  --color-gray-800: #e6f0e8;
+  --color-gray-900: #eaf3ec;
+  --color-myanglow-navy: #eaf3ec;
+  --color-myanglow-sage: #2c4636;
+  --color-myanglow-forest: #8fd3a0;
+  --color-myanglow-medium: #8fd3a0;
+  --color-myanglow-dark-green: #8fd3a0;
+  --color-myanglow-darkGreen: #8fd3a0;
+  --color-mint-200: #22392c;
+  --color-emerald-50: #1d3a2a;
+  --color-emerald-100: #1d3a2a;
+  --color-emerald-700: #8fd3a0;
+  --color-green-50: #1d3a2a;
+  --color-green-100: #1d3a2a;
+  --color-green-700: #8fd3a0;
+  --color-amber-50: #2b1d14;
+  --color-amber-100: #2b1d14;
+  --color-amber-700: #ffd2a8;
+  --color-amber-800: #ffd2a8;
+  --color-rose-50: #3a1a19;
+  --color-rose-100: #3a1a19;
+  --color-rose-700: #ffb4b0;
+  --color-red-50: #3a1a19;
+  --color-red-100: #3a1a19;
+  --color-red-700: #ffb4b0;
+  --color-sky-50: #12333a;
+  --color-sky-100: #12333a;
+  --color-sky-700: #7fd6dd;
+}
+
+[data-theme="dark"] .glass-panel {
+  border-color: var(--ag-line);
+  background: var(--ag-card);
+  box-shadow: none;
+}
+
+/* Export Quality (and anywhere else reusing .status-pill): the light-mode
+   text colors are tuned for white cards and read as low-contrast, murky
+   smudges against the dark .feature-checklist-item background above --
+   brighter, more saturated versions keep each status legible without
+   changing what each color means. */
+[data-theme="dark"] .status-pill.verified { background: rgba(143, 211, 160, .18); color: #8fd3a0; }
+[data-theme="dark"] .status-pill.pending { background: rgba(255, 196, 120, .16); color: #ffc478; }
+[data-theme="dark"] .status-pill.missing { background: rgba(255, 180, 176, .16); color: #ffb4b0; }
+[data-theme="dark"] .status-pill.unverified { background: rgba(169, 196, 177, .18); color: #c4d8ca; }
+[data-theme="dark"] .status-pill.expired { background: rgba(255, 180, 176, .16); color: #ffb4b0; }
+[data-theme="dark"] .status-pill.not-applicable { background: rgba(169, 196, 177, .14); color: #a9c4b1; }
+
+[data-theme="dark"] .backend-blocked-notice,
+[data-theme="dark"] .backend-blocked-notice.is-planned { background: var(--ag-card-2); }
+[data-theme="dark"] .offline-notice { background: var(--ag-warn-bg); color: var(--ag-warn); }
+[data-theme="dark"] .demo-data-notice { background: rgba(169, 196, 177, .16); color: #c4d8ca; }
+[data-theme="dark"] .provenance-tag.is-measured { background: rgba(143, 211, 160, .18); color: #8fd3a0; }
+[data-theme="dark"] .provenance-tag.is-modelled { background: rgba(143, 211, 160, .12); color: #a9e0b8; }
+[data-theme="dark"] .provenance-tag.is-user { background: rgba(255, 196, 120, .16); color: #ffc478; }
+[data-theme="dark"] .provenance-tag.is-demo { background: rgba(169, 196, 177, .16); color: #c4d8ca; }
+[data-theme="dark"] .provenance-tag.is-unavailable { background: rgba(255, 180, 176, .16); color: #ffb4b0; }
+
+[data-theme="dark"] .iot-simulation {
+  background: var(--ag-bg);
+}
+
+/* Burmese needs more line height than Latin to keep its stacked marks apart. */
+html:lang(my) body {
+  line-height: 1.75;
+}
+
+/* Dark mode for the pages styled in App.css. Those rules hard-code light colours, so each
+   family of them is re-pointed here; the --ag-* tokens keep it the same palette as the dashboard. */
+[data-theme="dark"] {
+  --text: #eaf3ec;
+  --text-muted: #a9c4b1;
+  --border: #2c4636;
+  --primary: #8fd3a0;
+  --secondary: #8fd3a0;
+}
+
+[data-theme="dark"] :is(
+  .btn-outline, .mode-toggle button.active, .ndvi-info-btn, .weather-card, .suggestion-crop-icon,
+  .suggestion-stats div, .suggestion-pop-card, .suggestion-close, .crop-detail,
+  .crop-calculator-card input, .bot-bubble, .starter-chip, .health-card-media button,
+  .photo-picker-btn, .location-map-card, .chat-input-container,
+  .form-group input, .form-group select, .form-group textarea, .ndvi-controls select
+) {
+  background: var(--ag-card);
+  color: var(--text);
+}
+
+[data-theme="dark"] :is(
+  .advisory-card, .suggestion-hero, .recommendation-option, .crop-stats > div,
+  .crop-calculator-card, .health-photo-preview, .health-card-media img, .health-stats > div,
+  .photo-picker, .photo-review-image, .health-note, .recommendation-bar, .mode-toggle,
+  .ai-explanation
+) {
+  background: var(--ag-card-2);
+}
+
+[data-theme="dark"] :is(.btn-outline:hover:not(:disabled), .suggestion-close:hover, .starter-chip:hover) {
+  background: var(--ag-card-2);
+}
+
+[data-theme="dark"] :is(.ndvi-info-btn:hover, .ndvi-info-btn.active, .photo-picker:hover, .photo-picker.is-dragging, .recommendation-option.active) {
+  background: #1d3a2a;
+}
+
+/* Filled green controls keep dark text: white on the light dark-mode green would not read. */
+[data-theme="dark"] :is(
+  .match-badge, .recommendation-rank, .user-bubble, .health-filter button.active, .photo-picker-btn.is-primary
+) {
+  background: var(--primary);
+  color: #0f1a14;
+}
+
+[data-theme="dark"] :is(.health-note-warn, .crop-model-note, .advisory-card.warning) {
+  background: var(--ag-warn-bg);
+  color: var(--ag-warn);
+}
+
+[data-theme="dark"] :is(
+  .api-error, .crop-suggestion-error, .health-note-error, .advisory-card.danger
+) {
+  border-color: #6a2b29;
+  background: #3a1a19;
+  color: #ffb4b0;
+}
+
+[data-theme="dark"] :is(.health-disease, .health-badge.is-diseased) {
+  color: #ffb4b0;
+}
+
+[data-theme="dark"] .health-badge.is-healthy {
+  background: rgba(143, 211, 160, 0.18);
+  color: #8fd3a0;
+}
+
+[data-theme="dark"] .ndvi-info-popover {
+  background: #12333a;
+  color: var(--text);
+}
+
+[data-theme="dark"] .ai-explanation,
+[data-theme="dark"] .bot-bubble {
+  color: var(--text);
+}
+
+[data-theme="dark"] .chat-input-container input {
+  background: var(--ag-card-2);
+  color: var(--text);
+}
+
+/* Map tiles are light by nature; dim them so the map does not glare against the dark page. */
+[data-theme="dark"] .leaflet-tile-pane {
+  filter: brightness(0.72) contrast(1.05) saturate(0.85);
+}
+
+[data-theme="dark"] {
+  --ag-explainer: #12333a;
+  --ag-explainer-ink: #7fd6dd;
+}
+
+/* District outlines on the NDVI map keep their own colours; only the tooltip needs a dark skin. */
+[data-theme="dark"] .leaflet-tooltip {
+  border-color: var(--ag-line);
+  background: var(--ag-card);
+  color: var(--ag-text);
+}
+
+/* Dark mode: the darkest shades are used as text on light cards, so they flip to light shades. */
+[data-theme="dark"] {
+  --color-emerald-800: #c4e9d1;
+  --color-emerald-900: #d8f2e0;
+  --color-emerald-950: #e6f7ec;
+  --color-amber-900: #ffe3c8;
+  --color-sky-800: #a8e3e8;
+  --color-rose-800: #ffc9c5;
+  --color-rose-900: #ffd6d3;
+  --color-myanglow-muted: #8fd3a0;
+}
+
+/* The badge behind a white icon turns light green in dark mode, so its icon goes dark. */
+[data-theme="dark"] .bg-myanglow-forest.text-white {
+  color: #0f1a14;
+}
+
+/* The Council page mixes light cards with dark panels written for a light page. In dark mode the
+   cards follow the palette above; the panels stay dark and their text and borders stay light. */
+[data-theme="dark"] .council-root {
+  background: var(--ag-bg);
+}
+
+[data-theme="dark"] .council-root [class*="bg-slate-950"] {
+  background-color: #1b3226;
+}
+
+[data-theme="dark"] .council-root [class*="bg-slate-900"] {
+  background-color: #20382b;
+}
+
+[data-theme="dark"] .council-root [class*="bg-slate-800"] {
+  background-color: rgba(48, 78, 61, 0.7);
+}
+
+[data-theme="dark"] .council-root .text-slate-200 {
+  color: #d9e8dd;
+}
+
+[data-theme="dark"] .council-root .text-slate-300 {
+  color: #b9d4c0;
+}
+
+[data-theme="dark"] .council-root [class*="border-slate-700"],
+[data-theme="dark"] .council-root [class*="border-slate-800"] {
+  border-color: rgba(143, 211, 160, 0.2);
+}
+
+/* White backgrounds follow the card colour. This is done on the utilities, not by changing
+   --color-white, because text-white must stay white in dark mode. */
+[data-theme="dark"] .bg-white,
+[data-theme="dark"] .hover\:bg-white:hover {
+  background-color: var(--ag-card);
+}
+
+[data-theme="dark"] [class*="bg-white/"] {
+  background-color: color-mix(in srgb, var(--ag-card) 88%, transparent);
 }

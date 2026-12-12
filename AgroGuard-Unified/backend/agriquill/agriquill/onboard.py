@@ -16,7 +16,7 @@ from typing import Any
 
 import httpx
 
-from . import contract, crops, live, safety, telemetry
+from . import contract, crops, geometry, live, regions, safety, telemetry
 from .agronomy import RICE_KC, RICE_KC_SOURCE, STAGE_KC
 from .config import get_settings
 from .data import soil, weather
@@ -137,6 +137,11 @@ def read_boundaries(path: Path) -> dict[str, list[list[float]]]:
             raise ValueError(f"{path.name}: {name or key} needs at least three corners")
         if not all(-90 <= lat <= 90 and -180 <= lon <= 180 for lat, lon in ring):
             raise ValueError(f"{path.name}: {name or key} has a point outside the globe")
+        if not any(regions.in_asean(lat, lon) for lat, lon in ring):
+            raise ValueError(f"{path.name}: {name or key} is outside ASEAN, {regions.OUTSIDE}")
+        problem = geometry.ring_problem(ring)
+        if problem:
+            raise ValueError(f"{path.name}: {name or key} is not a usable field, {problem}")
         if key in out:
             raise ValueError(f"{path.name}: two boundaries are both named {key}")
         out[key] = ring
@@ -195,6 +200,8 @@ def read_fields(path: Path) -> list[dict[str, Any]]:
             lat is not None and lon is not None and not (-90 <= lat <= 90 and -180 <= lon <= 180)
         ):
             raise ValueError(f"{where}: give both lat and lon, in degrees")
+        if lat is not None and lon is not None and not regions.in_asean(lat, lon):
+            raise ValueError(f"{where}: lat and lon are outside ASEAN, {regions.OUTSIDE}")
         out.append(
             {
                 "id": field_id(name),
@@ -216,6 +223,67 @@ def read_fields(path: Path) -> list[dict[str, Any]]:
 
 def _quote(text: str) -> str:
     return text.replace('"', "'").replace("\n", " ")
+
+
+def parcel_block(
+    farm_id: str, pid: str, row: dict[str, Any], ring: list[list[float]] | None
+) -> str:
+    lines = [f"parcel {pid} {{"]
+    if row.get("name") and row["name"] != pid:
+        lines.append(f'    name: "{_quote(row["name"])}"')
+    if ring:
+        lines.append(f"    boundary: {ring}")
+    if row.get("area_ha"):
+        lines.append(f"    area: {row['area_ha']} ha")
+    lines.append(f"    crop_id: {row.get('crop_id') or 'rice_lowland'}")
+    if row.get("variety"):
+        lines.append(f'    crop: "{_quote(row["variety"])}"')
+    if row.get("stage"):
+        lines.append(f'    stage: "{row["stage"]}"')
+    if row.get("planted"):
+        lines.append(f'    planted: "{row["planted"]}"')
+    lines.append(f'    sensors {{ water_depth: "{device_for(farm_id, pid)}" }}')
+    lines.append("}")
+    return "\n".join(lines)
+
+
+class ParcelExists(ValueError):
+    pass
+
+
+def check_farm_size(rings: dict[str, list[list[float]]], existing_ha: float = 0.0) -> None:
+    from .config import SMALL_MEDIUM_MAX_HA
+    from .contract import ring_area_ha
+
+    total = existing_ha + sum(ring_area_ha(r) for r in rings.values())
+    if total > SMALL_MEDIUM_MAX_HA:
+        raise ValueError(
+            f"Farm Map is for farms up to {SMALL_MEDIUM_MAX_HA:.0f} ha for now; "
+            f"these fields add up to {total:.1f} ha"
+        )
+
+
+def add_parcels(farm_id: str, rings: dict[str, list[list[float]]], added_by: str) -> dict[str, Any]:
+    loaded = live.load(farm_id)
+    if loaded is None:
+        raise KeyError(farm_id)
+    text, verdict = loaded
+    have = {p["id"]: p.get("boundary") for p in (verdict["contract"] or {}).get("parcels", [])}
+    from .contract import ring_area_ha
+
+    check_farm_size(rings, sum(ring_area_ha(r) for r in have.values() if r))
+    for pid, ring in rings.items():
+        if pid in have:
+            raise ParcelExists(f"field {pid} already exists in {farm_id}")
+        clash = next(
+            (o for o, other in have.items() if other and geometry.rings_overlap(ring, other)), None
+        )
+        if clash:
+            raise ValueError(f"field {pid} overlaps {clash}; draw it beside it, not over it")
+        have[pid] = ring
+    blocks = "\n\n".join(parcel_block(farm_id, pid, {}, ring) for pid, ring in rings.items())
+    out = live.register(farm_id, text.rstrip() + "\n\n" + blocks + "\n", added_by)
+    return {**out, "added": list(rings)}
 
 
 def build_contract(
@@ -252,7 +320,7 @@ def build_contract(
                 )
             )
             drawn = contract.ring_area_ha(ring)
-            if area and abs(drawn - area) > 0.2 * area:
+            if geometry.area_mismatch(area, drawn):
                 notes.append(f"{pid}: field sheet says {area} ha, the boundary measures {drawn} ha")
         elif row.get("lat") is not None:
             points.append((row["lat"], row["lon"]))
@@ -262,23 +330,7 @@ def build_contract(
             )
         elif not row.get("planted"):
             notes.append(f"{pid}: no planting date; crop age is unknown")
-        lines = [f"parcel {pid} {{"]
-        if row.get("name") and row["name"] != pid:
-            lines.append(f'    name: "{_quote(row["name"])}"')
-        if ring:
-            lines.append(f"    boundary: {ring}")
-        if area:
-            lines.append(f"    area: {area} ha")
-        lines.append(f"    crop_id: {row.get('crop_id') or 'rice_lowland'}")
-        if row.get("variety"):
-            lines.append(f'    crop: "{_quote(row["variety"])}"')
-        if row.get("stage"):
-            lines.append(f'    stage: "{row["stage"]}"')
-        if row.get("planted"):
-            lines.append(f'    planted: "{row["planted"]}"')
-        lines.append(f'    sensors {{ water_depth: "{device_for(farm_id, pid)}" }}')
-        lines.append("}")
-        parcels.append("\n".join(lines))
+        parcels.append(parcel_block(farm_id, pid, row, ring))
     if not points:
         raise ValueError("no location: give a boundary, or lat and lon, for at least one field")
     blocks = [*parcels, *_asset_blocks(assets or [], set(ids))]
@@ -574,10 +626,11 @@ def _spray_days(hourly: dict[str, list[Any]], spec: dict[str, Any]) -> dict[str,
         if hourly["wind_speed_10m"][i] is None or hourly["is_day"][i] == 0:
             continue
         days.setdefault(stamp[:10], 0)
-        if mask[i] is None:
+        failure = mask[i]
+        if failure is None:
             days[stamp[:10]] += 1
-        elif _gate_failed(mask[i]):
-            reasons[mask[i].split(":")[0]] += 1
+        elif _gate_failed(failure):
+            reasons[failure.split(":")[0]] += 1
     closed = sorted(d for d, open_hours in days.items() if open_hours == 0)
     return {
         "days": len(days),

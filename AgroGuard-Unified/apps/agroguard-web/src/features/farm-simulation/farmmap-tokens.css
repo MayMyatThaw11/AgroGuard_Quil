@@ -1,0 +1,81 @@
+.aq-root {
+  --aq-pulse-from: rgba(37, 99, 235, 0.45);
+  --aq-pulse-to: rgba(37, 99, 235, 0);
+  --aq-attrib-bg: rgba(255, 255, 255, 0.82);
+  --aq-on-dark: rgba(255, 255, 255, 0.82);
+  --aq-on-dark-faint: rgba(255, 255, 255, 0.7);
+  --aq-map-sea: #a9dbd8;
+  --aq-map-space: radial-gradient(120% 90% at 50% 45%, #eef6f4 0%, #cfe3e6 45%, #8fb3bd 100%);
+  --aq-top-h: 48px;
+  --aq-status-h: 28px;
+  --aq-fm-left-w: 284px;
+  --aq-fm-right-w: 360px;
+  --aq-fm-supply: var(--aq-leaf-600);
+  --aq-fm-demand: #2f6fd0;
+  --aq-fm-gutter: 10px;
+  --aq-space-7: 14px;
+  --aq-fm-ramp-default: linear-gradient(90deg, var(--aq-water-300), var(--aq-water-500));
+  --aq-z-hud: 30;
+  --aq-z-bar: 40;
+  --aq-z-banner: 44;
+  --aq-z-tip: 50;
+  --aq-z-toast: 60;
+  --aq-z-boot: 90;
+}
+
+.aq-root.aq-farmmap {
+  --aq-focus-ring: var(--aq-accent-ink);
+  --aq-text-muted: var(--aq-stone-600);
+  --aq-text-faint: var(--aq-stone-600);
+}
+
+.aq-farmmap :where(button, a[href], [role="switch"], [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--aq-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .aq-root.aq-farmmap {
+    --aq-control-h: 44px;
+    --aq-control-h-lg: 44px;
+    --aq-input-h: 44px;
+    --aq-status-h: 44px;
+  }
+
+  .aq-root.aq-farmmap .aq-fm-close,
+  .aq-root.aq-farmmap .aq-panel-hide,
+  .aq-root.aq-farmmap .aq-reopen,
+  .aq-root.aq-farmmap .aq-seg,
+  .aq-root.aq-farmmap .aq-fm-controls .aq-icon-btn,
+  .aq-root.aq-farmmap .aq-fm-top-tools .aq-btn,
+  .aq-root.aq-farmmap .aq-fm-toast .aq-icon-btn,
+  .aq-root.aq-farmmap .aq-switch,
+  .aq-root.aq-farmmap .aq-fm-check,
+  .aq-root.aq-farmmap .aq-fm-near,
+  .aq-root.aq-farmmap .aq-fm-search-box {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .aq-root.aq-farmmap select.aq-input,
+  .aq-root.aq-farmmap input.aq-input,
+  .aq-root.aq-farmmap .aq-fm-select {
+    min-height: 44px;
+  }
+
+  .aq-root.aq-farmmap .aq-fm-close {
+    right: 56px;
+  }
+
+  .aq-root.aq-farmmap .aq-fm-right-body > .aq-fm-sec:first-child > .aq-section-head:first-child {
+    min-height: 44px;
+  }
+}
+
+:root[data-theme='dark'] .aq-root {
+  --aq-attrib-bg: rgba(15, 19, 17, 0.82);
+  --aq-map-sea: #153a3e;
+  --aq-fm-supply: var(--aq-leaf-500);
+  --aq-fm-demand: #5b8ff0;
+  --aq-map-space: radial-gradient(120% 90% at 50% 45%, #14201d 0%, #101a19 45%, #0b1214 100%);
+}

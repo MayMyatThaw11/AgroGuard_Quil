@@ -2,20 +2,58 @@ import { useEffect, useState } from 'react'
 import { Menu } from 'lucide-react'
 import { Outlet, useLocation } from 'react-router-dom'
 import Sidebar from '../components/Sidebar.jsx'
+import { useTheme } from '../contexts/ThemeContext.jsx'
+
+const SIDEBAR_COLLAPSED_KEY = 'agroguard.sidebarCollapsed'
+
+function readSidebarCollapsed() {
+  try {
+    return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
 
 function DashboardLayout() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
+  // Desktop only: the sidebar can shrink to an icon rail to give pages more
+  // width. The choice is remembered across visits.
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed)
   const location = useLocation()
+  const { theme } = useTheme()
+  // Farm Simulation has its own toolbars, so it takes the whole screen with no
+  // AgroGuard sidebar; its page carries a "Back to dashboard" bar instead.
+  const fullScreen = location.pathname === '/farm-simulation'
 
   useEffect(() => {
     setMobileSidebarOpen(false)
   }, [location.pathname])
 
+  function toggleSidebarCollapsed() {
+    const next = !sidebarCollapsed
+    setSidebarCollapsed(next)
+    try {
+      localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? '1' : '0')
+    } catch {
+      // Storage blocked: the choice lasts for this visit only.
+    }
+  }
+
+  if (fullScreen) {
+    return (
+      <main className="h-screen">
+        <Outlet />
+      </main>
+    )
+  }
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-myanglow-sage/35 via-white to-myanglow-soft/25 text-slate-900">
+    <div data-theme={theme} className="min-h-screen bg-(--ag-bg) text-slate-900">
       <Sidebar
         mobileSidebarOpen={mobileSidebarOpen}
+        collapsed={sidebarCollapsed}
         onClose={() => setMobileSidebarOpen(false)}
+        onToggleCollapsed={toggleSidebarCollapsed}
       />
 
       {mobileSidebarOpen ? (
@@ -27,7 +65,7 @@ function DashboardLayout() {
         />
       ) : null}
 
-      <div className="lg:pl-72">
+      <div className={`transition-[padding] duration-300 ease-out ${sidebarCollapsed ? 'lg:pl-16' : 'lg:pl-72'}`}>
         <button
           type="button"
           aria-label="Open sidebar"

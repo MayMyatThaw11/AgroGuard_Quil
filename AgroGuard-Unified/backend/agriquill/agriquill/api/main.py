@@ -5,40 +5,68 @@ import base64
 import binascii
 import csv
 import hmac
+import logging
 import math
+import re
 import tempfile
 import time
 import uuid
 import zipfile
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal, NamedTuple
 
-from fastapi import APIRouter, Body, Depends, FastAPI, Header, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field, model_validator
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .. import (
     agronomy,
+    cache,
+    certificates,
     contract,
     crops,
     cropvalue,
     dsl,
+    entitlements,
     evidence,
+    evidence_pack,
     fleet,
+    flows,
+    fumigation,
+    harvest_score,
+    harvests,
     jobs,
     knowledge,
     live,
+    lots,
+    market,
+    market_api,
     ml,
+    modelcard,
+    obs,
     onboard,
     ops,
+    pending,
+    personas,
+    planner_api,
+    producers,
     safety,
+    season_run,
+    seasons,
     sim,
+    sitecontext,
+    sites,
     telemetry,
     twin,
+    vault,
 )
-from ..config import get_settings
+from ..config import Settings, get_settings
 from ..data import (
     chirps,
     ecocrop,
@@ -51,21 +79,24 @@ from ..data import (
     regions,
 )
 from ..data.soil import fetch_soil
-from ..data.weather import fetch_weather
+from ..data.weather import fetch_current, fetch_weather, issued_rain
 from ..ledger import Ledger, get_ledger
+from ..store import RecordConflict
 
 
 def _ledger() -> Ledger:
     return get_ledger(get_settings().ledger_path)
 
 
-ROLES = frozenset({"crew", "manager"})
+ROLES = frozenset({"crew", "manager", "buyer"})
 
 
 class Caller(NamedTuple):
     name: str | None
     roles: frozenset[str]
     farms: frozenset[str] | None = None
+    account: str | None = None
+    buyer_kind: str | None = None
 
 
 User = tuple[str, str, frozenset[str], frozenset[str] | None]
@@ -87,25 +118,83 @@ def parse_users(raw: str) -> list[User]:
     return users
 
 
+def _user_entries(settings: Settings) -> str:
+    sources = [settings.users]
+    if settings.is_development:
+        sources.append(settings.builtin_user)
+    return ";".join(s.get_secret_value() for s in sources if s)
+
+
+def require_sign_in_configured(settings: Settings) -> None:
+    """Refuse to serve outside development with no way to sign in.
+
+    The alternative is an open API that treats every request as a full-access caller.
+    """
+    if settings.is_development:
+        return
+    if settings.write_token is None and not _user_entries(settings):
+        raise RuntimeError(
+            f"AGRIQUILL_ENVIRONMENT is {settings.environment!r} and no sign-in is configured. "
+            "Set AGRIQUILL_USERS (or AGRIQUILL_WRITE_TOKEN), or set "
+            "AGRIQUILL_ENVIRONMENT=development for local use."
+        )
+
+
 def _same(given: str | None, expected: str) -> bool:
     return given is not None and hmac.compare_digest(given.encode(), expected.encode())
 
 
+def _agroguard_caller(authorization: str | None) -> Caller | None:
+    secret = get_settings().agroguard_jwt_secret
+    scheme, _, bearer = (authorization or "").partition(" ")
+    if secret is None or scheme.lower() != "bearer" or not bearer:
+        return None
+    try:
+        claims = entitlements.verify_claims(bearer.strip(), secret.get_secret_value())
+    except HTTPException:
+        return None
+    name = str(claims.get("name") or f"agroguard-user-{claims['sub']}")
+    role = claims.get("role")
+    account = f"ag:{claims['sub']}"
+    if role == "dev":
+        return Caller(name, ROLES, None, account, "cooperative")
+    roles = frozenset({"buyer"}) if role == "buyer" else frozenset({"crew"})
+    kind = claims.get("buyer_kind") if "buyer" in roles else None
+    return Caller(name, roles, frozenset(), account, kind)
+
+
 def _reader(
     token: str | None = Header(None, alias="X-AgriQuill-Write-Token"),
+    authorization: str | None = Header(None),
+    producer_token: str | None = Header(None, alias="X-AgriQuill-Producer-Token"),
 ) -> Caller | None:
     settings = get_settings()
     try:
-        users = parse_users(settings.users.get_secret_value()) if settings.users else []
+        users = parse_users(_user_entries(settings))
     except ValueError as exc:
-        raise HTTPException(status_code=500, detail="AGRIQUILL_USERS is malformed") from exc
+        raise HTTPException(
+            status_code=500, detail="AGRIQUILL_USERS or AGRIQUILL_BUILTIN_USER is malformed"
+        ) from exc
     for name, code, roles, farms in users:
         if _same(token, code):
-            return Caller(name, roles, farms)
+            dev_roles = roles | {"buyer"} if "manager" in roles else roles
+            kind = "cooperative" if "manager" in roles else None
+            return Caller(name, dev_roles, farms, f"code:{name}", kind)
     shared = settings.write_token
     if shared is not None and _same(token, shared.get_secret_value()):
         return Caller(None, ROLES)
+    signed_in = _agroguard_caller(authorization)
+    if signed_in is not None:
+        return signed_in
+    if producer_token:
+        device = producers.account_for_token(producer_token)
+        if device is None:
+            raise HTTPException(status_code=401, detail="this phone's farm key is not valid")
+        return Caller(None, frozenset({"crew"}), frozenset(), device)
     if shared is None and not users:
+        if not settings.is_development:
+            # Startup refuses this state; guard anyway so a runtime change can't open the API.
+            raise HTTPException(status_code=503, detail="server sign-in is not configured")
         return Caller(None, ROLES)
     if token is None:
         return None
@@ -183,6 +272,12 @@ _AS_CREW = Depends(_crew)
 _AS_MANAGER = Depends(_manager)
 WRITE = [_CALLER]
 MANAGER = [_AS_MANAGER]
+_BREAKERS = (
+    gfw_forest._BREAKER,
+    gfw_marine._BREAKER,
+    gleam._BREAKER,
+    *sitecontext._BREAKERS.values(),
+)
 _JOBS: dict[str, dict[str, Any]] = {}
 _TWIN_TASKS = twin.TaskStore()
 _TASKS_BODY = Body(...)
@@ -201,7 +296,7 @@ async def health() -> dict[str, str]:
 @router.get("/auth/me")
 async def auth_me(caller: Caller = _CALLER) -> dict[str, Any]:
     settings = get_settings()
-    required = settings.write_token is not None or bool(settings.users)
+    required = settings.write_token is not None or bool(_user_entries(settings))
     farms = sorted(caller.farms) if caller.farms is not None else None
     return {
         "name": caller.name,
@@ -213,12 +308,20 @@ async def auth_me(caller: Caller = _CALLER) -> dict[str, Any]:
 
 @router.get("/data/health")
 async def data_health() -> dict[str, Any]:
-    breakers = {
-        "gfw_forest": gfw_forest._BREAKER,
-        "global_fishing_watch": gfw_marine._BREAKER,
-        "gleam": gleam._BREAKER,
+    return {breaker.name: breaker.state() for breaker in _BREAKERS}
+
+
+@router.get("/metrics", dependencies=MANAGER)
+async def metrics() -> dict[str, Any]:
+    stats = getattr(cache, "stats", None)
+    return {
+        "uptime_s": obs.uptime_s(),
+        "routes": obs.routes(),
+        "outside_calls": obs.outside(),
+        "breakers": {breaker.name: breaker.snapshot() for breaker in _BREAKERS},
+        "cache": stats() if callable(stats) else None,
+        "cache_reason": None if callable(stats) else "cache stats not available",
     }
-    return {name: breaker.state() for name, breaker in breakers.items()}
 
 
 @router.get("/territory-profile")
@@ -240,6 +343,24 @@ async def territory_profile(
     }
 
 
+@router.get("/weather/now")
+async def weather_now(
+    lat: float = Query(..., ge=-90, le=90),
+    lon: float = Query(..., ge=-180, le=180),
+    caller: Caller = _CALLER,
+) -> dict[str, Any]:
+    return await asyncio.to_thread(fetch_current, lat, lon)
+
+
+@router.get("/volcano/nearest")
+async def volcano_nearest(
+    lat: float = Query(..., ge=-90, le=90),
+    lon: float = Query(..., ge=-180, le=180),
+    caller: Caller = _CALLER,
+) -> dict[str, Any]:
+    return await asyncio.to_thread(sitecontext.volcano_near, lat, lon)
+
+
 class LintReq(BaseModel):
     script_content: str
 
@@ -256,11 +377,24 @@ class SimReq(BaseModel):
     management_override: dict[str, Any] | None = None
 
 
+async def _farm_quota(
+    req: SimReq, authorization: str | None = Header(None)
+) -> entitlements.Reservation | None:
+    return await entitlements.consume_farm(authorization, req.parcel_id)
+
+
+_QUOTA = Depends(_farm_quota)
+
+
 @router.post("/sim/run", status_code=202, dependencies=WRITE)
-async def sim_run(req: SimReq) -> dict[str, Any]:
+async def sim_run(req: SimReq, quota: entitlements.Reservation | None = _QUOTA) -> dict[str, Any]:
     task_id = f"sim_task_{uuid.uuid4().hex[:12]}"
     started = time.perf_counter()
-    result = sim.simulate(parcel_id=req.parcel_id, days=req.simulation_days)
+    try:
+        result = sim.simulate(parcel_id=req.parcel_id, days=req.simulation_days)
+    except Exception:
+        await entitlements.release_farm(quota)
+        raise
     elapsed_ms = round((time.perf_counter() - started) * 1000, 1)
     _JOBS[task_id] = {
         "task_id": task_id,
@@ -366,7 +500,22 @@ async def actuation_approve(req: ActuationReq, caller: Caller = _AS_MANAGER) -> 
         operator_confirmed=req.operator_confirmed,
         challenge_token=req.challenge_token,
         requested_minutes=req.requested_minutes,
+        rate_key=caller.name or "shared-token",
+        farm_key=req.farm_id,
     )
+    failure = verdict["failure"]
+    if failure and failure["code"] == safety.RATE_LIMITED:
+        _ledger().append(
+            "actuation_rate_limited",
+            {
+                "target": req.target,
+                "caller": caller.name,
+                **({"farm_id": req.farm_id} if req.farm_id else {}),
+            },
+        )
+        raise HTTPException(
+            status_code=429, detail=failure["detail"], headers={"Retry-After": "60"}
+        )
     entry = _ledger().append(
         "actuation_evaluated",
         {
@@ -496,6 +645,7 @@ class OpsPlanReq(BaseModel):
     paddies: list[OpsPaddy] = Field(min_length=1, max_length=64)
     weather_history: list[OpsWeatherDay] = Field(min_length=7, max_length=400)
     weather_forecast: list[OpsWeatherDay] = Field(min_length=1, max_length=21)
+    backtest_rain_issued: list[float] | None = Field(default=None, max_length=21)
     assets: list[OpsAsset] = Field(default_factory=list)
     threshold_overrides: dict[str, float] = Field(default_factory=dict)
     lat: float | None = Field(default=None, ge=-90, le=90)
@@ -508,14 +658,31 @@ class OpsPlanReq(BaseModel):
         return self
 
 
+async def _issued_rain_for(payload: dict[str, Any]) -> dict[str, Any] | None:
+    """Rain forecast issued before the backtest hold-out; history is taken to end the day before."""
+    if payload["lat"] is None or payload.get("backtest_rain_issued") is not None:
+        return None
+    horizon = len(payload["weather_forecast"])
+    cut = payload["start_date"] - timedelta(days=horizon + 1)
+    found = await asyncio.to_thread(issued_rain, payload["lat"], payload["lon"], cut, horizon)
+    if found["rain_mm"] is None:
+        return {"missing": found["missing"]}
+    payload["backtest_rain_issued"] = found["rain_mm"]
+    return {"source": found["source"], "cut": found["cut"]}
+
+
 @router.post("/ops/plan", dependencies=WRITE)
 async def ops_plan(req: OpsPlanReq) -> dict[str, Any]:
+    payload = req.model_dump()
+    issued = await _issued_rain_for(payload)
     try:
-        plan = await asyncio.to_thread(ops.build_plan, req.model_dump())
+        plan = await asyncio.to_thread(ops.build_plan, payload)
     except KeyError as exc:
         raise HTTPException(status_code=422, detail=str(exc.args[0])) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if issued is not None:
+        plan["forecast"]["issued_rain"] = issued
     location = {"lat": req.lat, "lon": req.lon} if req.lat is not None else None
     entry = _ledger().append(
         "ops_plan",
@@ -834,15 +1001,44 @@ async def gfw_vessels(
     return await asyncio.to_thread(gfw_marine.vessel_search, q, limit)
 
 
-def _webhook_token(token: str | None) -> None:
-    expected = get_settings().telemetry_webhook_token
+def _webhook_token(token: str | None, network: str) -> None:
+    """Check the webhook token for one LoRaWAN network.
+
+    Each network has its own token so a leak from one can't forge the other. The
+    shared telemetry_webhook_token still works for a network with no token of its own.
+    """
+    settings = get_settings()
+    expected = (
+        settings.telemetry_ttn_token if network == "ttn" else settings.telemetry_chirpstack_token
+    ) or settings.telemetry_webhook_token
     if expected is None:
         raise HTTPException(status_code=503, detail="telemetry webhook token is not configured")
     if token is None or not hmac.compare_digest(token, expected.get_secret_value()):
         raise HTTPException(status_code=401, detail="invalid telemetry token")
 
 
+def _require_declared_device(device_id: str, caller: Caller | None = None) -> None:
+    """Only sensors a farm contract declares may report, so a made-up ID can't write readings.
+
+    The AgroGuard bridge is the one exception: its own sensors ("agroguard:<id>") are
+    on no contract, and only the bridge user may report them.
+    """
+    if _device_farms(device_id):
+        return
+    settings = get_settings()
+    if (
+        caller is not None
+        and caller.name == settings.bridge_user
+        and device_id.startswith(settings.bridge_device_prefix)
+    ):
+        return
+    raise HTTPException(
+        status_code=403, detail=f"sensor {device_id} is not declared on any farm contract"
+    )
+
+
 def _ingest(parsed: tuple[str, str, dict[str, Any]], source: str) -> dict[str, Any]:
+    _require_declared_device(parsed[0])
     try:
         return telemetry.ingest(parsed[0], parsed[1], parsed[2], source)
     except telemetry.TelemetryError as exc:
@@ -854,7 +1050,7 @@ async def telemetry_ttn(
     body: dict[str, Any] = _TASKS_BODY,
     token: str | None = Header(None, alias="X-AgriQuill-Token"),
 ) -> dict[str, Any]:
-    _webhook_token(token)
+    _webhook_token(token, "ttn")
     try:
         parsed = telemetry.parse_ttn(body)
     except telemetry.TelemetryError as exc:
@@ -868,7 +1064,7 @@ async def telemetry_chirpstack(
     event: str = Query("up"),
     token: str | None = Header(None, alias="X-AgriQuill-Token"),
 ) -> dict[str, Any]:
-    _webhook_token(token)
+    _webhook_token(token, "chirpstack")
     if event != "up":
         return {"ignored": event}
     try:
@@ -904,6 +1100,7 @@ async def telemetry_manual(req: ManualReadingReq, caller: Caller = _AS_CREW) -> 
     if not req.reporter.strip():
         raise HTTPException(status_code=422, detail="a named person must report the reading")
     _named(caller, req.reporter)
+    await asyncio.to_thread(_require_declared_device, req.device_id, caller)
     if caller.farms is not None and not _device_farms(req.device_id) & caller.farms:
         raise HTTPException(
             status_code=403, detail=f"sensor {req.device_id} is not on a farm this code can use"
@@ -1061,6 +1258,11 @@ class OnboardReq(BaseModel):
     assets: list[OnboardAsset] = Field(default_factory=list, max_length=100)
 
 
+class ParcelsReq(BaseModel):
+    boundaries: OnboardBoundaries
+    registered_by: str = Field(min_length=1, max_length=80)
+
+
 def _too_big(label: str) -> HTTPException:
     return HTTPException(status_code=413, detail=f"{label} is larger than 2 MB")
 
@@ -1103,6 +1305,7 @@ def _onboard_farm(farm_id: str, req: OnboardReq, files: dict[str, bytes]) -> dic
             paths[name].write_bytes(raw)
         boundary = next((p for n, p in paths.items() if n.startswith("boundaries")), None)
         rings = onboard.read_boundaries(boundary) if boundary else {}
+        onboard.check_farm_size(rings)
         fields = onboard.read_fields(paths["fields.csv"]) if "fields.csv" in paths else []
         sources = ", ".join(n for n in files if n.startswith(("boundaries", "fields")))
         assets = [a.model_dump() for a in req.assets]
@@ -1163,6 +1366,32 @@ async def farms_onboard(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+@router.post("/farms/{farm_id}/parcels")
+async def farms_add_parcels(
+    farm_id: str, req: ParcelsReq, caller: Caller = _AS_MANAGER
+) -> dict[str, Any]:
+    _named(caller, req.registered_by)
+    _own(caller, farm_id)
+    suffix, raw = _boundary_bytes(req.boundaries)
+
+    def work() -> dict[str, Any]:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / f"boundaries{suffix}"
+            path.write_bytes(raw)
+            return onboard.add_parcels(farm_id, onboard.read_boundaries(path), req.registered_by)
+
+    try:
+        return await asyncio.to_thread(work)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=f"no farm {farm_id}") from exc
+    except onboard.ParcelExists as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except live.ContractRejected as exc:
+        raise HTTPException(status_code=422, detail=exc.verdict["diagnostics"]) from exc
+    except (ValueError, IndexError, zipfile.BadZipFile) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @router.get("/regions/{town}/crop-options")
 async def region_crop_options(town: str) -> dict[str, Any]:
     return await asyncio.to_thread(cropvalue.options, town)
@@ -1196,10 +1425,689 @@ async def contracts_add_herd(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
+class CertificateReq(BaseModel):
+    kind: str = Field(pattern=f"^({'|'.join(certificates.KINDS)})$")
+    number: str = Field(min_length=1, max_length=60, pattern=r"^[^\n|]*$")
+    issuer: str = Field(min_length=1, max_length=80)
+    country: str = Field(pattern=r"^[A-Z]{2}$")
+    issued: date
+    expires: date
+    added_by: str = Field(min_length=1, max_length=80)
+
+    @model_validator(mode="after")
+    def _ordered(self) -> CertificateReq:
+        if self.expires <= self.issued:
+            raise ValueError("expires must be after issued")
+        return self
+
+
+MAX_RECORDS_PAGE = 500
+
+
+class CorrectReq(BaseModel):
+    changes: dict[str, Any] = Field(min_length=1)
+    reason: str = Field(min_length=1, max_length=200)
+    corrected_by: str = Field(min_length=1, max_length=80)
+
+
+def _record_call(fn: Any, *args: Any) -> Any:
+    try:
+        return fn(*args)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=f"not found: {exc.args[0]}") from exc
+    except RecordConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+def _checker(model: type[BaseModel], by_field: str, by: str) -> Any:
+    """Corrections pass the same rules as a new record."""
+
+    def check(row: dict[str, Any]) -> dict[str, Any]:
+        return model.model_validate({**row, by_field: by}).model_dump(
+            mode="json", exclude={by_field}
+        )
+
+    return check
+
+
+async def _correct(
+    caller: Caller, farm_id: str, rid: str, req: CorrectReq, fn: Any, model: type[BaseModel]
+) -> Any:
+    _named(caller, req.corrected_by)
+    _own(caller, farm_id)
+    by_field = next(f for f in ("added_by", "recorded_by") if f in model.model_fields)
+    check = _checker(model, by_field, req.corrected_by)
+    return await asyncio.to_thread(
+        _record_call, fn, farm_id, rid, req.changes, check, req.reason, req.corrected_by
+    )
+
+
+async def _void(caller: Caller, farm_id: str, rid: str, reason: str, by: str, fn: Any) -> Any:
+    _named(caller, by)
+    _own(caller, farm_id)
+    return await asyncio.to_thread(_record_call, fn, farm_id, rid, reason, by)
+
+
+@router.get("/farms/{farm_id}/certificates")
+async def farms_certificates(
+    farm_id: str,
+    limit: int = Query(100, ge=1, le=MAX_RECORDS_PAGE),
+    offset: int = Query(0, ge=0),
+    include_voided: bool = False,
+    caller: Caller | None = _READER,
+) -> dict[str, Any]:
+    _see(caller, farm_id)
+    out = await asyncio.to_thread(certificates.calendar, farm_id, None, include_voided)
+    rows = out["certificates"]
+    page = rows[offset : offset + limit]
+    return {**out, "certificates": page, "total": len(rows), "offset": offset, "limit": limit}
+
+
+@router.post("/farms/{farm_id}/certificates")
+async def farms_add_certificate(
+    farm_id: str, req: CertificateReq, caller: Caller = _AS_MANAGER
+) -> dict[str, Any]:
+    _named(caller, req.added_by)
+    _own(caller, farm_id)
+    cert = req.model_dump(mode="json", exclude={"added_by"})
+    return await asyncio.to_thread(_record_call, certificates.add, farm_id, cert, req.added_by)
+
+
+class VaultNoteReq(BaseModel):
+    text: str = Field(min_length=1, max_length=vault.NOTE_LIMIT)
+    kind: Literal["scouting_notes", "verification_checks"] = "scouting_notes"
+    added_by: str = Field(min_length=1, max_length=80)
+
+
+class CouncilRecordReq(BaseModel):
+    evaluation: dict[str, Any]
+    sent_by: str = Field(min_length=1, max_length=80)
+
+
+def _vault_view(farm_id: str) -> dict[str, Any]:
+    if vault.read_farm(farm_id) is None:
+        vault.write_farm(farm_id)
+    path = vault.root() / vault.farm_rel(farm_id)
+    loaded = vault.read_farm(farm_id)
+    assert loaded is not None
+    return {
+        "farm_id": farm_id,
+        "path": vault.farm_rel(farm_id),
+        "markdown": path.read_text(encoding="utf-8"),
+        "farm": loaded[0].model_dump(),
+        "notes": vault.notes(farm_id),
+        "checks": vault.notes(farm_id, "verification_checks"),
+        "councils": vault.councils(farm_id),
+    }
+
+
+@router.get("/farms/{farm_id}/vault")
+async def farms_vault(farm_id: str, caller: Caller | None = _READER) -> dict[str, Any]:
+    _see(caller, farm_id)
+    return await asyncio.to_thread(_record_call, _vault_view, farm_id)
+
+
+@router.post("/farms/{farm_id}/vault/notes")
+async def farms_vault_note(
+    farm_id: str, req: VaultNoteReq, caller: Caller = _AS_CREW
+) -> dict[str, Any]:
+    _named(caller, req.added_by)
+    _own(caller, farm_id)
+    if live.load(farm_id) is None:
+        raise HTTPException(status_code=404, detail="no contract for this farm")
+    return await asyncio.to_thread(
+        _record_call, vault.add_note, farm_id, req.text, req.added_by, req.kind
+    )
+
+
+@router.post("/farms/{farm_id}/vault/council")
+async def farms_vault_council(
+    farm_id: str, req: CouncilRecordReq, caller: Caller = _AS_CREW
+) -> dict[str, Any]:
+    _named(caller, req.sent_by)
+    _own(caller, farm_id)
+    if live.load(farm_id) is None:
+        raise HTTPException(status_code=404, detail="no contract for this farm")
+    return await asyncio.to_thread(
+        _record_call, vault.write_council, farm_id, req.evaluation, req.sent_by
+    )
+
+
+@router.patch("/farms/{farm_id}/certificates/{cert_id}")
+async def farms_correct_certificate(
+    farm_id: str, cert_id: str, req: CorrectReq, caller: Caller = _AS_MANAGER
+) -> dict[str, Any]:
+    return await _correct(caller, farm_id, cert_id, req, certificates.correct, CertificateReq)
+
+
+@router.delete("/farms/{farm_id}/certificates/{cert_id}")
+async def farms_void_certificate(
+    farm_id: str,
+    cert_id: str,
+    reason: str = Query(min_length=1, max_length=200),
+    voided_by: str = Query(min_length=1, max_length=80),
+    caller: Caller = _AS_MANAGER,
+) -> dict[str, Any]:
+    return await _void(caller, farm_id, cert_id, reason, voided_by, certificates.void)
+
+
+class FumigationReq(BaseModel):
+    store: str = Field(min_length=1, max_length=60, pattern=r"^[^\n|]*$")
+    parcels: list[str] = Field(min_length=1, max_length=500)
+    product: str = Field(min_length=1, max_length=80, pattern=r"^[^\n|]*$")
+    active_ingredient: str | None = Field(default=None, max_length=80)
+    method: Literal["synthetic_chemical", "controlled_atmosphere", "hermetic", "heat", "other"]
+    applied_at: date
+    recorded_by: str = Field(min_length=1, max_length=80)
+
+
+@router.get("/farms/{farm_id}/fumigations")
+async def farms_fumigations(
+    farm_id: str,
+    response: Response,
+    limit: int = Query(100, ge=1, le=MAX_RECORDS_PAGE),
+    offset: int = Query(0, ge=0),
+    include_voided: bool = False,
+    caller: Caller | None = _READER,
+) -> list[dict[str, Any]]:
+    _see(caller, farm_id)
+    rows = await asyncio.to_thread(fumigation.history, farm_id, include_voided)
+    response.headers["X-Total-Count"] = str(len(rows))
+    return rows[offset : offset + limit]
+
+
+@router.post("/farms/{farm_id}/fumigations")
+async def farms_add_fumigation(
+    farm_id: str, req: FumigationReq, caller: Caller = _AS_MANAGER
+) -> dict[str, Any]:
+    _named(caller, req.recorded_by)
+    _own(caller, farm_id)
+    event = req.model_dump(mode="json", exclude={"recorded_by"})
+    try:
+        return await asyncio.to_thread(fumigation.record, farm_id, event, req.recorded_by)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="no contract for this farm") from exc
+    except RecordConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.patch("/farms/{farm_id}/fumigations/{fumigation_id}")
+async def farms_correct_fumigation(
+    farm_id: str, fumigation_id: str, req: CorrectReq, caller: Caller = _AS_MANAGER
+) -> dict[str, Any]:
+    return await _correct(caller, farm_id, fumigation_id, req, fumigation.correct, FumigationReq)
+
+
+@router.delete("/farms/{farm_id}/fumigations/{fumigation_id}")
+async def farms_void_fumigation(
+    farm_id: str,
+    fumigation_id: str,
+    reason: str = Query(min_length=1, max_length=200),
+    voided_by: str = Query(min_length=1, max_length=80),
+    caller: Caller = _AS_MANAGER,
+) -> dict[str, Any]:
+    return await _void(caller, farm_id, fumigation_id, reason, voided_by, fumigation.void)
+
+
+LotId = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,40}$")
+
+
+class LotReq(BaseModel):
+    id: str = LotId
+    parcels: list[str] = Field(min_length=1, max_length=500)
+    harvested_on: date
+    mass_kg: float = Field(gt=0, le=10_000_000)
+    certifier: str | None = Field(default=None, max_length=80)
+    recorded_by: str = Field(min_length=1, max_length=80)
+
+
+class MoistureReq(BaseModel):
+    measured_at: datetime
+    moisture_pct: float = Field(ge=5, le=40)
+    drying_method: Literal["sun", "flatbed", "recirculating", "none", "other"] = "none"
+    storage: Literal["hermetic", "sack", "bin", "silo", "other"] | None = None
+    recorded_by: str = Field(min_length=1, max_length=80)
+
+
+class MillReq(BaseModel):
+    broken_pct: float = Field(ge=0, le=100)
+    grade: str | None = Field(default=None, max_length=60)
+    moisture_pct: float | None = Field(default=None, ge=5, le=40)
+    buyer_max_broken_pct: float | None = Field(default=None, ge=0, le=100)
+    buyer_max_moisture_pct: float | None = Field(default=None, ge=5, le=40)
+    recorded_by: str = Field(min_length=1, max_length=80)
+
+
+@router.get("/contracts/{farm_id}/evidence-pack")
+async def contracts_evidence_pack(
+    farm_id: str,
+    parcel: str = Query(min_length=1, max_length=60),
+    start: date | None = None,
+    end: date | None = None,
+    format: Literal["json", "csv", "html"] = "json",
+    caller: Caller | None = _READER,
+) -> Any:
+    _see(caller, farm_id)
+    try:
+        pack = await asyncio.to_thread(evidence_pack.build, farm_id, parcel, start, end)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=f"not found: {exc.args[0]}") from exc
+    if format == "csv":
+        return Response(evidence_pack.to_csv(pack), media_type="text/csv")
+    if format == "html":
+        return Response(evidence_pack.to_html(pack), media_type="text/html")
+    return pack
+
+
+@router.get("/roadmap")
+async def roadmap() -> dict[str, Any]:
+    return pending.roadmap()
+
+
+@router.get("/farms/{farm_id}/lots")
+async def farms_lots(
+    farm_id: str,
+    limit: int = Query(100, ge=1, le=MAX_RECORDS_PAGE),
+    offset: int = Query(0, ge=0),
+    include_voided: bool = False,
+    caller: Caller | None = _READER,
+) -> dict[str, Any]:
+    _see(caller, farm_id)
+    out = await asyncio.to_thread(lots.farm_lots, farm_id, include_voided)
+    rows = out["lots"]
+    page = rows[offset : offset + limit]
+    return {**out, "lots": page, "total": len(rows), "offset": offset, "limit": limit}
+
+
+@router.post("/farms/{farm_id}/lots")
+async def farms_add_lot(farm_id: str, req: LotReq, caller: Caller = _AS_MANAGER) -> dict[str, Any]:
+    _named(caller, req.recorded_by)
+    _own(caller, farm_id)
+    body = req.model_dump(mode="json", exclude={"recorded_by"})
+    return await asyncio.to_thread(_record_call, lots.record, farm_id, body, req.recorded_by)
+
+
+class SitesReq(BaseModel):
+    collection: dict[str, Any]
+    uploaded_by: str = Field(min_length=1, max_length=80)
+
+
+class ParcelLinkReq(BaseModel):
+    site_id: str | None = Field(default=None, max_length=80)
+    linked_by: str = Field(min_length=1, max_length=80)
+
+
+@router.get("/sites")
+async def sites_list(caller: Caller | None = _READER) -> dict[str, Any]:
+    return {"sites": await asyncio.to_thread(sites.listing)}
+
+
+@router.post("/sites")
+async def sites_upload(req: SitesReq, caller: Caller = _AS_MANAGER) -> dict[str, Any]:
+    _named(caller, req.uploaded_by)
+    return await asyncio.to_thread(_record_call, sites.upload, req.collection, req.uploaded_by)
+
+
+@router.patch("/farms/{farm_id}/parcels/{parcel_id}/delivers-to")
+async def parcel_delivers_to(
+    farm_id: str, parcel_id: str, req: ParcelLinkReq, caller: Caller = _AS_MANAGER
+) -> dict[str, Any]:
+    _named(caller, req.linked_by)
+    _own(caller, farm_id)
+    return await asyncio.to_thread(
+        _record_call, sites.link, farm_id, parcel_id, req.site_id, req.linked_by
+    )
+
+
+@router.patch("/farms/{farm_id}/lots/{lot_id}")
+async def farms_correct_lot(
+    farm_id: str, lot_id: str, req: CorrectReq, caller: Caller = _AS_MANAGER
+) -> dict[str, Any]:
+    return await _correct(caller, farm_id, lot_id, req, lots.correct, LotReq)
+
+
+@router.delete("/farms/{farm_id}/lots/{lot_id}")
+async def farms_void_lot(
+    farm_id: str,
+    lot_id: str,
+    reason: str = Query(min_length=1, max_length=200),
+    voided_by: str = Query(min_length=1, max_length=80),
+    caller: Caller = _AS_MANAGER,
+) -> dict[str, Any]:
+    return await _void(caller, farm_id, lot_id, reason, voided_by, lots.void)
+
+
+@router.post("/farms/{farm_id}/lots/{lot_id}/moisture")
+async def farms_lot_moisture(
+    farm_id: str, lot_id: str, req: MoistureReq, caller: Caller = _AS_CREW
+) -> dict[str, Any]:
+    _named(caller, req.recorded_by)
+    _own(caller, farm_id)
+    body = req.model_dump(mode="json", exclude={"recorded_by"})
+    return await asyncio.to_thread(
+        _record_call, lots.add_moisture, farm_id, lot_id, body, req.recorded_by
+    )
+
+
+@router.post("/farms/{farm_id}/lots/{lot_id}/mill")
+async def farms_lot_mill(
+    farm_id: str, lot_id: str, req: MillReq, caller: Caller = _AS_MANAGER
+) -> dict[str, Any]:
+    _named(caller, req.recorded_by)
+    _own(caller, farm_id)
+    body = req.model_dump(mode="json", exclude={"recorded_by"})
+    return await asyncio.to_thread(
+        _record_call, lots.add_mill, farm_id, lot_id, body, req.recorded_by
+    )
+
+
 @router.get("/contracts/{farm_id}/monitoring")
 async def contracts_monitoring(farm_id: str, caller: Caller | None = _READER) -> dict[str, Any]:
     _see(caller, farm_id)
     return await asyncio.to_thread(_live_call, live.monitoring, farm_id)
+
+
+@router.get("/contracts/{farm_id}/satellite")
+async def contracts_satellite(
+    farm_id: str, days: int = Query(60, ge=10, le=120), caller: Caller | None = _READER
+) -> dict[str, Any]:
+    _see(caller, farm_id)
+    return await asyncio.to_thread(_live_call, lambda f: live.satellite(f, days), farm_id)
+
+
+@router.get("/contracts/{farm_id}/risk")
+async def contracts_risk(farm_id: str, caller: Caller | None = _READER) -> dict[str, Any]:
+    _see(caller, farm_id)
+    return await asyncio.to_thread(_live_call, live.risk, farm_id)
+
+
+JobKind = Literal["irrigate", "drain", "scout", "spray", "harvest"]
+
+
+class PersonaVariation(BaseModel):
+    label: str | None = Field(default=None, max_length=40)
+    persona: Literal["manual", "tech"]
+    crew: int = Field(ge=1, le=500)
+    machines: list[str] | None = Field(default=None, max_length=200)
+    budget: float | None = Field(default=None, ge=0)
+    unit_prices: dict[JobKind, float] = Field(default_factory=dict)
+    inflation_pct: float = Field(default=0.0, ge=-50, le=200)
+    durations_h: dict[JobKind, float] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _prices(self) -> PersonaVariation:
+        if any(v < 0 for v in self.unit_prices.values()):
+            raise ValueError("prices must be zero or more")
+        if any(not 0.5 <= v <= 240 for v in self.durations_h.values()):
+            raise ValueError("job hours must be from 0.5 to 240")
+        return self
+
+
+class PersonaReq(BaseModel):
+    variations: list[PersonaVariation] = Field(min_length=1, max_length=5)
+
+
+@router.post("/contracts/{farm_id}/persona-plan")
+async def contracts_persona_plan(
+    farm_id: str, req: PersonaReq, caller: Caller | None = _READER
+) -> dict[str, Any]:
+    _see(caller, farm_id)
+    variations = [v.model_dump() for v in req.variations]
+    return await asyncio.to_thread(_live_call, lambda f: personas.run(f, variations), farm_id)
+
+
+def _harvest(farm_id: str) -> dict[str, Any]:
+    loaded = live.load(farm_id)
+    if loaded is None or loaded[1]["contract"] is None:
+        raise KeyError(farm_id)
+    return {"farm_id": farm_id, **cropvalue.harvest_reference(loaded[1]["contract"])}
+
+
+def _seasons(farm_id: str) -> dict[str, Any]:
+    loaded = live.load(farm_id)
+    if loaded is None or loaded[1]["contract"] is None:
+        raise KeyError(farm_id)
+    location = loaded[1]["contract"]["farm"].get("location")
+    if not location or len(location) != 2:
+        raise ValueError("contract farm block needs location: [lat, lon]")
+    month = datetime.now(UTC).month
+    return {"farm_id": farm_id, **seasons.for_location(location[0], location[1], month)}
+
+
+@router.get("/contracts/{farm_id}/seasons")
+async def contracts_seasons(farm_id: str, caller: Caller | None = _READER) -> dict[str, Any]:
+    _see(caller, farm_id)
+    return await asyncio.to_thread(_live_call, _seasons, farm_id)
+
+
+class PidSettings(BaseModel):
+    setpoint_cm: float = Field(ge=1, le=30)
+    kp: float = Field(ge=0, le=5)
+    ki: float = Field(ge=0, le=1)
+    kd: float = Field(ge=0, le=5)
+    max_mm_day: float = Field(gt=0, le=300)
+
+
+class SeasonWater(BaseModel):
+    regime: Literal["continuous", "awd", "pid"] = "continuous"
+    awd_threshold_cm: float | None = Field(default=None, ge=-40, le=0)
+    reflood_cm: float | None = Field(default=None, ge=0, le=30)
+    pid: PidSettings | None = None
+
+
+class SeasonTrench(BaseModel):
+    depth_cm: float = Field(ge=10, le=200)
+    width_cm: float = Field(ge=20, le=500)
+    share_pct: float = Field(ge=1, le=30)
+
+
+class IrrigateEvent(BaseModel):
+    kind: Literal["irrigate"]
+    date: date
+    mm: float = Field(gt=0, le=300)
+
+
+class FertiliserEvent(BaseModel):
+    kind: Literal["fertiliser"]
+    date: date
+    product: str = Field(min_length=1, max_length=80)
+    rate_kg_ha: float = Field(gt=0, le=1000)
+    n_pct: float = Field(ge=0, le=100)
+
+
+class SprayEvent(BaseModel):
+    kind: Literal["spray"]
+    date: date
+    product: str = Field(min_length=1, max_length=80)
+    rate_g_ai_ha: float = Field(gt=0, le=10000)
+    dt50_days: float = Field(gt=0, le=1000)
+    phi_days: int | None = Field(default=None, ge=0, le=365)
+    fish_toxic: bool = False
+
+
+class WeedEvent(BaseModel):
+    kind: Literal["weed"]
+    date: date
+    method: Literal["hand", "mechanical", "herbicide", "other"] = "hand"
+    removed_pct: float = Field(ge=0, le=100)
+
+
+class WeedEmergenceEvent(BaseModel):
+    kind: Literal["weed_emergence"]
+    date: date
+    density_m2: float = Field(ge=0, le=5000)
+    cousens_i: float | None = Field(default=None, ge=0, le=100)
+    cousens_a: float | None = Field(default=None, gt=0, le=100)
+
+
+SeasonEvent = IrrigateEvent | FertiliserEvent | SprayEvent | WeedEvent | WeedEmergenceEvent
+
+
+class SeasonPlanReq(BaseModel):
+    model_config = {"extra": "forbid"}
+    transplant_date: date
+    duration_days: int = Field(ge=60, le=200)
+    seedbed_days: int = Field(default=0, ge=0, le=60)
+    hills_per_m2: float | None = Field(default=None, gt=0, le=100)
+    plants_per_hill: float | None = Field(default=None, gt=0, le=20)
+    water: SeasonWater = Field(default_factory=SeasonWater)
+    bund_height_cm: float = Field(ge=5, le=150)
+    trench: SeasonTrench | None = None
+    fish: bool = False
+    percolation_mm_day: float | None = Field(default=None, ge=0, le=50)
+    soil_n_kg_ha: float | None = Field(default=None, ge=0, le=500)
+    events: list[SeasonEvent] = Field(default_factory=list, max_length=200)
+    weather_years: list[int] = Field(min_length=1, max_length=5)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> SeasonPlanReq:
+        reflood = self.water.reflood_cm
+        if reflood is not None and self.bund_height_cm <= reflood:
+            raise ValueError("bund_height_cm must exceed reflood_cm")
+        if self.water.regime == "pid":
+            if self.water.pid is None:
+                raise ValueError("the pid water regime needs the pid settings")
+            if self.water.pid.setpoint_cm >= self.bund_height_cm:
+                raise ValueError("setpoint_cm must be below bund_height_cm")
+        first = self.transplant_date - timedelta(days=self.seedbed_days)
+        last = self.transplant_date + timedelta(days=self.duration_days)
+        for e in self.events:
+            if not first <= e.date < last:
+                raise ValueError(f"{e.kind} on {e.date} is outside the season {first} to {last}")
+        newest = datetime.now(UTC).date() - timedelta(days=6)
+        for year in self.weather_years:
+            try:
+                end = last.replace(year=last.year + year - self.transplant_date.year)
+            except ValueError:
+                end = last.replace(year=last.year + year - self.transplant_date.year, day=28)
+            if year < 1990 or end > newest:
+                raise ValueError(f"weather year {year}: the replay must end before {newest}")
+        return self
+
+
+@router.post("/farms/{farm_id}/parcels/{parcel_id}/season-run")
+async def parcel_season_run(
+    farm_id: str, parcel_id: str, req: SeasonPlanReq, caller: Caller = _CALLER
+) -> dict[str, Any]:
+    _see(caller, farm_id)
+    plan = req.model_dump(mode="json")
+    return await asyncio.to_thread(_record_call, season_run.run, farm_id, parcel_id, plan)
+
+
+class HarvestReq(BaseModel):
+    parcel: str = Field(min_length=1, max_length=60)
+    harvested_on: date
+    transplant_date: date | None = None
+    method: Literal["whole_field_weighed", "crop_cut", "mill_receipt"]
+    fresh_kg: float = Field(gt=0, le=10_000_000)
+    moisture_pct: float | None = Field(default=None, ge=5, le=40)
+    cut_area_m2: float | None = Field(default=None, gt=0, le=1_000_000)
+    variety: str | None = Field(default=None, max_length=80)
+    plan: SeasonPlanReq | None = None
+    recorded_by: str = Field(min_length=1, max_length=80)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> HarvestReq:
+        if self.harvested_on > datetime.now(UTC).date():
+            raise ValueError("harvested_on is in the future")
+        if self.method == "crop_cut" and self.cut_area_m2 is None:
+            raise ValueError("a crop cut needs cut_area_m2, the area that was cut")
+        return self
+
+
+@router.get("/farms/{farm_id}/harvests")
+async def farms_harvests(
+    farm_id: str,
+    limit: int = Query(100, ge=1, le=MAX_RECORDS_PAGE),
+    offset: int = Query(0, ge=0),
+    include_voided: bool = False,
+    caller: Caller | None = _READER,
+) -> dict[str, Any]:
+    _see(caller, farm_id)
+    rows = await asyncio.to_thread(harvests.farm_harvests, farm_id, include_voided)
+    return {
+        "farm_id": farm_id,
+        "harvests": rows[offset : offset + limit],
+        "total": len(rows),
+        "offset": offset,
+        "limit": limit,
+    }
+
+
+@router.get("/farms/{farm_id}/harvests/score")
+async def farms_harvest_score(farm_id: str, caller: Caller | None = _READER) -> dict[str, Any]:
+    _see(caller, farm_id)
+    return await asyncio.to_thread(_record_call, harvest_score.score, farm_id)
+
+
+@router.post("/farms/{farm_id}/harvests")
+async def farms_add_harvest(
+    farm_id: str, req: HarvestReq, caller: Caller = _AS_MANAGER
+) -> dict[str, Any]:
+    _named(caller, req.recorded_by)
+    _own(caller, farm_id)
+    body = req.model_dump(mode="json", exclude={"recorded_by"})
+    return await asyncio.to_thread(_record_call, harvests.record, farm_id, body, req.recorded_by)
+
+
+@router.patch("/farms/{farm_id}/harvests/{harvest_id}")
+async def farms_correct_harvest(
+    farm_id: str, harvest_id: str, req: CorrectReq, caller: Caller = _AS_MANAGER
+) -> dict[str, Any]:
+    return await _correct(caller, farm_id, harvest_id, req, harvests.correct, HarvestReq)
+
+
+@router.delete("/farms/{farm_id}/harvests/{harvest_id}")
+async def farms_void_harvest(
+    farm_id: str,
+    harvest_id: str,
+    reason: str = Query(min_length=1, max_length=200),
+    voided_by: str = Query(min_length=1, max_length=80),
+    caller: Caller = _AS_MANAGER,
+) -> dict[str, Any]:
+    return await _void(caller, farm_id, harvest_id, reason, voided_by, harvests.void)
+
+
+@router.get("/contracts/{farm_id}/site-context")
+@router.get("/farms/{farm_id}/site-context")
+async def contracts_site_context(farm_id: str, caller: Caller | None = _READER) -> dict[str, Any]:
+    _see(caller, farm_id)
+    return await asyncio.to_thread(_live_call, sitecontext.build, farm_id)
+
+
+@router.get("/contracts/{farm_id}/model-card")
+async def contracts_model_card(
+    farm_id: str, format: Literal["json", "csv"] = "json", caller: Caller | None = _READER
+) -> Any:
+    _see(caller, farm_id)
+    card = await asyncio.to_thread(_live_call, modelcard.build, farm_id)
+    if format == "csv":
+        return Response(modelcard.to_csv(card), media_type="text/csv")
+    return card
+
+
+@router.get("/contracts/{farm_id}/flows")
+async def contracts_flows(farm_id: str, caller: Caller | None = _READER) -> dict[str, Any]:
+    _see(caller, farm_id)
+    return await asyncio.to_thread(_live_call, flows.farm_flows, farm_id)
+
+
+@router.get("/contracts/{farm_id}/harvest-reference")
+async def contracts_harvest(farm_id: str, caller: Caller | None = _READER) -> dict[str, Any]:
+    _see(caller, farm_id)
+    return await asyncio.to_thread(_live_call, _harvest, farm_id)
+
+
+@router.get("/contracts/{farm_id}/radar")
+async def contracts_radar(
+    farm_id: str, days: int = Query(60, ge=24, le=120), caller: Caller | None = _READER
+) -> dict[str, Any]:
+    _see(caller, farm_id)
+    return await asyncio.to_thread(_live_call, lambda f: live.radar(f, days), farm_id)
 
 
 @router.get("/contracts/{farm_id}/summary")
@@ -1268,13 +2176,100 @@ async def knowledge_search(
 
 @asynccontextmanager
 async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
+    settings = get_settings()
+    require_sign_in_configured(settings)
+    if settings.is_development and settings.farm_market_enabled:
+        await asyncio.to_thread(market.seed_demo)
     async with jobs.background():
         yield
 
 
+ERROR_CODES = {
+    400: "BAD_REQUEST",
+    401: "SIGN_IN_REQUIRED",
+    403: "FORBIDDEN",
+    404: "NOT_FOUND",
+    405: "METHOD_NOT_ALLOWED",
+    409: "CONFLICT",
+    413: "TOO_LARGE",
+    422: "VALIDATION_FAILED",
+    429: "RATE_LIMITED",
+    500: "INTERNAL_ERROR",
+    502: "UPSTREAM_FAILED",
+    503: "UNAVAILABLE",
+}
+_REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
+_LOG = logging.getLogger("agriquill.api")
+
+
+def error_body(status: int, detail: Any, request_id: str) -> dict[str, Any]:
+    code, message = ERROR_CODES.get(status, f"HTTP_{status}"), str(detail)
+    if isinstance(detail, list):
+        diag = next((d for d in detail if isinstance(d, dict)), {})
+        if str(diag.get("code", "")).startswith("AGRI-"):
+            code = diag["code"]
+        message = str(diag.get("message") or diag.get("msg") or "the request was refused")
+    return {
+        "code": code,
+        "message": message,
+        "status": status,
+        "timestamp": datetime.now(UTC).isoformat(timespec="seconds"),
+        "request_id": request_id,
+        "detail": detail,
+    }
+
+
+def _install_error_contract(app: FastAPI) -> None:
+    def rid(request: Request) -> str:
+        return str(getattr(request.state, "request_id", "")) or uuid.uuid4().hex
+
+    @app.middleware("http")
+    async def request_id(request: Request, call_next: Any) -> Response:
+        given = request.headers.get("x-request-id", "")
+        request.state.request_id = given if _REQUEST_ID.match(given) else uuid.uuid4().hex
+        started, status = time.perf_counter(), 500
+        try:
+            response: Response = await call_next(request)
+            status = response.status_code
+            response.headers["X-Request-ID"] = request.state.request_id
+            return response
+        finally:
+            route = request.scope.get("route")
+            obs.record_request(
+                request.method,
+                getattr(route, "path", obs.UNMATCHED),
+                status,
+                (time.perf_counter() - started) * 1000,
+                request.state.request_id,
+                request.scope.get("path_params", {}).get("farm_id"),
+            )
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+        body = error_body(exc.status_code, exc.detail, rid(request))
+        headers = {**(exc.headers or {}), "X-Request-ID": body["request_id"]}
+        return JSONResponse(body, status_code=exc.status_code, headers=headers)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(request: Request, exc: RequestValidationError) -> JSONResponse:
+        detail = jsonable_encoder(exc.errors())
+        body = error_body(422, detail, rid(request))
+        return JSONResponse(body, status_code=422, headers={"X-Request-ID": body["request_id"]})
+
+    @app.exception_handler(Exception)
+    async def crashed(request: Request, exc: Exception) -> JSONResponse:
+        body = error_body(500, "internal error", rid(request))
+        _LOG.exception("unhandled error, request %s", body["request_id"])
+        return JSONResponse(body, status_code=500, headers={"X-Request-ID": body["request_id"]})
+
+
 def create_app() -> FastAPI:
     app = FastAPI(title="AgriQill API", version="0.1.0", lifespan=_lifespan)
+    router.include_router(market_api.public)
+    router.include_router(market_api.build(_CALLER, _READER))
+    router.include_router(planner_api.build(_CALLER))
     app.include_router(router, prefix="/api/v1")
+    _install_error_contract(app)
 
     @app.get("/health")
     async def liveness() -> dict[str, str]:

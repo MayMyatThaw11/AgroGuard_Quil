@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import conversion, geometry, safety
 from .config import get_settings
 
 TOKEN = re.compile(
@@ -290,6 +291,8 @@ def _section(block: Block, kind: str, diags: list[dict[str, Any]]) -> dict[str, 
         if kind == "schedule":
             if key == "crew":
                 out["crew"] = int(f.value) if isinstance(f.value, float) else None
+            elif key == "travel_kmh":
+                out["travel_kmh"] = float(f.value) if isinstance(f.value, float) else None
             else:
                 out.setdefault("durations_h", {})[key] = _convert(f, "h", diags, key)
             continue
@@ -468,6 +471,20 @@ def ring_area_ha(ring: list[list[float]]) -> float:
     return round(abs(twice) / 2 / 10000.0, 3)
 
 
+def parcel_positions(spec: dict[str, Any]) -> dict[str, tuple[float, float]]:
+    """Where each field is, as the centre of its drawn boundary; fields without one are left out."""
+    out: dict[str, tuple[float, float]] = {}
+    for parcel in spec.get("parcels", []):
+        ring = parcel.get("boundary")
+        if ring:
+            corners = ring[:-1]
+            out[parcel["id"]] = (
+                sum(p[0] for p in corners) / len(corners),
+                sum(p[1] for p in corners) / len(corners),
+            )
+    return out
+
+
 def _boundary(block: Block, diags: list[dict[str, Any]]) -> list[list[float]] | None:
     f = block.fields.get("boundary")
     if f is None:
@@ -498,7 +515,21 @@ def _boundary(block: Block, diags: list[dict[str, Any]]) -> list[list[float]] | 
             )
         )
         return None
-    return [[float(p[0]), float(p[1])] for p in ring]
+    clean = [[float(p[0]), float(p[1])] for p in ring]
+    problem = geometry.ring_problem(clean)
+    if problem:
+        diags.append(
+            _diag(
+                "AGRI-E033",
+                "ERROR",
+                f.line,
+                f.col,
+                f"parcel {block.name}: boundary is not a usable field, {problem}.",
+                "Redraw the outline so its edges do not cross, or re-export it from the map.",
+            )
+        )
+        return None
+    return clean
 
 
 def _herd(block: Block, contract: dict[str, Any], diags: list[dict[str, Any]]) -> dict[str, Any]:
@@ -566,6 +597,80 @@ def _herd(block: Block, contract: dict[str, Any], diags: list[dict[str, Any]]) -
     return herd
 
 
+def _conversion(
+    block: Block, standard: str | None, diags: list[dict[str, Any]]
+) -> dict[str, Any] | None:
+    claim = block.fields.get("sell_as")
+    if claim is None or str(claim.value).lower() != "organic":
+        return None
+    out = conversion.check(
+        standard,
+        _scalar(block, "conversion_start"),
+        _scalar(block, "planted"),
+        _scalar(block, "harvest"),
+    )
+    if out["qualifies"] is False:
+        diags.append(
+            _diag(
+                "AGRI-E034",
+                "ERROR",
+                claim.line,
+                claim.col,
+                f"parcel {block.name} cannot sell as organic: {out['reason']}.",
+                f"Sell as conventional until {out['earliest'] or 'conversion start is recorded'}.",
+            )
+        )
+    elif out["qualifies"] is None:
+        diags.append(
+            _diag(
+                "AGRI-W034",
+                "WARNING",
+                claim.line,
+                claim.col,
+                f"parcel {block.name}: organic conversion not checked, {out['reason']}.",
+                "Record the dates so the conversion anchor can be checked.",
+            )
+        )
+    return out
+
+
+ZONE_MAX_VARIETIES = 3
+
+
+def _zone_rules(contract: dict[str, Any], farm: Block | None, diags: list[dict[str, Any]]) -> None:
+    """Rice Export Zone rules (B-AG-9); the organic and record rules stay warnings until checked."""
+    zone = contract["farm"].get("zone")
+    if not zone or farm is None:
+        return
+    varieties = sorted({str(p["crop"]) for p in contract["parcels"] if p.get("crop")})
+    if len(varieties) > ZONE_MAX_VARIETIES:
+        diags.append(
+            _diag(
+                "AGRI-E032",
+                "ERROR",
+                farm.line,
+                1,
+                f"zone {zone} allows at most {ZONE_MAX_VARIETIES} varieties; this farm grows "
+                f"{len(varieties)}: {', '.join(varieties)}.",
+                "Keep the zone's agreed varieties and move the others out of the zone contract.",
+            )
+        )
+    for p in contract["parcels"]:
+        if safety.resolve_standard(p.get("standard")) is None:
+            diags.append(
+                _diag(
+                    "AGRI-W030",
+                    "WARNING",
+                    farm.line,
+                    1,
+                    f"parcel {p['id']} in zone {zone} has no organic standard; zone contracts may "
+                    "ask for organic inputs and a 3-season record (TO VERIFY against the "
+                    "Ministry of Commerce directive).",
+                    "Declare the parcel's standard and keep three seasons of input records.",
+                )
+            )
+
+
 def _build(root: Block, diags: list[dict[str, Any]]) -> dict[str, Any] | None:
     farm = next((b for b in root.blocks if b.type == "farm"), None)
     parcels = [b for b in root.blocks if b.type == "parcel"]
@@ -584,6 +689,7 @@ def _build(root: Block, diags: list[dict[str, Any]]) -> dict[str, Any] | None:
             "country": _scalar(farm, "country") if farm else None,
             "location": location,
             "standard": standard,
+            "zone": _scalar(farm, "zone") if farm else None,
             "terms": _terms(farm, diags) if farm else {},
         },
         "parcels": [],
@@ -592,6 +698,21 @@ def _build(root: Block, diags: list[dict[str, Any]]) -> dict[str, Any] | None:
     for block in parcels:
         area = block.fields.get("area")
         boundary = _boundary(block, diags)
+        if area is not None and boundary:
+            declared = _convert(area, "ha", diags, "area")
+            drawn = ring_area_ha(boundary)
+            if isinstance(declared, float) and geometry.area_mismatch(declared, drawn):
+                diags.append(
+                    _diag(
+                        "AGRI-W033",
+                        "WARNING",
+                        area.line,
+                        area.col,
+                        f"parcel {block.name}: area says {declared} ha, the boundary measures "
+                        f"{drawn} ha.",
+                        "Check which is right; plans use the declared area.",
+                    )
+                )
         contract["parcels"].append(
             {
                 "id": block.name,
@@ -605,8 +726,10 @@ def _build(root: Block, diags: list[dict[str, Any]]) -> dict[str, Any] | None:
                 "crop_id": _scalar(block, "crop_id"),
                 "stage": _scalar(block, "stage"),
                 "planted": _scalar(block, "planted"),
+                "harvest": _scalar(block, "harvest"),
                 "standard": _scalar(block, "standard") or standard,
                 "terms": _terms(block, diags),
+                "conversion": _conversion(block, _scalar(block, "standard") or standard, diags),
             }
         )
         if contract["farm"]["standard"] is None:
@@ -622,6 +745,7 @@ def _build(root: Block, diags: list[dict[str, Any]]) -> dict[str, Any] | None:
             }
         )
     contract["herds"] = [_herd(b, contract, diags) for b in root.blocks if b.type == "herd"]
+    _zone_rules(contract, farm, diags)
     if legacy is not None and isinstance(legacy, Block):
         perched = legacy.fields.get("perched_threshold")
         hydro = contract["farm"]["terms"].setdefault("hydrology", {})

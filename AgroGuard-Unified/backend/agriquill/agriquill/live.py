@@ -12,7 +12,7 @@ import httpx
 from . import contract, crops, farmers, fusion, rehearse, schedule, telemetry
 from .agronomy import RICE_KC, RICE_KC_SOURCE, STAGE_KC
 from .config import get_settings
-from .data import weather
+from .data import flood, sentinel1, sentinel2, weather
 from .ledger import get_ledger
 from .store import RecordCache, missing, now_iso
 
@@ -225,6 +225,7 @@ def listing() -> list[dict[str, Any]]:
                 "herds": len(spec.get("herds", [])),
                 "osm": [p["osm"] for p in spec["parcels"] if p.get("osm")],
                 "valid": loaded[1]["is_valid"],
+                "seed": farm_id in SEEDS,
             }
         )
     return out
@@ -241,15 +242,30 @@ def declared_devices(spec: dict[str, Any]) -> set[str]:
     return {device for s in sensors for device in s.values()}
 
 
+# shortcut: one entry per contract text ever seen, never evicted; add an LRU if texts churn
+_DEVICES: dict[str, frozenset[str]] = {}
+
+
+def _devices_of(text: str) -> frozenset[str]:
+    key = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    found = _DEVICES.get(key)
+    if found is None:
+        spec = contract.verify(text)["contract"]
+        herds = {herd_device(h["id"]) for h in (spec or {}).get("herds", [])}
+        found = frozenset(declared_devices(spec) | herds) if spec else frozenset()
+        _DEVICES[key] = found
+    return found
+
+
 def device_owners() -> dict[str, set[str]]:
+    """Devices per farm from the stored contract texts; each text is parsed once per process."""
+    texts = {r["farm_id"]: r["text"] for r in _STORE.items("contract")}
+    for farm_id, path in SEEDS.items():
+        if farm_id not in texts and path.is_file():
+            texts[farm_id] = path.read_text(encoding="utf-8")
     owners: dict[str, set[str]] = {}
-    for farm_id in sorted(set(SEEDS) | set(contract_farms())):
-        loaded = load(farm_id)
-        spec = loaded[1]["contract"] if loaded else None
-        if spec is None:
-            continue
-        herds = {herd_device(h["id"]) for h in spec.get("herds", [])}
-        for device in declared_devices(spec) | herds:
+    for farm_id, text in sorted(texts.items()):
+        for device in _devices_of(text):
             owners.setdefault(device, set()).add(farm_id)
     return owners
 
@@ -319,6 +335,7 @@ def _paddy_depth(
     fused = fusion.kalman_depth(readings, hourly, offset_s, now_index, kc, perc)
     if fused["now"] is None:
         out["missing"].append(missing("water_depth", fused["reason"]))
+        out["flags"] = fused.get("flags", [])
         return out
     last = readings[-1]
     age_h = (datetime.now(UTC) - datetime.fromisoformat(last["observed_at"])).total_seconds() / 3600
@@ -327,8 +344,11 @@ def _paddy_depth(
         now=fused["now"],
         sigma_cm=fused["sigma_cm"],
         series=[p["depth_cm"] for p in fused["past"]],
+        series_dates=[p["date"] for p in fused["past"]],
         band=fused["band"],
+        band_dates=fused["band_dates"],
         flags=fused["flags"],
+        shadow=fusion.next_reading_backtest(readings, hourly, offset_s, kc, perc),
         method={
             "filter": "scalar Kalman filter over an hourly water balance",
             "equation": "D(t+1) = D(t) + rain - ET0 x Kc - percolation",
@@ -524,6 +544,7 @@ def build_live(farm_id: str, client: Any = None) -> dict[str, Any]:
         today,
         spec["farm"]["standard"],
         contract.to_thresholds(spec) or None,
+        future,
     )
     sched_terms = contract.terms_for(spec).get("schedule", {})
     gates_by_paddy: dict[str | None, dict[str, Any]] = {
@@ -537,6 +558,8 @@ def build_live(farm_id: str, client: Any = None) -> dict[str, Any]:
         gates_by_paddy,
         sched_terms.get("durations_h"),
         sched_terms.get("crew"),
+        positions=contract.parcel_positions(spec),
+        travel_kmh=sched_terms.get("travel_kmh"),
     )
     return {
         "farm_id": farm_id,
@@ -621,6 +644,11 @@ def monitoring(
                     "sigma_cm": paddy.get("sigma_cm"),
                     "source": paddy.get("source"),
                     "flags": paddy.get("flags", []),
+                    "series": paddy.get("series", []),
+                    "series_dates": paddy.get("series_dates", []),
+                    "band": paddy.get("band"),
+                    "band_dates": paddy.get("band_dates", []),
+                    "shadow": paddy.get("shadow"),
                 }
                 if has_model
                 else None,
@@ -637,6 +665,81 @@ def monitoring(
         "coverage": {**counts, "paddies": len(paddies)},
         "paddies": paddies,
     }
+
+
+def satellite(farm_id: str, days: int = 60) -> dict[str, Any]:
+    loaded = load(farm_id)
+    if loaded is None or loaded[1]["contract"] is None:
+        raise KeyError(farm_id)
+    parcels = []
+    for parcel in loaded[1]["contract"]["parcels"]:
+        ring = parcel.get("boundary")
+        if not ring or len(ring) < 4 or ring[0] != ring[-1]:
+            continue
+        parcels.append({"id": parcel["id"], **sentinel2.paddy_series(ring, days)})
+    return {"farm_id": farm_id, "window_days": days, "parcels": parcels, "provenance": "DERIVED"}
+
+
+def _season_days(crop_id: str | None) -> int | None:
+    try:
+        return crops.get_crop(crop_id or "rice_lowland").season_days
+    except KeyError:
+        return None
+
+
+def risk(farm_id: str) -> dict[str, Any]:
+    loaded = load(farm_id)
+    if loaded is None or loaded[1]["contract"] is None:
+        raise KeyError(farm_id)
+    parcels = loaded[1]["contract"]["parcels"]
+    rings = [p["boundary"] for p in parcels if p.get("boundary") and len(p["boundary"]) >= 4]
+    if not rings:
+        return {
+            "farm_id": farm_id,
+            "level": "unknown",
+            "missing": [missing("river_discharge", "add a field boundary to read flood risk")],
+        }
+    corners = [pt for ring in rings for pt in ring[:-1]]
+    out = flood.site_risk([*corners, corners[0]])
+    today = datetime.now(UTC).date()
+    main = out.get("main")
+    out["parcels"] = []
+    for p in parcels:
+        season = _season_days(p.get("crop_id"))
+        planted = date.fromisoformat(p["planted"]) if p.get("planted") else None
+        out["parcels"].append(
+            {
+                "id": p["id"],
+                "planted": p.get("planted"),
+                "season_days": season,
+                "advice": flood.advice(
+                    out.get("level", "unknown"), out.get("flood_date"), planted, season, today
+                ),
+                "planting": flood.planting_window(main["peak_months"], season) if main else None,
+            }
+        )
+    return {"farm_id": farm_id, **out}
+
+
+def radar(farm_id: str, days: int = 60) -> dict[str, Any]:
+    loaded = load(farm_id)
+    if loaded is None or loaded[1]["contract"] is None:
+        raise KeyError(farm_id)
+    status = monitoring(farm_id)
+    depth = {
+        p["id"]: (p["model"]["series_dates"], p["model"]["series"])
+        for p in status.get("paddies", [])
+        if p.get("model") and p["model"].get("series_dates")
+    }
+    parcels = []
+    for parcel in loaded[1]["contract"]["parcels"]:
+        ring = parcel.get("boundary")
+        if not ring or len(ring) < 4 or ring[0] != ring[-1]:
+            continue
+        parcels.append(
+            {"id": parcel["id"], **sentinel1.paddy_radar(ring, days, depth.get(parcel["id"]))}
+        )
+    return {"farm_id": farm_id, "window_days": days, "shadow": True, "parcels": parcels}
 
 
 def summary(farm_id: str, client: Any = None) -> dict[str, Any]:

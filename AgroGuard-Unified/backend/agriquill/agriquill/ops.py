@@ -26,6 +26,7 @@ def build_plan(payload: Mapping[str, Any]) -> dict[str, Any]:
         [w["temp_c"] for w in history],
         [w["rain_mm"] for w in future],
         forecast.ForecastConfig(horizon=len(future)),
+        payload.get("backtest_rain_issued"),
     )
     plan = farmers.plan_operations(
         [
@@ -50,6 +51,7 @@ def build_plan(payload: Mapping[str, Any]) -> dict[str, Any]:
         start,
         payload.get("standard"),
         payload.get("threshold_overrides") or None,
+        payload.get("hourly"),
     )
     out = {"farm_id": payload["farm_id"], "forecast": result, **plan}
     hourly = payload.get("hourly")
