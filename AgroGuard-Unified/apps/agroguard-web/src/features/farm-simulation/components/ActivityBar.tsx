@@ -90,9 +90,6 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
       onToggleSidebar();
     } else {
       onSelectDestination(id);
-      if (!sidebarOpen && id !== 'operations' && id !== 'agronomy') {
-        onToggleSidebar();
-      }
     }
   };
 
