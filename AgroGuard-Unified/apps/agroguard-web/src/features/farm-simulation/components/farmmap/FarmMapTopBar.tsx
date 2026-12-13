@@ -34,7 +34,7 @@ export const FarmMapTopBar: React.FC<FarmMapTopBarProps> = ({ view, farms, canRo
     <div className="aq-fm-title">
       <FarmMark name="operations" /><h1 className="aq-fm-title-text">{t('farmMap.title')}</h1>
       <AqBadge>{t('farmMap.top.farms', { n: farms.toLocaleString(activeLocale()) })}</AqBadge>
-      <AqBadge tone="warning">{t('farmMap.top.illustrative')}</AqBadge>
+      <AqBadge tone="warning">{t('fieldLab.example')}</AqBadge>
     </div>
     <div className="aq-fm-top-search">
       <FarmMapSearch inputRef={searchRef} onPick={onPick} />

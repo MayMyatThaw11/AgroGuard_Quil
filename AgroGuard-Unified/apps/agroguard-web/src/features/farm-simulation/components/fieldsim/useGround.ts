@@ -41,7 +41,7 @@ const ORDER: Record<PatchKey, number> = { far: 0, neighbourhood: 1, farm: 2 };
 
 const flatGround = (): Ground => ({ status: 'loading', steep: false, dem: { near: null, far: null }, patches: [], groundAt: () => 0, padHeights: [], imageryFailed: false, zoom: null });
 
-function patchGeometry(corners: [XZ, XZ], segments: number, groundAt: (x: number, z: number) => number): THREE.BufferGeometry {
+function patchGeometry(corners: [XZ, XZ], segments: number, groundAt: (x: number, z: number) => number, inset?: [XZ, XZ]): THREE.BufferGeometry {
   const [nw, se] = corners;
   const width = se[0] - nw[0];
   const depth = se[1] - nw[1];
@@ -64,6 +64,8 @@ function patchGeometry(corners: [XZ, XZ], segments: number, groundAt: (x: number
       const b = (j + 1) * side + i;
       const c = a + 1;
       const e = b + 1;
+      if (inset && positions[a*3] >= inset[0][0] && positions[a*3+2] >= inset[0][1] &&
+          positions[e*3] <= inset[1][0] && positions[e*3+2] <= inset[1][1]) continue;
       index.push(a, b, c, c, b, e);
     }
   }
@@ -129,15 +131,20 @@ export function useGround(frame: LocalFrame | null, rings: Rings | null, pads: X
         stitchImagery(boxes.neighbourhood, IMAGERY_TILES.neighbourhood, frame.toLocal).catch(() => null),
         stitchImagery(boxes.farm, IMAGERY_TILES.farm, frame.toLocal).catch(() => null),
       ]);
-      if (!alive) return;
+      if (!alive) {
+        for (const img of [farmImg,nearImg,farImg]) img?.texture.dispose();
+        return;
+      }
       const field = demNear ?? demFar;
       const slope = field ? slopeStats(field, frame.origin.lat, frame.origin.lon, NEIGHBOURHOOD_HALF_KM * 1000) : null;
       const steep = slope !== null && slope.p90Deg >= SCREEN.hillyDeg;
       const built = ground(frame, { near: demNear, far: demFar }, padsRef.current, !steep || terraceRef.current);
       const imagery: Record<PatchKey, Imagery | null> = { far: farImg, neighbourhood: nearImg, farm: farmImg };
+      const bounds = (key:PatchKey) => imagery[key]?.corners ?? cornersOf(boxes[key],frame);
       const patches: Patch[] = (['far', 'neighbourhood', 'farm'] as PatchKey[]).map((patchKey) => ({
         key: patchKey,
-        geometry: patchGeometry(imagery[patchKey]?.corners ?? cornersOf(boxes[patchKey], frame), SEGMENTS[patchKey], built.groundAt),
+        geometry: patchGeometry(bounds(patchKey), SEGMENTS[patchKey], built.groundAt,
+          patchKey==='far' ? bounds('neighbourhood') : patchKey==='neighbourhood' ? bounds('farm') : undefined),
         texture: imagery[patchKey]?.texture ?? null,
         order: ORDER[patchKey],
       }));

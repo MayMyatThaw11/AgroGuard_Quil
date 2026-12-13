@@ -22,10 +22,7 @@ function readStoredTheme(): Theme {
     const stored = window.localStorage.getItem(STORAGE_KEY);
     if (stored === 'light' || stored === 'dark') return stored;
   } catch {
-    // Private mode or blocked storage: fall through to the media query.
-  }
-  if (typeof window.matchMedia === 'function') {
-    return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    return 'dark';
   }
   return 'dark';
 }
@@ -64,4 +61,4 @@ export function useTheme(): { theme: Theme; toggle: () => void } {
 }
 
 /** Inline no-flash bootstrap. Kept in sync with STORAGE_KEY above. */
-export const THEME_BOOTSTRAP = `(function(){try{var k='${STORAGE_KEY}';var s=localStorage.getItem(k);if(s!=='light'&&s!=='dark'){s=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';}document.documentElement.dataset.theme=s;}catch(e){document.documentElement.dataset.theme='dark';}})();`;
+export const THEME_BOOTSTRAP = `(function(){try{var k='${STORAGE_KEY}';var s=localStorage.getItem(k);if(s!=='light'&&s!=='dark'){s='dark';}document.documentElement.dataset.theme=s;}catch(e){document.documentElement.dataset.theme='dark';}})();`;

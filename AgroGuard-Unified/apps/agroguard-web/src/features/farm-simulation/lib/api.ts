@@ -417,6 +417,7 @@ export interface MonitoringFlag {
 }
 
 export interface MonitoringPaddy {
+  sensor?: {device_id:string; status:string; issues:string[]} | null;
   id: string;
   scout: { value_cm: number; observed_at: string; reporter: string; age_h: number } | null;
   model: {
@@ -706,7 +707,7 @@ export async function getRadar(farmId: string, days = 60) {
 
 export async function getDeviceReading(device: string, metric: string, signal: AbortSignal) {
   const query = new URLSearchParams({device_id:device, metric});
-  return request<{reading: import('./farmview/fieldLab.ts').Reading | null}>(`/api/v1/agriquill/telemetry/latest?${query}`, { signal });
+  return request<{reading: import('./farmview/fieldLab.ts').Reading & {unit: string} | null}>(`/api/v1/agriquill/telemetry/latest?${query}`, { signal });
 }
 
 export async function getMonitoring(farmId: string) {

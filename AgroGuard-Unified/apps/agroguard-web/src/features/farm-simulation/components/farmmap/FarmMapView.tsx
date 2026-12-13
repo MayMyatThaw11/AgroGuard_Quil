@@ -47,7 +47,7 @@ import { SeasonTimeline } from './SeasonTimeline.tsx';
 import { PhotoLocate } from './PhotoLocate.tsx';
 import { FarmView } from '../fieldsim/FarmView.tsx';
 import { captureOmt } from '../../lib/farmview/captureOmt.ts';
-import { fromExample, fromOwn, inAsean, type FarmTarget } from '../../lib/farmview/farmTarget.ts';
+import { fromExample, fromOwn, mainField, inAsean, type FarmTarget } from '../../lib/farmview/farmTarget.ts';
 import { useDocumentTheme } from '../../lib/useDocumentTheme.ts';
 import { seasonViewFor, type Playback, type TintVar } from '../../lib/farmmap/seasonPlayback.ts';
 import type { SeasonReplay } from '../../lib/api.ts';
@@ -107,13 +107,21 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
   const [season, setSeason] = useState<{ farmId: string; parcelId: string; run: SeasonReplay; year: number; engine: string; tint: TintVar } | null>(null);
   const [playback, setPlayback] = useState<Playback>({ day: 0, playing: false, speed: 4, carry: 0 });
   const [farmView, setFarmView] = useState<FarmTarget | null>(null);
+  const [mini,setMini] = useState(false);
+  const returnFocus = useRef<HTMLElement | null>(null);
   const savedCamera = useRef<{ center: [number, number]; zoom: number; bearing: number; pitch: number } | null>(null);
   const [layers, setLayers] = useState(() => loadLayers(browserStorage()));
   const [view, setView] = useState<MapView>('map');
   const [terrain, setTerrain] = useState(false);
   const [cinematic, setCinematic] = useState(true);
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
-  const [panels, setPanels] = useState<PanelState>(() => ({ left: !isPhone(), right: true }));
+  const [panels, setPanels] = useState<PanelState>(() => ({ left: !isPhone(), right: false }));
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 639px)');
+    const resize = () => setPanels(p => ({ left: !media.matches && !p.right, right: p.right }));
+    media.addEventListener('change', resize);
+    return () => media.removeEventListener('change', resize);
+  }, []);
   const [offline, setOffline] = useState(false);
   const [keysOpen, setKeysOpen] = useState(false);
   const [tracing, setTracing] = useState(false);
@@ -211,14 +219,17 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
         push({ tone: 'info', title: t('farmMap.farmView.title'), message: t('farmMap.farmView.outside') });
         return;
       }
-      if (!savedCamera.current) {
+      if (!savedCamera.current || mini) {
+        returnFocus.current = document.activeElement as HTMLElement | null;
         const map = engine.map();
         const centre = map.getCenter();
         savedCamera.current = { center: [centre.lng, centre.lat], zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
       }
+      setMini(false);
+      setSeason(s=>s && target.kind==='own' && s.farmId===target.id && s.parcelId===mainField(target)?.id ? s : null);
       setFarmView(target);
     },
-    [engine, push, t],
+    [engine, push, t, mini],
   );
   const capture = useCallback(
     (centre: { lat: number; lon: number }) => (engine ? captureOmt(engine.map(), centre) : Promise.resolve({ features: [], partial: true })),
@@ -226,10 +237,16 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
   );
   const closeView = useCallback(() => {
     setFarmView(null);
+    setMini(false);
+    requestAnimationFrame(()=> {
+      const previous=returnFocus.current;
+      if(previous?.isConnected && previous!==document.body) previous.focus({preventScroll:true});
+      else searchRef.current?.focus({preventScroll:true});
+    });
     const saved = savedCamera.current;
     savedCamera.current = null;
-    if (saved && engine) engine.map().jumpTo(saved);
-  }, [engine]);
+    if (saved && engine && !mini) engine.map().jumpTo(saved);
+  }, [engine,mini]);
   const openOwn = useCallback(
     (farmId: string, parcelId: string | null) => {
       const found = ownFarms.find((f) => f.id === farmId);
@@ -238,7 +255,7 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
     [ownFarms, openView],
   );
   openRef.current = (target) => {
-    if (tracing || route || !target || farmView) return;
+    if (tracing || route || !target || (farmView && !mini)) return;
     if (target.kind === 'farm') openView(fromExample(data.farmById[target.id], target.field ?? null));
     else if (target.kind === 'own') openOwn(target.farm, target.parcel ?? null);
   };
@@ -246,6 +263,9 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
   const pick = useCallback(
     (target: PickTarget | null, fromMap = false) => {
       setSpot(null);
+      if (target && target.kind !== 'farm' && target.kind !== 'own') {
+        setPanels(p => ({ left: p.left && !isPhone(), right: true }));
+      }
       pickTarget(target, fromMap);
     },
     [pickTarget],
@@ -257,6 +277,7 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
     pick(null);
     planner.dismiss();
     setSpot(spotAt(centre.lat, centre.lng));
+    setPanels(p => ({ left: p.left && !isPhone(), right: true }));
   }, [engine, pick, planner]);
 
   const trace = useTrace(engine, tracing);
@@ -314,7 +335,7 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
   };
 
   const togglePanels = useCallback((toggle: PanelToggle) => setPanels((state) => applyPanelToggle(state, toggle)), []);
-  usePanelShortcuts(togglePanels);
+  usePanelShortcuts(togglePanels, !farmView || mini);
 
   useFarmMapKeys({
     engine,
@@ -477,7 +498,7 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
             </button>
           ))}
           {[...yours, ...demos].map((f) => (
-            <button key={f.id} type="button" className="aq-fm-near" onClick={() => pick({ kind: 'own', farm: f.id })}>
+            <button key={f.id} type="button" className="aq-fm-near" onClick={() => { pick({ kind: 'own', farm: f.id }); openOwn(f.id,null); }}>
               <i className={`aq-fm-flag is-${f.status}`} aria-hidden="true" />
               <span className="aq-fm-near-copy">
                 <span className="aq-fm-near-name">{f.spec.farm.name ?? f.id}</span>
@@ -491,8 +512,22 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
     );
   };
 
+  const activeFarm = farmView?.kind==='own' ? ownFarms.find(f=>f.id===farmView.id) : undefined;
+  const example = farmView?.kind==='example' ? data.farmById[farmView.id] : undefined;
+  const timeline = season && (!farmView || (activeFarm && season.farmId===activeFarm.id && season.parcelId===mainField(farmView)?.id)) ? (
+    <SeasonTimeline run={season.run} parcelId={season.parcelId} year={season.year} engine={season.engine}
+      tint={season.tint} playback={playback}
+      onYear={year=>setSeason(s=>s?{...s,year}:s)}
+      onEngine={engine=>setSeason(s=>s?{...s,engine}:s)}
+      onTint={tint=>setSeason(s=>s?{...s,tint}:s)}
+      onPlayback={setPlayback}
+      onReplica={farmView?undefined:()=>openOwn(season.farmId,season.parcelId)}
+      onClose={()=>setSeason(null)} />
+  ) : null;
+
   return (
     <div ref={rootRef} className={`aq-root aq-farmmap${tracing ? ' is-tracing' : ''}${buyerView ? ' is-buyer' : ''}${farmerView ? ' is-farmer' : ''}${farmerView && lowMotion ? ' is-low-motion' : ''}${panels.right ? ' has-details' : ''}`} style={buyerView ? ({ '--aq-fm-right-w': `${rightWidth}px` } as React.CSSProperties) : undefined}>
+      <div style={{display:'contents'}} inert={!!farmView && !mini}>
       <div className="aq-fm-stage">
         <div ref={mapRef} className="aq-fm-map" />
         <canvas ref={fogRef} className="aq-fm-fog" aria-hidden="true" />
@@ -562,43 +597,49 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
           onCheckLand={checkLand}
         />
       ) : null}
-      {farm && !route && !farmView ? (
-        <FarmSelectionBar farm={farm} leftOpen={panels.left} rightOpen={panels.right} onOpenField={onOpenOps} onRoute={planner.open} onSell={marketOn ? () => setMarketFarm(farm) : undefined} onClear={() => pick(null)} />
+      {farm && !route && (!farmView || mini) ? (
+        <FarmSelectionBar farm={farm} leftOpen={panels.left} rightOpen={panels.right}
+          onOpen3d={() => openView(fromExample(farm, selection?.kind === 'farm' ? selection.field ?? null : null))}
+          onOpenField={onOpenOps} onRoute={planner.open} onSell={marketOn ? () => setMarketFarm(farm) : undefined} onClear={() => pick(null)} />
       ) : null}
-      {season && (!farmView || season.farmId === farmView.id) ? (
-        <SeasonTimeline
-          run={season.run}
-          parcelId={season.parcelId}
-          year={season.year}
-          engine={season.engine}
-          tint={season.tint}
-          playback={playback}
-          onYear={(year) => setSeason((s) => (s ? { ...s, year } : s))}
-          onEngine={(name) => setSeason((s) => (s ? { ...s, engine: name } : s))}
-          onTint={(tint) => setSeason((s) => (s ? { ...s, tint } : s))}
-          onPlayback={setPlayback}
-          onReplica={() => (farmView ? closeView() : openOwn(season.farmId, season.parcelId))}
-          onClose={() => {
-            setSeason(null);
-            closeView();
-          }}
-        />
-      ) : null}
-      {farmView ? (
-        <FarmView
-          key={farmView.kind + farmView.id + (farmView.selectedId ?? '')}
-          target={farmView}
-          season={season && season.farmId === farmView.id ? { run: season.run, year: season.year, day: playback.day, parcelId: season.parcelId } : null}
-          capture={capture}
-          onClose={closeView}
-        />
-      ) : null}
+      {!farmView && timeline}
       {guide && route?.result ? <GuideHud guide={guide} steps={route.result.steps} mode={route.mode} onStop={planner.stopGuide} /> : null}
       {offline && !guide ? <OfflineBanner cached={stats.chunks.loaded} onReconnect={() => changeOffline(false)} /> : null}
       <FarmMapToasts items={toasts.items} dismiss={toasts.dismiss} />
       <StatusStrip stats={stats} offline={offline} onOffline={changeOffline} onRetry={() => engine?.retryAll()} />
       {keysOpen ? <KeysDialog onClose={() => setKeysOpen(false)} /> : null}
       {!booted ? <BootScreen step={boot} failed={bootFail} /> : null}
+      </div>
+      {farmView && <FarmView
+        key={JSON.stringify([farmView.kind,farmView.id,farmView.selectedId])}
+        target={farmView} own={activeFarm} example={example}
+        season={season && timeline ? {run:season.run,year:season.year,day:playback.day,parcelId:season.parcelId,engine:season.engine} : null}
+        timeline={timeline} mini={mini}
+        onMini={next=>{
+          if(next) setPlayback(p=>({...p,playing:false}));
+          else if (engine) {
+            const map=engine.map(), centre=map.getCenter();
+            savedCamera.current={center:[centre.lng,centre.lat],zoom:map.getZoom(),bearing:map.getBearing(),pitch:map.getPitch()};
+            pick(farmView.kind==='own'?{kind:'own',farm:farmView.id}:{kind:'farm',id:farmView.id,field:farmView.selectedId??undefined},true);
+          }
+          setMini(next);
+        }}
+        onSelect={id=>{
+          if (farmView.kind==='example') pick({kind:'farm',id:farmView.id,field:id},true);
+          openView({...farmView,selectedId:id});
+        }}
+        onPlay={(run,parcelId)=>{
+          if(activeFarm && parcelId===mainField(farmView)?.id) {
+            setSeason({farmId:activeFarm.id,parcelId,run,year:0,engine:'own',tint:'ponded_mm'});
+            setPlayback({day:0,playing:!lowMotion,speed:4,carry:0});
+          }
+        }}
+        onMarket={example && marketOn ? ()=>{closeView();setPanels({left:false,right:true});setMarketFarm(example);} : undefined}
+        onRoute={example ? ()=>{closeView();planner.open();} : undefined}
+        onOps={example?.crop==='rice' ? ()=>{closeView();onOpenOps(example.id);} : undefined}
+        onDetails={()=>{closeView();setPanels({left:false,right:true});}}
+        capture={capture} onClose={closeView}
+      />}
     </div>
   );
 };

@@ -109,7 +109,7 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
   const farmOptions = farms.some((f) => f.farm_id === farmId) ? farms : [{ farm_id: farmId, name: null }, ...farms];
 
   return (
-    <header className="h-11 bg-[var(--surface-base)] border-b border-[var(--border-default)] flex items-center justify-between px-3 text-xs select-none z-30 shrink-0">
+    <header className="fv-global h-11 bg-[var(--surface-base)] border-b border-[var(--border-default)] flex items-center justify-between px-3 text-xs select-none z-30 shrink-0">
       {/* 1. Left: AgriQuill Logo + Compact Version Badge */}
       <div className="flex items-center space-x-2.5 shrink-0">
         <div className="flex items-center space-x-2">

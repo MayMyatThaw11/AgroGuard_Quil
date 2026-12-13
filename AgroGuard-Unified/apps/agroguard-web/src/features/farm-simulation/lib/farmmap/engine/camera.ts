@@ -40,7 +40,7 @@ export function select(ctx: EngineContext, farmId: string | null) {
 }
 
 export function establishing(ctx: EngineContext) {
-  ctx.map.flyTo({ center: [108.5, 9.5], zoom: 4.55, pitch: 0, bearing: 0, duration: 3200, curve: 1.2, essential: true });
+  ctx.map.jumpTo({ center: [108.5, 9.5], zoom: isPhone() ? 3.1 : 4.05, pitch: 0, bearing: 0 });
 }
 
 export function setTerrain(ctx: EngineContext, on: boolean) {

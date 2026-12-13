@@ -41,15 +41,23 @@
 }
 
 @media (max-width: 639px) {
+  body:has(.fv-workspace:not(.is-mini)) aside[aria-label="Activity Bar"] {
+    display: none;
+  }
+  .aq-farmmap .maplibregl-ctrl-bottom-right {
+    left: 6px;
+    max-width: calc(100% - 66px);
+  }
   .aq-root.aq-farmmap {
     --aq-top-h: 84px;
   }
 
   .aq-fm-top {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:
-      "title tools"
-      "search view";
+      "title tools tools"
+      "search search view";
+    column-gap: 6px;
     row-gap: var(--aq-space-4);
     padding: var(--aq-space-3) var(--aq-space-6);
   }
@@ -87,6 +95,7 @@
 
   .aq-fm-top-tools {
     grid-area: tools;
+    justify-content: flex-end;
   }
 
   .aq-fm-top-tools .aq-btn {

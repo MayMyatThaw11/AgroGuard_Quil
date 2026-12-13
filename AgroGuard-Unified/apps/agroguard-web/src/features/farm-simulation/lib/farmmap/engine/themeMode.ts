@@ -25,6 +25,7 @@ export function setTheme(ctx: EngineContext, dark: boolean) {
   if (!ctx.state.ready) return;
   const { map, state } = ctx;
   map.getStyle().layers.forEach((layer) => {
+    if (layer.id === 'regions-n' || layer.id === 'clusters-n') return;
     const base = state.baseIds.includes(layer.id);
     const props = base ? BASE_PROPS : layer.type === 'symbol' && !onPill(layer) ? LABEL_PROPS : [];
     props.forEach((prop) => {
