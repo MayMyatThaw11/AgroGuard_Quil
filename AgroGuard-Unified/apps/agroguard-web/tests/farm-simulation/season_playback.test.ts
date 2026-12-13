@@ -53,4 +53,5 @@ test('the map view of a day scales the water slab by the bund height', () => {
   } as unknown as SeasonReplay;
   assert.deepEqual(seasonViewFor(replay, 0, 'own', 0, 'canopy_cover', 'f|P1'), { key: 'f|P1', tint: 'canopy_cover', level: 0.5, slab: 0.5 });
   assert.equal(seasonViewFor(replay, 0, 'own', 5, 'canopy_cover', 'f|P1').slab, null);
+  assert.equal(seasonViewFor(replay, 0, 'wofost', 0, 'canopy_cover', 'f|P1').slab, null);
 });

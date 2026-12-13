@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo } from 'react';
 import * as T from 'three';
-import { Html } from '@react-three/drei';
+import { useFrame } from '@react-three/fiber';
 import type { XZ } from '../../lib/fieldsim/localFrame.ts';
 import { centroid } from '../../lib/farmview/annotations.ts';
 
@@ -172,7 +172,15 @@ function build(farm: FarmArt) {
   return { scene, fields, texture, unit };
 }
 
-export function IllustratedFarm({ farm, label, pick }: { farm: FarmArt; label: string; pick: (index: number) => void }) {
+export function IllustratedFarm({
+  farm,
+  pin,
+  pick,
+}: {
+  farm: FarmArt;
+  pin: React.RefObject<HTMLSpanElement | null>;
+  pick: (index: number) => void;
+}) {
   const { scene, fields, texture, unit } = useMemo(() => build(farm), [farm]);
   useEffect(
     () => () => {
@@ -187,7 +195,14 @@ export function IllustratedFarm({ farm, label, pick }: { farm: FarmArt; label: s
     },
     [scene, texture],
   );
-  const [x, z] = centroid(farm.rings[farm.selected]);
+  const [x, z] = useMemo(() => centroid(farm.rings[farm.selected]), [farm]);
+  const point = useMemo(() => new T.Vector3(), []);
+  useFrame(({ camera, size }) => {
+    if (!pin.current) return;
+    point.set(x, 3 / unit, z).project(camera);
+    pin.current.hidden = Math.abs(point.z) > 1;
+    pin.current.style.transform = `translate(${((1 + point.x) * size.width) / 2}px,${((1 - point.y) * size.height) / 2}px) translate(-50%,-50%)`;
+  });
   return (
     <>
       <primitive
@@ -198,11 +213,6 @@ export function IllustratedFarm({ farm, label, pick }: { farm: FarmArt; label: s
           if (idx !== undefined && idx !== farm.selected) pick(idx);
         }}
       />
-      {label && (
-        <Html position={[x, 3 / unit, z]} center zIndexRange={[6, 0]} style={{ pointerEvents: 'none' }}>
-          <span className="fv-pin">{label}</span>
-        </Html>
-      )}
     </>
   );
 }

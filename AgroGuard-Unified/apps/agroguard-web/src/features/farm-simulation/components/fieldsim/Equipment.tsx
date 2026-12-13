@@ -4,7 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import { Line } from '@react-three/drei';
 import * as THREE from 'three';
 import { Pause, Play, RotateCcw } from 'lucide-react';
-import { advance, makeLab, pauseLab, type Lab } from '../../lib/farmview/fieldLab.ts';
+import { advance, makeLab, pauseLab, seekLab, type Lab } from '../../lib/farmview/fieldLab.ts';
 import { inside, type XZ } from '../../lib/fieldsim/localFrame.ts';
 import { resample } from '../../lib/farmview/neighbourhood.ts';
 import { useT } from '../../lib/i18n.ts';
@@ -140,11 +140,8 @@ export function FlightControls({ lab, dock, disabled }: { lab: Lab; dock: HTMLDi
               min="0"
               max="1000"
               onChange={(e) => {
-                const next = makeLab(lab.route);
-                Object.assign(next, { goal: lab.goal, online: lab.online, spray: lab.spray, running: true, rate: 16 });
-                const elapsed = (Number(e.target.value) * next.total) / 4000;
-                for (let time = 0; time < elapsed && !next.done; time += 4) advance(next, Math.min(4, elapsed - time) / 16);
-                update({ ...next, rate: lab.rate, running: false });
+                seekLab(lab, Number(e.target.value) / 1000);
+                setState({ ...lab });
               }}
             />
             <output>{progress.toFixed(0)}%</output>

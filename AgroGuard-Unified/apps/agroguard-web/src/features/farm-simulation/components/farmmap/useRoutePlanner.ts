@@ -6,7 +6,7 @@ import { TRAVEL_MODES, type RouteState } from './RoutePanel.tsx';
 import { tr } from '../../lib/i18n.ts';
 import type { ToastInput } from './useToasts.ts';
 
-export type Selection = { kind: 'farm'; id: string; field: string | null } | { kind: 'poi'; id: string } | { kind: 'own'; id: string } | { kind: 'mill'; id: string };
+export type Selection = { kind: 'farm'; id: string; field: string | null } | { kind: 'poi'; id: string } | { kind: 'own'; id: string; parcel?: string } | { kind: 'mill'; id: string };
 
 interface PlannerArgs {
   engine: FarmMapEngine | null;

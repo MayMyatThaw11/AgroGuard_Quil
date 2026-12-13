@@ -84,6 +84,27 @@ export function pauseLab(lab: Lab) {
   stopFlow(lab);
 }
 
+export function seekLab(lab: Lab, fraction: number) {
+  if (!lab.route.length || !Number.isFinite(fraction)) return;
+  pauseLab(lab);
+  lab.carry = 0;
+  lab.distance = Math.max(0, Math.min(1, fraction)) * lab.total;
+  lab.done = lab.distance >= lab.total;
+  let offset = lab.distance;
+  let index = 0;
+  while (index < lab.route.length - 1 && offset >= lab.route[index].length) {
+    offset -= lab.route[index++].length;
+  }
+  const leg = lab.route[index];
+  lab.leg = index;
+  lab.offset = offset;
+  lab.working = false;
+  const t = offset / leg.length;
+  lab.x = leg.a[0] + (leg.b[0] - leg.a[0]) * t;
+  lab.z = leg.a[1] + (leg.b[1] - leg.a[1]) * t;
+  lab.heading = Math.atan2(leg.b[0] - leg.a[0], leg.b[1] - leg.a[1]);
+}
+
 const STEP = 0.05;
 export function advance(lab: Lab, seconds: number) {
   if (!lab.running || lab.done) return stopFlow(lab);

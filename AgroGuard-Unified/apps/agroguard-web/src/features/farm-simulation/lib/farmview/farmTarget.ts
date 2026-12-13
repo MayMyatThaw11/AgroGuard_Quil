@@ -16,6 +16,7 @@ export interface TargetField {
 }
 
 export interface FarmTarget {
+  contract?: string;
   kind: 'example' | 'own';
   id: string;
   label: string;

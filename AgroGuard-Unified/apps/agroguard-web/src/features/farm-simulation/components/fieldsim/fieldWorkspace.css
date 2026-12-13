@@ -174,6 +174,10 @@
   min-width: 35px;
 }
 .fv-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
   display: block;
   background: #12201cef;
   white-space: nowrap;
@@ -466,7 +470,7 @@
   border: none;
   font-size: 12px;
 }
-@container field (width < 800px) {
+@container field (width <= 720px) {
   .fv-head {
     gap: 0;
     padding: 4px;
@@ -474,7 +478,7 @@
   }
   .fv-back span,
   .fv-path,
-  .fv-head .fv-help,
+  .fv-head .fv-close,
   .fv-name small,
   .fv-tabs svg {
     display: none;
@@ -591,6 +595,9 @@
     align-self: start;
   }
 }
+body:has(.fv-workspace:not(.is-mini)) :is(.fv-global, footer[aria-label='Workspace Status Bar']) {
+  display: none;
+}
 @media (max-width: 1290px) {
   .fv-global > div:first-child > span,
   .fv-global button[aria-label='Search or run a command'] :is(span, kbd) {
@@ -621,9 +628,5 @@
   }
   .fv-global {
     padding-inline: 6px;
-  }
-  .fv-global:has(~ * .fv-workspace:not(.is-mini)),
-  body:has(.fv-workspace:not(.is-mini)) footer[aria-label='Workspace Status Bar'] {
-    display: none;
   }
 }

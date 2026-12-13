@@ -157,7 +157,9 @@ function CameraOffset({ panel, mini, zoom }: { panel: boolean; mini: boolean; zo
   const { camera, size, controls } = useThree();
   React.useLayoutEffect(() => {
     if (!(camera instanceof THREE.PerspectiveCamera) || !size.width || !size.height) return;
-    const shift = panel && !mini && size.width >= 800 ? Math.min(170, size.width * 0.16) : 0;
+    const shift = panel && !mini && size.width > 720 ? Math.min(170, size.width * 0.16) : 0;
+    const room = size.width - (shift ? 350 : mini ? 0 : 56);
+    camera.zoom = Math.min(1, Math.max(0.54, room / size.height));
     camera.setViewOffset(size.width, size.height, -shift, 0, size.width, size.height);
     camera.updateProjectionMatrix();
   }, [camera, size.width, size.height, panel, mini]);
@@ -316,6 +318,7 @@ export const FarmView: React.FC<FarmViewProps> = ({
 }) => {
   const t = useT();
   const closeRef = useRef<HTMLButtonElement>(null);
+  const pin = useRef<HTMLSpanElement>(null);
   const detach = useRef<() => void>(() => {});
   const [lost, setLost] = useState(false);
   const [eye, setEye] = useState(false);
@@ -609,7 +612,7 @@ export const FarmView: React.FC<FarmViewProps> = ({
       ? t('farmMap.farmView.awayM', { label, m: d.value })
       : t('farmMap.farmView.away', { label, km: d.value });
   };
-  const dryRun = Boolean(season) && !plan;
+  const dryRun = !main || (Boolean(season) && !plan);
 
   return (
     <div
@@ -678,11 +681,7 @@ export const FarmView: React.FC<FarmViewProps> = ({
                   shadow-bias={-0.00018}
                   shadow-normalBias={0.04}
                 />
-                <IllustratedFarm
-                  farm={art}
-                  label={measures || eye || mini || runningLab ? '' : fieldName + ' · ' + area.toFixed(2) + ' ha'}
-                  pick={(i) => onSelect(placed[i].field.id)}
-                />
+                <IllustratedFarm farm={art} pin={pin} pick={(i) => onSelect(placed[i].field.id)} />
               </>
             ) : (
               <>
@@ -816,6 +815,11 @@ export const FarmView: React.FC<FarmViewProps> = ({
             <DrawStats />
           </Canvas>
         </CanvasErrorBoundary>
+        {illustrated && !measures && !eye && !mini && !runningLab && (
+          <span className="fv-pin" ref={pin}>
+            {fieldName} · {area.toFixed(2)} ha
+          </span>
+        )}
       </div>
       {mini && (
         <button type="button" className="fv-restore" onClick={() => onMini(false)}>
@@ -824,7 +828,7 @@ export const FarmView: React.FC<FarmViewProps> = ({
         </button>
       )}
       <header className="fv-head" inert={mini || guideOpen}>
-        <button type="button" className="fv-back" aria-label={t('fieldLab.back')} onClick={() => leave(onClose)}>
+        <button ref={closeRef} type="button" className="fv-back" aria-label={t('fieldLab.back')} onClick={() => leave(onClose)}>
           <ArrowLeft size={18} />
           <span>{t('farmMap.top.map')}</span>
         </button>
@@ -888,8 +892,7 @@ export const FarmView: React.FC<FarmViewProps> = ({
         </button>
         <button
           type="button"
-          className="aq-icon-btn"
-          ref={closeRef}
+          className="aq-icon-btn fv-close"
           aria-label={t('farmMap.farmView.close')}
           title={t('fieldLab.back')}
           onClick={() => leave(onClose)}
@@ -1051,6 +1054,8 @@ export const FarmView: React.FC<FarmViewProps> = ({
                   <b>
                     <i style={{ background: color }} />
                     {t('fieldLab.example')} · {layerValue} {layer === 'depth' ? 'cm' : layer === 'moisture' ? '% vol' : 'NDVI'}
+                    {' · '}
+                    {t('farmMap.decide.verify')}
                   </b>
                 )}
               </>
@@ -1144,7 +1149,7 @@ export const FarmView: React.FC<FarmViewProps> = ({
           </div>
           {tab === 'forecast' && (
             <div className="fv-block">
-              {own && main && <Forecast paddy={paddy} stamp={report?.farm_id === target.id ? report.generated_at : undefined} />}
+              {own && main && <Forecast paddy={paddy} report={report?.farm_id === target.id ? report : undefined} />}
               {season && run && <ReplicaModels run={run} year={season.year} />}
               {parcel && !season && <SeasonSection farmId={target.id} parcels={[parcel]} onPlay={onPlay} />}
               {example && (

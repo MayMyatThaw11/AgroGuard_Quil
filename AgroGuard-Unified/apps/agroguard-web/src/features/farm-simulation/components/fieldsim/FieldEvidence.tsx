@@ -79,9 +79,10 @@ export function Sensors({ target, field, paddy }: { target: FarmTarget; field: T
   );
 }
 
-export function Forecast({ paddy, stamp }: { paddy?: MonitoringPaddy; stamp?: string }) {
+export function Forecast({ paddy, report }: { paddy?: MonitoringPaddy; report?: import('../../lib/api.ts').FarmMonitoring }) {
   const t = useT();
   const model = paddy?.model;
+  const stamp = report?.generated_at;
   return (
     <section className="fv-block">
       <b>
@@ -89,6 +90,15 @@ export function Forecast({ paddy, stamp }: { paddy?: MonitoringPaddy; stamp?: st
         {t('farmMap.own.forecast')} · cm
       </b>
       {stamp && <span>{new Date(stamp).toLocaleString(activeLocale())}</span>}
+      {model && (
+        <span>
+          {t('farmMap.own.kalman')} · {model.source ?? t('farmMap.common.unavailable')}
+        </span>
+      )}
+      {paddy?.sensor && <span>{[paddy.sensor.device_id, paddy.sensor.status, ...paddy.sensor.issues].join(' · ')}</span>}
+      {report?.missing?.map((m) => (
+        <span key={m.field}>{m.reason}</span>
+      ))}
       {model && model.band && model.band_dates.length ? (
         <>
           <div className="fv-line">
