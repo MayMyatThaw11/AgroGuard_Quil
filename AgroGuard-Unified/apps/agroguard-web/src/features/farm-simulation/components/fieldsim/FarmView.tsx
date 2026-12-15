@@ -48,6 +48,7 @@ import { parcelReport } from '../../lib/farmview/fieldEvidence.ts';
 import { Equipment, FlightControls } from './Equipment.tsx';
 import { Forecast, Sensors, Benchmark, Impact, RemoteLayers } from './FieldEvidence.tsx';
 import { SeasonSection } from '../farmmap/SeasonSection.tsx';
+import { ModelResults } from './ModelResults.tsx';
 import { WeatherBlock } from '../farmmap/WeatherBlock.tsx';
 import { MarketStrip } from '../farmmap/MarketGlance.tsx';
 import type { Farm } from '../../lib/farmmap/farmMapTypes.ts';
@@ -65,8 +66,9 @@ import {
   slopeStats,
 } from '../../lib/farmview/terrain.ts';
 import { nearest, type NearFeature } from '../../lib/farmmap/surroundings.ts';
-import { localFrame, type XZ } from '../../lib/fieldsim/localFrame.ts';
-import { riceStageFromName, stageForDvs, type RiceStage } from '../../lib/fieldsim/models.ts';
+import { bboxOf } from '../../lib/farmview/farmTarget.ts';
+import { inside, localFrame, type XZ } from '../../lib/fieldsim/localFrame.ts';
+import { stageForDvs } from '../../lib/fieldsim/models.ts';
 import { REPLICA_COLOR } from '../../lib/fieldsim/replicaTheme.ts';
 import { attachContextLossRecovery } from '../../lib/webglContextRecovery.ts';
 import { useT, type Key } from '../../lib/i18n.ts';
@@ -75,7 +77,6 @@ import { FieldAnnotations } from './FieldAnnotations.tsx';
 import { PlannerPanel } from './PlannerPanel.tsx';
 import { TrenchRing } from './TrenchRing.tsx';
 import type { WaterPlan } from '../../lib/farmview/planner.ts';
-import { HomesteadModels } from './HomesteadModels.tsx';
 import { FieldLayer } from './FieldLayer.tsx';
 import { BUND_WIDTH_M, useFieldTextures } from './fieldKit.ts';
 import { ReplicaModels } from './ReplicaModels.tsx';
@@ -92,13 +93,11 @@ import { Weather } from './Weather.tsx';
 import { WeatherPanel, type WeatherChoice } from './WeatherPanel.tsx';
 import { budgetFor } from '../../lib/farmview/budget.ts';
 import { reducedMotion } from '../../lib/inputs/motion.ts';
-import { effectsFor, fogScale, lightScale, previewWeather, toWeatherNow, weatherKey } from '../../lib/farmview/weatherFx.ts';
+import { effectsFor, fogScale, lightScale, previewWeather, toWeatherNow } from '../../lib/farmview/weatherFx.ts';
 
 const levelGround = () => 0;
 const LOD1_ABOVE = 2500;
 const EYE_HEIGHT_M = 1.6;
-const STATIC_BUND_M = 0.4;
-const FLOODED_SHEET_M = 0.04;
 const FALLBACK_SQUARE_DEG = 0.0002;
 const MAX_VIEW_DISTANCE_M = 1200;
 const MIN_LIGHT_ELEVATION_DEG = 28;
@@ -125,6 +124,7 @@ interface FarmViewProps {
   capture?: Capture;
   own?: OwnFarmLive;
   example?: Farm;
+  plannerEnabled?: boolean;
   mini: boolean;
   timeline: React.ReactNode;
   onMini: (mini: boolean) => void;
@@ -200,12 +200,13 @@ const ViewPreset: React.FC<{
 }> = ({ eye, ring, framing, baseY, ready, groundAt }) => {
   const camera = useThree((state) => state.camera);
   const controls = useThree((state) => state.controls) as ViewControls | null;
-  useEffect(() => {
+  React.useLayoutEffect(() => {
     if (!controls) return;
     if (eye && ring.length) {
       const corner = ring.reduce((best, p) => (p[0] + p[1] > best[0] + best[1] ? p : best));
-      camera.position.set(corner[0], baseY + EYE_HEIGHT_M, corner[1]);
-      controls.target.set(0, baseY + EYE_HEIGHT_M * 0.4, 0);
+      camera.position.set(corner[0], groundAt(...corner) + EYE_HEIGHT_M, corner[1]);
+      const [x, z] = centroid(ring);
+      controls.target.set(x, baseY + EYE_HEIGHT_M * 0.4, z);
     } else {
       const [cx, cz] = framing.centre;
       const px = cx + framing.span * 0.45;
@@ -276,21 +277,49 @@ const WaterPlane: React.FC<{ y: number }> = ({ y }) => (
   </mesh>
 );
 
-const GroundPatches: React.FC<{ patches: readonly Patch[] }> = ({ patches }) => (
-  <>
+function FieldPin({ ring, groundAt, pin }: {
+  ring: XZ[];
+  groundAt: (x: number, z: number) => number;
+  pin: React.RefObject<HTMLSpanElement | null>;
+}) {
+  const [x, z] = useMemo(() => centroid(ring), [ring]);
+  const point = useMemo(() => new THREE.Vector3(), []);
+  const y = groundAt(x, z) + 1;
+  useFrame(({ camera, size }) => {
+    if (!pin.current) return;
+    point.set(x, y, z).project(camera);
+    pin.current.hidden = Math.abs(point.z) > 1;
+    pin.current.style.transform = `translate(${((1 + point.x) * size.width) / 2}px,${((1 - point.y) * size.height) / 2}px) translate(-50%,-50%)`;
+  });
+  return null;
+}
+
+const GroundPatches: React.FC<{ patches: readonly Patch[]; pick: (point: XZ) => void }> = ({ patches, pick }) => (
+  <group onClick={event => {
+    if (event.delta >= 4) return;
+    event.stopPropagation();
+    pick([event.point.x, event.point.z]);
+  }}>
+    {!patches.length && (
+      <mesh rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[FAR_HALF_KM * 2000, FAR_HALF_KM * 2000]} />
+        <meshBasicMaterial color={REPLICA_COLOR.groundFallback} />
+      </mesh>
+    )}
     {patches.map((patch) => (
       <mesh key={patch.key} geometry={patch.geometry} renderOrder={patch.order} receiveShadow={patch.key === 'farm'}>
         <meshStandardMaterial
           map={patch.texture ?? undefined}
           color={patch.texture ? '#ffffff' : REPLICA_COLOR.groundFallback}
           roughness={1}
+          toneMapped={false}
           polygonOffset
           polygonOffsetFactor={-patch.order}
           polygonOffsetUnits={-patch.order}
         />
       </mesh>
     ))}
-  </>
+  </group>
 );
 
 interface PlacedField {
@@ -306,6 +335,7 @@ export const FarmView: React.FC<FarmViewProps> = ({
   onClose,
   own,
   example,
+  plannerEnabled,
   mini,
   timeline,
   onMini,
@@ -330,9 +360,11 @@ export const FarmView: React.FC<FarmViewProps> = ({
   const [dock, setDock] = useState<HTMLDivElement | null>(null);
   const [panel, setPanel] = useState(true);
   const [tab, setTab] = useState<'field' | 'forecast' | 'market'>('field');
-  const [lab, setLab] = useState<Lab | null>(null);
+  const [pilot, setPilot] = useState(0);
+  const [fleet, setFleet] = useState<Lab[]>([]);
   const [reset, setReset] = useState(0);
-  const [mapped, setMapped] = useState(false);
+  const [mapped, setMapped] = useState(true);
+  const [boundaries, setBoundaries] = useState(true);
   const [layer, setLayer] = useState('crop');
   usePanelShortcuts(() => setPanel((p) => !p), !mini);
   useEffect(() => {
@@ -362,12 +394,13 @@ export const FarmView: React.FC<FarmViewProps> = ({
   };
   const [waterPlan, setWaterPlan] = useState<WaterPlan | null>(null);
   const [depth, setDepth] = useState(0);
-  const [wxChoice, setWxChoice] = useState<WeatherChoice>('clear');
+  const [manualWeather, setWxChoice] = useState<WeatherChoice>('now');
+  const [daylight, setDaylight] = useState(true);
   const [guideOpen, setGuideOpen] = useState(false);
   const closeGuide = () => setGuideOpen(false);
   const textures = useFieldTextures();
   const main = useMemo(() => mainField(target), [target]);
-  const frame = useMemo(() => {
+  const fieldFrame = useMemo(() => {
     const ring = main
       ? main.ring
       : ([
@@ -378,34 +411,45 @@ export const FarmView: React.FC<FarmViewProps> = ({
         ] as [number, number][]);
     return localFrame(ring);
   }, [main, target.centre.lat, target.centre.lon]);
-  const placed = useMemo<PlacedField[]>(() => {
-    if (!frame) return [];
-    return target.fields.map((field) => ({
-      field,
-      ring: openRing(field.ring.map(([la, lo]) => frame.toLocal(la, lo))),
-      main: field.id === main?.id,
-    }));
-  }, [frame, target.fields, main]);
-  const totalHa = useMemo(() => placed.reduce((sum, p) => sum + fieldFacts(p.ring).areaHa, 0), [placed]);
-  const rings = useMemo(() => (frame ? ringPlan(target.bbox, frame.origin) : null), [frame, target.bbox]);
-  const ground = useGround(
-    frame,
-    rings,
-    useMemo(() => placed.map((p) => p.ring), [placed]),
-    target.kind === 'own',
-  );
-  const outlined = ground.steep && target.kind !== 'own';
+  const sharedFrame = useMemo(() => {
+    if (target.fields.length < 2) return null;
+    const points = target.fields.flatMap(field => field.ring);
+    const local = localFrame(points);
+    if (!local || local.ring.some(([x, z]) => Math.hypot(x, z) > (NEIGHBOURHOOD_HALF_KM * 1000) / 2)) return null;
+    return local;
+  }, [target.fields]);
+  const frame = sharedFrame ?? fieldFrame;
+  const fieldRings = useMemo(() => frame
+    ? target.fields.map(field => openRing(field.ring.map(([la, lo]) => frame.toLocal(la, lo))))
+    : [], [frame, target.fields]);
+  const placed = useMemo<PlacedField[]>(() => fieldRings.map((ring, index) => ({
+    field: target.fields[index], ring, main: target.fields[index].id === main?.id,
+  })), [fieldRings, target.fields, main]);
+  const totalHa = useMemo(() => fieldRings.reduce((sum, ring) => sum + fieldFacts(ring).areaHa, 0), [fieldRings]);
+  const isolated = !sharedFrame && target.fields.length > 1 ? main : null;
+  const rings = useMemo(() => {
+    if (!frame) return null;
+    const box = isolated ? bboxOf(isolated.ring, frame.origin) : target.bbox;
+    return ringPlan(box, frame.origin);
+  }, [frame, target.bbox, isolated]);
+  const ground = useGround(frame, rings, fieldRings, Boolean(season));
   const budget = useMemo(() => budgetFor(window.innerWidth, navigator.hardwareConcurrency ?? 8), []);
   const hood = useNeighbourhood(capture, frame, rings, target.id, budget.trees);
-  const origin = frame?.origin ?? target.centre;
+  const origin = fieldFrame?.origin ?? target.centre;
   const volcano = useVolcano(origin.lat, origin.lon);
-  const liveWeather = useWeatherNow(origin.lat, origin.lon);
+  const { reading: liveWeather, retry: retryWeather } = useWeatherNow(origin.lat, origin.lon);
   const still = useMemo(() => reducedMotion(), []);
-  const wxNow = useMemo(() => (liveWeather.status === 'ready' ? toWeatherNow(liveWeather.value) : null), [liveWeather]);
-  const fx = useMemo(
-    () => (wxChoice !== 'now' ? previewWeather(wxChoice, still) : effectsFor(season ? null : wxNow, still)),
-    [wxChoice, wxNow, still, season],
-  );
+  const wxNow = useMemo(() => {
+    if (liveWeather.status !== 'ready' || liveWeather.value.stale || !liveWeather.value.time) return null;
+    const reading = toWeatherNow(liveWeather.value);
+    return reading && Object.values(reading).some(v => v !== null) ? reading : null;
+  }, [liveWeather]);
+  const wxChoice = wxNow || liveWeather.status === 'loading' ? 'now' : manualWeather;
+  useEffect(() => { if (wxNow) setWxChoice('now'); }, [wxNow]);
+  const fx = useMemo(() => {
+    const conditions = wxChoice === 'now' ? effectsFor(season ? null : wxNow, still) : previewWeather(wxChoice, still);
+    return daylight && wxChoice !== 'night' ? { ...conditions, night: false } : conditions;
+  }, [wxChoice, wxNow, still, season, daylight]);
   const demField = ground.dem.near ?? ground.dem.far;
   const elevationM = useMemo(() => {
     const elevation = demField ? heightAt(demField, origin.lat, origin.lon) : null;
@@ -420,24 +464,27 @@ export const FarmView: React.FC<FarmViewProps> = ({
       geometry: f.geometry,
     }));
     return nearest(origin.lat, origin.lon, features, NEIGHBOURHOOD_HALF_KM);
-  }, [origin.lat, origin.lon, hood.features]);
+  }, [hood.features, origin.lat, origin.lon]);
   const risk = useRisk(target.id, target.kind === 'own');
   const originHeight = demField ? heightAt(demField, origin.lat, origin.lon) : null;
   const heights = useMemo(() => {
-    if (!demField || !main) return null;
-    const lat = main.ring.reduce((s, p) => s + p[0], 0) / main.ring.length;
-    const lon = main.ring.reduce((s, p) => s + p[1], 0) / main.ring.length;
-    return fieldHeights([...main.ring.map(([la, lo]) => heightAt(demField, la, lo)), heightAt(demField, lat, lon)]);
-  }, [demField, main]);
-  const lowestGround = useMemo(() => {
-    if (!demField) return null;
-    const span = NEIGHBOURHOOD_HALF_KM / 111;
-    const samples: (number | null)[] = [];
-    for (let i = -7; i <= 7; i += 1)
-      for (let j = -7; j <= 7; j += 1) samples.push(heightAt(demField, origin.lat + (span * i) / 7, origin.lon + (span * j) / 7));
-    return fieldHeights(samples)?.min ?? null;
-  }, [demField, origin.lat, origin.lon]);
+    if (!demField || demField.z < 14 || !main) return null;
+    return fieldHeights([...main.ring.map(([la, lo]) => heightAt(demField, la, lo)), originHeight]);
+  }, [demField, main, originHeight]);
+  const lowestGround = heights?.min ?? null;
   const [basisChoice, setBasis] = useState<FloodBasis | null>(null);
+  const [fieldId, setFieldId] = useState(main?.id);
+  if (fieldId !== main?.id) {
+    setFieldId(main?.id);
+    setFleet([]);
+    setWaterPlan(null);
+    setDepth(0);
+    setBasis(null);
+    setWxChoice('now');
+  }
+  React.useLayoutEffect(() => () => {
+    fleet.forEach(pauseLab);
+  }, [fleet]);
   const basis = basisChoice ?? floodBasis(heights?.median ?? null);
   const levelM = lowestGround === null ? null : waterLevelM(basis, depth, lowestGround);
   const floodResult = heights && levelM !== null && depth > 0 ? floodClass(heights, levelM, DEM_ERROR_M) : null;
@@ -465,7 +512,7 @@ export const FarmView: React.FC<FarmViewProps> = ({
   const area = facts?.areaHa ?? 0;
   const fieldName = main ? (example ? t('farmMap.sim.parcel') + ' ' + (target.fields.indexOf(main) + 1) : main.id) : '';
   const crop = example ? cropLabel(example.crop) : main?.crop;
-  const runningLab = season ? null : lab;
+  const runningLab = !season && fleet.length > 0;
   const route = useMemo(() => (current ? flightPath(current.ring) : []), [current]);
   const parcel = own?.spec.parcels.find((p) => p.id === main?.id);
   const plot = useMemo(() => {
@@ -493,15 +540,17 @@ export const FarmView: React.FC<FarmViewProps> = ({
             ? '#e9b75c'
             : '#7daafc';
   useEffect(() => {
-    if (season && lab) {
-      pauseLab(lab);
-      setLab(null);
+    if (season && fleet.length) {
+      setFleet([]);
     }
-  }, [season, lab]);
+  }, [season, fleet]);
   useEffect(() => () => detach.current(), []);
   useEffect(() => {
-    if (lab && (mini || lost || guideOpen)) pauseLab(lab);
-  }, [mini, lost, guideOpen, lab]);
+    const stop = () => fleet.forEach(pauseLab);
+    if (mini || lost || guideOpen) stop();
+    document.addEventListener('visibilitychange', stop);
+    return () => document.removeEventListener('visibilitychange', stop);
+  }, [mini, lost, guideOpen, fleet]);
   const v = row?.vars ?? {};
   const ponded = num(v.ponded_mm?.value);
   const cover = num(v.canopy_cover?.value);
@@ -530,29 +579,30 @@ export const FarmView: React.FC<FarmViewProps> = ({
     const i = placed.findIndex((p) => p.field.id === id);
     return i >= 0 ? (ground.padHeights[i] ?? 0) : 0;
   };
-  const illustrated = Boolean(example && !mapped && current && depth === 0 && !waterPlan && wxChoice === 'clear');
+  const illustrated = Boolean(example && !mapped && current && depth === 0 && !waterPlan && wxChoice === 'now' && daylight);
+  const showFields = illustrated || boundaries || measures || !!runningLab || !!waterPlan || depth > 0 || !!season;
   const art = useMemo(
     () => ({
       id: target.id,
       crop: example?.crop ?? '',
-      rings: placed.map((p) => p.ring),
+      rings: fieldRings,
       selected: placed.findIndex((p) => p.main),
       color: layerValue == null ? '#fff4ae' : color,
     }),
-    [target.id, example, placed, color, layerValue],
+    [target.id, example, fieldRings, placed, color, layerValue],
   );
   const at = illustrated ? levelGround : ground.groundAt;
   const mainBase = mainLayout && !illustrated ? baseY(mainLayout.placed.field.id) : 0;
 
   const when = useMemo(() => {
-    if (row && frame) return new Date(Date.parse(`${row.date}T00:00:00Z`) + (12 - frame.origin.lon / 15) * 3_600_000);
+    if (row) return new Date(Date.parse(`${row.date}T00:00:00Z`) + (12 - origin.lon / 15) * 3_600_000);
     return new Date();
-  }, [row, frame]);
-  const clockSun = frame ? sunAt(frame.origin.lat, frame.origin.lon, when) : { elevationDeg: 45, azimuthDeg: 180 };
+  }, [row, origin.lon]);
+  const clockSun = frame ? sunAt(origin.lat, origin.lon, when) : { elevationDeg: 45, azimuthDeg: 180 };
   const sun =
     fx.night === true
       ? { ...clockSun, elevationDeg: Math.min(clockSun.elevationDeg, NIGHT_SUN_DEG) }
-      : fx.preview
+      : fx.preview || daylight
         ? { ...clockSun, elevationDeg: Math.max(clockSun.elevationDeg, PREVIEW_SUN_DEG) }
         : clockSun;
   const sunPos = sunPosition(sun, 200);
@@ -563,15 +613,17 @@ export const FarmView: React.FC<FarmViewProps> = ({
   const fogColor = fx.night === true ? REPLICA_COLOR.night : REPLICA_COLOR.sky;
   const fogAmount = fogDensity(FAR_HALF_KM * 1000) * fogScale(fx);
   const ext = extent;
+  const overviewPoints = useMemo(() => fieldRings.flat(), [fieldRings]);
+  const framingPoints = sharedFrame || illustrated ? overviewPoints : (current?.ring ?? overviewPoints);
   const framing = useMemo<Framing>(() => {
-    const points = illustrated ? placed.flatMap((p) => p.ring) : (current?.ring ?? []);
+    const points = framingPoints;
     if (!points.length) return { centre: [0, 0], span: MIN_FRAMING_SPAN_M };
     const xs = points.map((p) => p[0]);
     const zs = points.map((p) => p[1]);
     const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs), MIN_FRAMING_SPAN_M);
     return { centre: [(Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...zs) + Math.min(...zs)) / 2], span };
-  }, [current, illustrated, placed]);
-
+  }, [framingPoints]);
+  const cameraBase = eye ? mainBase : at(...framing.centre);
   useEffect(() => {
     if (mini) {
       root.current?.querySelector<HTMLButtonElement>('.fv-restore')?.focus();
@@ -579,7 +631,7 @@ export const FarmView: React.FC<FarmViewProps> = ({
     }
     if (!guideOpen) closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      if (e.defaultPrevented || e.key !== 'Escape') return;
       if (guideOpen) {
         setGuideOpen(false);
       } else if (expanded) setExpanded(false);
@@ -597,7 +649,7 @@ export const FarmView: React.FC<FarmViewProps> = ({
     });
   };
 
-  const ready = illustrated || (ground.status !== 'loading' && hood.status !== 'loading');
+  const ready = illustrated || (!ground.pending && hood.status !== 'loading');
   const height = heightLine(profile.chips.find((c) => c.key === 'elevation')?.value ?? null);
   const landLine =
     ground.status === 'loading'
@@ -630,6 +682,7 @@ export const FarmView: React.FC<FarmViewProps> = ({
       aria-label={t('farmMap.farmView.title')}
       data-ready={ready ? 'true' : 'false'}
       data-terrain={profile.terrain}
+      data-imagery={illustrated ? 'illustration' : ground.zoom ?? (ground.pending ? 'loading' : 'unavailable')}
       data-volcanic={profile.volcanic ? 'true' : 'false'}
     >
       <div className="fv-scene" inert={mini || guideOpen}>
@@ -681,10 +734,11 @@ export const FarmView: React.FC<FarmViewProps> = ({
                   shadow-bias={-0.00018}
                   shadow-normalBias={0.04}
                 />
-                <IllustratedFarm farm={art} pin={pin} pick={(i) => onSelect(placed[i].field.id)} />
+                <IllustratedFarm farm={art} pick={(i) => onSelect(placed[i].field.id)} />
               </>
             ) : (
               <>
+                <color attach="background" args={[fogColor]} />
                 <fogExp2 attach="fog" args={[fogColor, fogAmount]} />
                 <Sky
                   distance={450000}
@@ -707,19 +761,13 @@ export const FarmView: React.FC<FarmViewProps> = ({
                   shadow-camera-bottom={-framing.span}
                   shadow-camera-far={900}
                 />
-                <GroundPatches patches={ground.patches} />
+                <GroundPatches patches={ground.patches} pick={point => {
+                  if (!showFields) return;
+                  const hit = placed.find(p => inside(point, p.ring));
+                  if (hit && !hit.main) onSelect(hit.field.id);
+                }} />
                 {hood.data && ground.status !== 'loading' ? (
-                  <Neighbourhood data={hood.data} groundAt={ground.groundAt} profile={profile} seed={target.id} />
-                ) : null}
-                {target.kind === 'example' && main && hood.data && ground.status !== 'loading' ? (
-                  <HomesteadModels
-                    main={placed.find((p) => p.main)?.ring ?? []}
-                    others={placed.filter((p) => !p.main).map((p) => p.ring)}
-                    buildings={hood.data.buildings}
-                    seed={target.id}
-                    paddy={/rice|paddy/i.test(main.crop ?? '')}
-                    groundAt={ground.groundAt}
-                  />
+                  <Neighbourhood data={hood.data} groundAt={ground.groundAt} />
                 ) : null}
                 <Weather seed={target.id} fx={fx} lowPower={budget.weak} centre={framing.centre} baseY={mainBase} />
                 {depth > 0 && levelM !== null && originHeight !== null ? (
@@ -728,17 +776,10 @@ export const FarmView: React.FC<FarmViewProps> = ({
                 {waterPlan && placed.find((p) => p.main) ? (
                   <TrenchRing ring={placed.find((p) => p.main)!.ring} plan={waterPlan} groundAt={ground.groundAt} />
                 ) : null}
-                {(outlined ? [] : layouts).map(({ placed: p, layout, seasonal }) => {
-                  const stage: RiceStage | null = seasonal ? stageForDvs(dvs) : riceStageFromName(p.field.stage);
-                  const flooded = p.field.stage === 'Flooded';
-                  const waterY = seasonal
-                    ? ponded !== null && ponded > 0
-                      ? ponded / 1000
-                      : null
-                    : flooded
-                      ? FLOODED_SHEET_M
-                      : null;
-                  const weeds = seasonal && plan ? weedDensity(plan.events, row?.date ?? '') : 0;
+                {plan && layouts.filter(l => l.seasonal).map(({ placed: p, layout }) => {
+                  const stage = stageForDvs(dvs);
+                  const waterY = ponded !== null && ponded > 0 ? ponded / 1000 : null;
+                  const weeds = weedDensity(plan.events, row?.date ?? '');
                   const weedPoints =
                     weeds > 0
                       ? layout.points.filter(
@@ -757,20 +798,20 @@ export const FarmView: React.FC<FarmViewProps> = ({
                       layout={layout}
                       textures={textures}
                       baseY={baseY(p.field.id)}
-                      bundM={seasonal && plan ? plan.bund_height_cm / 100 : STATIC_BUND_M}
+                      bundM={plan.bund_height_cm / 100}
                       waterY={waterY}
-                      wet={seasonal ? waterY !== null : flooded || stage !== null}
-                      trenchDepthCm={seasonal && plan?.trench ? plan.trench.depth_cm : null}
+                      wet={waterY !== null}
+                      trenchDepthCm={plan.trench ? plan.trench.depth_cm : null}
                       stage={stage}
-                      plantScale={seasonal ? (dvs === null ? 0 : 0.7 + 0.3 * (cover ?? 0.5)) : 0.85}
+                      plantScale={dvs === null ? 0 : 0.7 + 0.3 * (cover ?? 0.5)}
                       weedPoints={weedPoints}
-                      lod={seasonal ? (layout.points.length > LOD1_ABOVE ? 1 : 0) : 1}
-                      rainOn={seasonal && rain !== null && rain > 1}
-                      sprayed={seasonal && sprayed}
+                      lod={layout.points.length > LOD1_ABOVE ? 1 : 0}
+                      rainOn={rain !== null && rain > 1}
+                      sprayed={sprayed}
                     />
                   );
                 })}
-                {placed.map(
+                {showFields && placed.map(
                   (p) =>
                     p.ring.length >= 3 && (
                       <FieldSurface
@@ -779,24 +820,25 @@ export const FarmView: React.FC<FarmViewProps> = ({
                         groundAt={ground.groundAt}
                         active={p.main}
                         color={color}
-                        crop={example?.crop}
-                        onPick={() => onSelect(p.field.id)}
                       />
                     ),
                 )}
               </>
             )}
+            {showFields && current && <FieldPin ring={current.ring} groundAt={at} pin={pin} />}
             {measures && current && (
               <FieldAnnotations
                 fields={[{ id: current.field.id, ring: current.ring, main: true, stage: current.field.stage }]}
                 groundAt={at}
-                example={!!example}
+                example={!!example && !target.outline}
               />
             )}
-            {runningLab && current && <Equipment lab={runningLab} ring={current.ring} groundAt={at} size={framing.span} />}
+            {runningLab && current && fleet.map((lab, index) => (
+              <Equipment key={index} selected={index === pilot} lab={lab} ring={current.ring} groundAt={at} size={framing.span} />
+            ))}
             <OrbitControls
               makeDefault
-              target={[framing.centre[0], mainBase, framing.centre[1]]}
+              target={[framing.centre[0], cameraBase, framing.centre[1]]}
               maxPolarAngle={eye ? Math.PI / 2 : Math.PI / 2.1}
               minDistance={eye ? 1 : Math.max(5, ext * 0.1)}
               maxDistance={MAX_VIEW_DISTANCE_M}
@@ -804,9 +846,9 @@ export const FarmView: React.FC<FarmViewProps> = ({
             <ViewPreset
               key={reset}
               eye={eye}
-              ring={mainLayout?.layout.ring ?? []}
+              ring={eye ? (current?.ring ?? framingPoints) : framingPoints}
               framing={framing}
-              baseY={mainBase}
+              baseY={cameraBase}
               ready={illustrated || ground.status !== 'loading'}
               groundAt={at}
             />
@@ -815,7 +857,7 @@ export const FarmView: React.FC<FarmViewProps> = ({
             <DrawStats />
           </Canvas>
         </CanvasErrorBoundary>
-        {illustrated && !measures && !eye && !mini && !runningLab && (
+        {showFields && current && !measures && !eye && !mini && !runningLab && !season && (
           <span className="fv-pin" ref={pin}>
             {fieldName} · {area.toFixed(2)} ha
           </span>
@@ -948,16 +990,16 @@ export const FarmView: React.FC<FarmViewProps> = ({
         <button
           type="button"
           className="aq-icon-btn"
-          aria-pressed={wxChoice === 'clear'}
+          aria-pressed={daylight}
           title={t('fieldLab.day')}
           aria-label={t('fieldLab.day')}
-          onClick={() => setWxChoice(wxChoice === 'clear' ? 'now' : 'clear')}
+          onClick={() => { setDaylight(!daylight); setWxChoice('now'); }}
         >
           <Sun size={18} />
         </button>
       </div>
       <aside className="aq-fm-replica-hud fv-panel" inert={mini || guideOpen || !panel}>
-        <div>
+        <div key={main?.id}>
           <nav className="fv-tabs">
             <button type="button" aria-pressed={tab === 'field'} onClick={() => setTab('field')}>
               <FarmMark name="agronomy" size={17} />
@@ -972,7 +1014,7 @@ export const FarmView: React.FC<FarmViewProps> = ({
               {t('fieldLab.market')}
             </button>
           </nav>
-          {runningLab && <FlightControls lab={runningLab} dock={dock} disabled={lost || mini || guideOpen} />}
+          {runningLab && <FlightControls index={pilot} select={setPilot} fleet={fleet} route={route} configure={setFleet} dock={dock} disabled={lost || mini || guideOpen} />}
           {main && facts && tab === 'field' && (
             <>
               <div className="fv-path">
@@ -1029,19 +1071,27 @@ export const FarmView: React.FC<FarmViewProps> = ({
                   if (!illustrated) {
                     setDepth(0);
                     setWaterPlan(null);
-                    setWxChoice('clear');
+                    setWxChoice('now');
+                    setDaylight(true);
                   }
                   setMapped(illustrated);
                 }}
               >
-                {illustrated ? t('farmMap.top.satellite') : t('fieldLab.day')}
+                {illustrated ? t('farmMap.top.satellite') : t('farmMap.farm.illustrative')}
               </button>
             )}
             {example && (
               <>
+                {!illustrated && (
+                  <label>
+                    {t('farmMap.layer.bounds')}
+                    <input type="checkbox" checked={showFields} disabled={!!runningLab || measures || !!waterPlan || depth > 0}
+                      onChange={e => setBoundaries(e.target.checked)} />
+                  </label>
+                )}
                 <label>
                   {t('fieldLab.layer')}
-                  <select value={layer} onChange={(e) => setLayer(e.target.value)}>
+                  <select value={layer} onChange={(e) => { setLayer(e.target.value); setBoundaries(true); }}>
                     <option value="crop">{crop}</option>
                     <option value="ndvi">{t('farmMap.farm.ndvi')}</option>
                     <option value="moisture">{t('farmMap.farm.moisture')}</option>
@@ -1084,9 +1134,9 @@ export const FarmView: React.FC<FarmViewProps> = ({
               </>
             ) : null}
 
-            {hood.status === 'partial' ? <span>{t('farmMap.farmView.partial')}</span> : null}
-            {ground.status === 'flat' ? <span>{t('farmMap.farmView.terrainFailed')}</span> : null}
-            {ground.imageryFailed && ready ? <span>{t('farmMap.replica.imageryFailed')}</span> : null}
+            {!illustrated && (hood.status === 'partial' || ground.partial) ? <span>{t('farmMap.farmView.partial')}</span> : null}
+            {!illustrated && ground.status === 'flat' ? <span>{t('farmMap.farmView.terrainFailed')}</span> : null}
+            {!illustrated && ground.imageryFailed ? <span>{t('farmMap.replica.imageryFailed')}</span> : null}
             {lost ? <span>{t('farmMap.replica.paused')}</span> : null}
             <details>
               <summary>
@@ -1104,18 +1154,17 @@ export const FarmView: React.FC<FarmViewProps> = ({
                 ))}
                 {plan && row ? <span>{t('farmMap.replica.design', { bund: plan.bund_height_cm })}</span> : null}
                 {plan && row ? <span>{t('farmMap.replica.plantSize')}</span> : null}
-                <span>{t('farmMap.replica.flat')}</span>
+                {illustrated || season ? <span>{t('farmMap.replica.flat')}</span> : null}
               </div>
             </details>
             <WeatherPanel
-              fx={fx}
               live={liveWeather}
-              condition={weatherKey(fx)}
-              temperatureC={wxChoice === 'now' && !season ? (wxNow?.temperature_2m ?? null) : null}
+              reading={wxNow}
+              retry={retryWeather}
               choice={wxChoice}
               onChoice={setWxChoice}
             />
-            {main ? (
+            {plannerEnabled && main && /rice|paddy/i.test(main.crop ?? '') && area > 0 && area <= 10 ? (
               <PlannerPanel
                 lat={origin.lat}
                 lon={origin.lon}
@@ -1131,7 +1180,7 @@ export const FarmView: React.FC<FarmViewProps> = ({
               risk={risk}
               notes={floodNotes}
               depth={depth}
-              onDepth={setDepth}
+              onDepth={value => { setDepth(value); if (value > 0) setWaterPlan(null); }}
               heights={heights}
               basis={basis}
               onBasis={setBasis}
@@ -1157,7 +1206,8 @@ export const FarmView: React.FC<FarmViewProps> = ({
                   {t('farmMap.own.forecast')} · {t('farmMap.common.unavailable')}
                 </span>
               )}
-              <WeatherBlock lat={origin.lat} lon={origin.lon} />
+              <WeatherBlock key={main?.id} lat={origin.lat} lon={origin.lon} forecastOnly />
+              {own && <ModelResults key={target.id} farmId={target.id} />}
             </div>
           )}
           <div className="fv-block" hidden={tab !== 'market'}>
@@ -1201,13 +1251,13 @@ export const FarmView: React.FC<FarmViewProps> = ({
                 aria-pressed={!!runningLab}
                 onClick={() => {
                   if (runningLab) {
-                    pauseLab(runningLab);
-                    setLab(null);
+                    setFleet([]);
                     return;
                   }
                   const next = makeLab(route);
                   next.running = !still && !lost;
-                  setLab(next);
+                  setPilot(0);
+                  setFleet([next]);
                   setPanel(true);
                   setDepth(0);
                   setMeasures(false);
@@ -1235,8 +1285,11 @@ export const FarmView: React.FC<FarmViewProps> = ({
         ) : (
           <>
             {hood.data ? <span>{OMT_ATTRIBUTION}</span> : null}
-            {ground.status !== 'flat' ? <span>{RELIEF_ATTRIBUTION}</span> : null}
-            {!ground.imageryFailed || !ready ? <span>{SAT_ATTRIBUTION}</span> : null}
+            {demField && <span>{demField.z === 14 ? RELIEF_ATTRIBUTION : 'AWS Terrain Tiles (SRTM, GMTED, ETOPO) · z' + demField.z}</span>}
+            {!!hood.data?.buildings.length && <span>{t('farmMap.farmView.buildings')}</span>}
+            {ground.zoom !== null ? <span>{SAT_ATTRIBUTION}</span> : null}
+            {ground.pending ? <span role="status">{t('farmMap.farmView.loading')}</span> : null}
+            {ground.imageryFailed ? <span role="status">{t('farmMap.replica.imageryFailed')}</span> : null}
           </>
         )}
         {target.kind === 'example' ? (

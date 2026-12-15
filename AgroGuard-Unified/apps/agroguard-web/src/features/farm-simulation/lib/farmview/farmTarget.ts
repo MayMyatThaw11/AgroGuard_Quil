@@ -30,7 +30,7 @@ export interface FarmTarget {
 
 const MIN_HALF_DEG = 0.0005;
 
-function bboxOf(points: readonly LatLon[], centre: { lat: number; lon: number }): BBox {
+export function bboxOf(points: readonly LatLon[], centre: { lat: number; lon: number }): BBox {
   if (!points.length) {
     return { minLat: centre.lat - MIN_HALF_DEG, maxLat: centre.lat + MIN_HALF_DEG, minLon: centre.lon - MIN_HALF_DEG, maxLon: centre.lon + MIN_HALF_DEG };
   }

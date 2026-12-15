@@ -1,12 +1,39 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { flightPath, makeLab, advance, readingState } from '../../src/features/farm-simulation/lib/farmview/fieldLab.ts';
+import { flightPath, dividePasses, makeLab, advance, readingState } from '../../src/features/farm-simulation/lib/farmview/fieldLab.ts';
+import { validReading } from '../../src/features/farm-simulation/lib/farmview/fieldEvidence.ts';
 import { inside, type XZ } from '../../src/features/farm-simulation/lib/fieldsim/localFrame.ts';
 import { readView } from '../../src/features/farm-simulation/lib/viewMemory.ts';
 
 const ring: XZ[] = [[0,0],[60,0],[60,35],[40,35],[40,10],[20,10],[20,35],[0,35]];
 const route = flightPath(ring);
 const start = () => ({...makeLab(route), running: true, spray: true});
+
+test('fleets assign each work leg once and carry separate water and sensor state', () => {
+  for (const n of [1, 2, 3, 4]) {
+    const paths = dividePasses(route, n);
+    assert.equal(paths.length, n);
+    assert.deepEqual(paths.flat().filter(l => l.work), route.filter(l => l.work));
+    for (const legs of paths) assert.ok(legs[0].work && legs.at(-1)?.work);
+    const fleet = paths.map((path,i) => ({...makeLab(path, i ? 20 : 8), running:true, spray:true, online:i !== 0}));
+    fleet.forEach(lab => advance(lab, 0.2));
+    assert.equal(fleet[0].tank,8);
+    for (const lab of fleet.slice(1)) {
+      assert.ok(lab.used > 0);
+      assert.ok(Math.abs(lab.used + lab.tank - 20) < 1e-8);
+    }
+  }
+  for (const count of [0, 1.5, 5, NaN]) assert.deepEqual(dividePasses(route, count), []);
+});
+
+test('impossible humidity is rejected and signed tube readings remain valid', () => {
+  const now = Date.now();
+  const sample = {device_id:'s', observed_at:new Date(now).toISOString(), source:'lorawan', value:101, metric:'humidity_pct',unit:'%'};
+  const probe = {id:'s', scope:'field' as const, metric:sample.metric};
+  assert.equal(validReading(sample,probe,now),'invalid');
+  const metric = 'water_depth_cm';
+  assert.equal(validReading({...sample,metric,value:-10,unit:'cm'},{...probe,metric},now),'recent');
+});
 
 test('coverage strokes stay inside a concave field and never dispense on transfers', () => {
   assert.ok(route.some(s => !s.work));
@@ -17,7 +44,7 @@ test('coverage strokes stay inside a concave field and never dispense on transfe
   }
   assert.equal(lab.done,true);
   assert.ok(lab.used > 0);
-  assert.ok(Math.abs(lab.used+lab.tank-10)<1e-8);
+  assert.ok(Math.abs(lab.used+lab.tank-lab.capacity)<1e-8);
   assert.deepEqual(flightPath([]), []);
 });
 test('fixed steps have the same result across frame rates and a paused clock does not advance', () => {

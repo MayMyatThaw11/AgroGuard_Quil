@@ -92,7 +92,7 @@ async function send(path: string, init?: RequestInit): Promise<Response> {
 
 export async function backendHealthy(): Promise<boolean> {
   try {
-    const body = await request<{ status: string }>('/api/v1/agriquill/health');
+    const body = await request<{ status: string }>('/api/v1/agriquill/health', { signal: AbortSignal.timeout(8000) });
     return body.status === 'ok';
   } catch {
     return false;
@@ -1297,6 +1297,7 @@ export interface WeatherNowEnvelope {
   current: Record<string, unknown> | null;
   units?: Record<string, string | null>;
   time?: string;
+  timezone?: string;
   interval_s?: number | null;
   stale?: boolean;
   stale_reason?: string;
@@ -1306,5 +1307,5 @@ export interface WeatherNowEnvelope {
 }
 
 export async function getWeatherNow(lat: number, lon: number): Promise<WeatherNowEnvelope> {
-  return request<WeatherNowEnvelope>(`/api/v1/agriquill/weather/now?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`);
+  return request<WeatherNowEnvelope>(`/api/v1/agriquill/weather/now?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`, { signal: AbortSignal.timeout(12000) });
 }

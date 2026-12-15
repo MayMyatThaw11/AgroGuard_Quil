@@ -47,17 +47,24 @@ function read(map: MapLibreMap): OmtFeature[] {
 export function captureOmt(map: MapLibreMap, centre: { lat: number; lon: number }, timeoutMs: number = TIMEOUT_MS): Promise<OmtCapture> {
   return new Promise((resolve) => {
     let finished = false;
-    const finish = (partial: boolean) => {
+    const removed = () => finish(true, true);
+    const finish = (partial: boolean, disposed = false) => {
       if (finished) return;
       finished = true;
       clearTimeout(timer);
       map.off('idle', check);
-      resolve({ features: read(map), partial });
+      map.off('remove', removed);
+      try {
+        resolve({ features: disposed ? [] : read(map), partial });
+      } catch {
+        resolve({ features: [], partial: true });
+      }
     };
     const check = () => {
       if (map.isSourceLoaded('omt') && map.areTilesLoaded()) finish(false);
     };
     const timer = setTimeout(() => finish(true), timeoutMs);
+    map.on('remove', removed);
     map.on('idle', check);
     map.jumpTo({ center: [centre.lon, centre.lat], zoom: CAPTURE_ZOOM, pitch: 0, bearing: 0 });
     map.triggerRepaint();

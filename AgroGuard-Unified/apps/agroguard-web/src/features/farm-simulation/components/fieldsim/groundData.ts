@@ -14,11 +14,21 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   const pending = new Promise<HTMLImageElement>((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => {
-      images.delete(url);
-      reject(new Error(`tile failed: ${url}`));
+    const fail = () => {
+      clearTimeout(timer);
+      img.onload = img.onerror = null;
+      if (images.get(url) === pending) images.delete(url);
+      reject(new Error('Tile unavailable'));
     };
+    const timer = setTimeout(() => {
+      fail();
+      img.removeAttribute('src');
+    }, 9000);
+    img.onload = () => {
+      clearTimeout(timer);
+      resolve(img);
+    };
+    img.onerror = fail;
     img.src = url;
   });
   images.set(url, pending);
@@ -42,20 +52,20 @@ export interface Imagery {
 }
 
 export async function stitchImagery(box: BBox, maxTiles: number, toLocal: (lat: number, lon: number) => XZ): Promise<Imagery | null> {
-  for (let cap = SAT_MAX_ZOOM; cap >= MIN_IMAGERY_ZOOM; cap -= 1) {
+  let cap = SAT_MAX_ZOOM;
+  for (let attempt = 0; attempt < 3 && cap >= MIN_IMAGERY_ZOOM; attempt++) {
     const t = tilesFor(box, maxTiles, cap);
-    const middle = t.tiles[Math.floor(t.tiles.length / 2)];
-    if (isPlaceholder(await loadImage(tileUrl(t.z, middle.x, middle.y)))) {
-      if (t.z <= MIN_IMAGERY_ZOOM) break;
-      cap = Math.min(cap, t.z);
-      continue;
-    }
+    cap = t.z - 1;
+    const loaded = await Promise.all(t.tiles.map(({ x, y }) =>
+      loadImage(tileUrl(t.z, x, y)).catch(() => null),
+    ));
+    if (loaded.some(img => !img || isPlaceholder(img))) continue;
     const canvas = document.createElement('canvas');
     canvas.width = t.cols * TILE;
     canvas.height = t.rows * TILE;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
-    await Promise.all(t.tiles.map(async ({ x, y }) => ctx.drawImage(await loadImage(tileUrl(t.z, x, y)), (x - t.x0) * TILE, (y - t.y0) * TILE)));
+    t.tiles.forEach(({ x, y }, i) => ctx.drawImage(loaded[i]!, (x - t.x0) * TILE, (y - t.y0) * TILE));
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;
@@ -83,5 +93,5 @@ export async function loadDem(box: BBox, maxTiles: number): Promise<Heightfield 
       }
     }),
   );
-  return pixels.size ? heightfieldFromTiles(plan, (x, y) => pixels.get(`${x}:${y}`) ?? null) : null;
+  return pixels.size === plan.tiles.length ? heightfieldFromTiles(plan, (x, y) => pixels.get(`${x}:${y}`) ?? null) : null;
 }

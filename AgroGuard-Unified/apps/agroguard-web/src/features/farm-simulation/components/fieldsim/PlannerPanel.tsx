@@ -30,7 +30,7 @@ interface Props {
 type Prices = Record<string, { sell_mmk_kg?: number; seed_mmk_each?: number; feed_mmk_kg?: number }>;
 
 const num = (value: string): number | undefined => {
-  const n = Number(value.replace(/[^\d.]/g, ''));
+  const n = /^\d+(?:\.\d+)?$/.test(value.trim()) ? Number(value) : NaN;
   return Number.isFinite(n) && value !== '' ? n : undefined;
 };
 const mmk = (n: number) => Math.round(n).toLocaleString(activeLocale());
@@ -118,14 +118,20 @@ export const PlannerPanel: React.FC<Props> = ({ lat, lon, areaHa, perimeterM, ri
   const [plan, setPlan] = useState<WaterPlan | null>(null);
   const [rows, setRows] = useState<Suggestion[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const farm = useMemo<FarmInput>(() => ({ area_ha: Math.min(10, Math.max(0.01, areaHa)), rice, soil, perimeter_m: perimeterM, temp_c: tempC, prices }), [areaHa, rice, soil, perimeterM, tempC, prices]);
+  const farm = useMemo<FarmInput>(() => ({ area_ha: areaHa, rice, soil, perimeter_m: perimeterM, temp_c: tempC, prices }), [areaHa, rice, soil, perimeterM, tempC, prices]);
+
+  const valid = (num(depth) ?? 0) >= 20 && Number(depth) <= 150 && (num(pump) ?? 0) > 0 && Number(pump) <= 100
+    && (!source || ((num(source) ?? 0) > 0 && Number(source) <= 5000));
 
   useEffect(() => {
-    if (!open) return undefined;
+    setPlan(null);
+    setRows(null);
+    setFailed(false);
+    if (!open || !valid) return undefined;
     let live = true;
     const id = window.setTimeout(() => {
       setFailed(false);
-      getWaterPlan({ lat, lon, area_ha: farm.area_ha, perimeter_m: perimeterM, soil, depth_cm: num(depth) ?? 60, pump_l_s: num(pump) ?? 5, source_m: num(source) }).then(
+      getWaterPlan({ lat, lon, area_ha: farm.area_ha, perimeter_m: perimeterM, soil, depth_cm: Number(depth), pump_l_s: Number(pump), source_m: num(source) }).then(
         (p) => live && setPlan(p),
         () => live && (setPlan(null), setFailed(true)),
       );
@@ -135,7 +141,7 @@ export const PlannerPanel: React.FC<Props> = ({ lat, lon, areaHa, perimeterM, ri
       live = false;
       window.clearTimeout(id);
     };
-  }, [open, lat, lon, farm, perimeterM, soil, depth, pump, source]);
+  }, [open, lat, lon, farm, perimeterM, soil, depth, pump, source, valid]);
 
   useEffect(() => {
     onPlan?.(open ? plan : null);
@@ -148,7 +154,9 @@ export const PlannerPanel: React.FC<Props> = ({ lat, lon, areaHa, perimeterM, ri
     <details className="aq-fm-replica-planner" onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
       <summary><Droplets size={13} aria-hidden="true" /> {t('farmMap.planner.title')}</summary>
       <div>
-        {failed ? <p className="aq-fm-note">{t('farmMap.planner.unavailable')}</p> : null}
+        <strong>{t('fieldLab.impact')} · {areaHa.toFixed(2)} ha</strong>
+        {!valid && <span role="alert">{t('farmMap.planner.depth')} 20–150 · {t('farmMap.planner.pump')} &gt;0–100 · {t('farmMap.planner.source')} &gt;0–5000</span>}
+        {failed ? <p className="aq-fm-note">{t('farmMap.common.unavailable')}</p> : null}
         {plan && verdict ? (
           <>
             <p className="aq-fm-note is-strong" aria-live="polite">
@@ -157,10 +165,10 @@ export const PlannerPanel: React.FC<Props> = ({ lat, lon, areaHa, perimeterM, ri
                 : t('farmMap.planner.verdictLow', { min: plan.min_cm, date: day(verdict.date), m3: Math.round(verdict.m3) })}
             </p>
             <WaterChart plan={plan} />
-            {verdict.kind === 'low' ? <p className="aq-fm-note">{t('farmMap.planner.refill', { days: plan.refill.pump_days.toFixed(1), ls: num(pump) ?? 5, hours: PUMP_HOURS })}</p> : null}
+            {verdict.kind === 'low' ? <p className="aq-fm-note">{t('farmMap.planner.refill', { days: plan.refill.pump_days.toFixed(1), ls: Number(pump), hours: PUMP_HOURS })}</p> : null}
             <p className="aq-fm-note">{t('farmMap.planner.basis', { kc: plan.evaporation.kc, low: plan.seepage_mm_day.low, high: plan.seepage_mm_day.high, soil: t(`farmMap.planner.soil.${plan.seepage_mm_day.soil}` as Key) })}</p>
             <p className="aq-fm-note">{t('farmMap.planner.trench', { w: plan.trench.top_w_m.toFixed(1), d: plan.trench.depth_m.toFixed(1), share: Math.round(plan.trench.share * 100), vol: Math.round(plan.trench.volume_m3) })}</p>
-            {plan.pipeline ? <p className="aq-fm-note">{t('farmMap.planner.pipe', { d: plan.pipeline.pipe.d_mm, material: plan.pipeline.pipe.material.toUpperCase(), len: plan.pipeline.length_m, q: num(pump) ?? 5, loss: plan.pipeline.pipe.loss_m.toFixed(1), v: plan.pipeline.pipe.velocity_m_s.toFixed(1), kw: plan.pipeline.pump_kw.toFixed(1) })}</p> : null}
+            {plan.pipeline ? <p className="aq-fm-note">{t('farmMap.planner.pipe', { d: plan.pipeline.pipe.d_mm, material: plan.pipeline.pipe.material.toUpperCase(), len: plan.pipeline.length_m, q: Number(pump), loss: plan.pipeline.pipe.loss_m.toFixed(1), v: plan.pipeline.pipe.velocity_m_s.toFixed(1), kw: plan.pipeline.pump_kw.toFixed(1) })}</p> : null}
           </>
         ) : null}
         <div className="aq-fm-pl-inputs">

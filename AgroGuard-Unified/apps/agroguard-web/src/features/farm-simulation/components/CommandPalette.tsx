@@ -43,9 +43,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = props => {
     { title: 'Load example data', icon: Satellite, run: props.onFetchSatellite },
     { title: 'Apply example input fix', icon: ShieldCheck, run: props.onFixLint },
     { title: props.isSplitView ? 'Focus one panel' : 'Split code and canvas', icon: Columns, run: props.onToggleSplit },
-    { title: 'Open FastMCP edge actuators', icon: Satellite, run: () => props.onSetActiveView('mcp') },
+    { title: 'Open farm agents', icon: Satellite, run: () => props.onSetActiveView('agents') },
     { title: 'Open decision ledger', icon: GitFork, run: () => props.onSetActiveView('ledger') },
     { title: 'Open parcel editor', icon: BookOpen, run: () => props.onSetActiveView('editor') },
+    { title: 'Open scenario tests', icon: ShieldCheck, run: () => props.onSetActiveView('tests') },
     { title: 'Open workflow', icon: GitFork, run: () => props.onSetActiveView('workflow') },
     { title: 'Open knowledge vault', icon: BookOpen, run: () => props.onSetActiveView('vault') },
     ...props.presets.map(p => ({

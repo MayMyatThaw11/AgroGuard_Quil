@@ -18,7 +18,7 @@ function Probe({ device, health }: { device: Device; health: MonitoringPaddy['se
     let timer: number;
     async function poll() {
       try {
-        const data = await getDeviceReading(device.id, device.metric, signal);
+        const data = await getDeviceReading(device.id, device.metric, AbortSignal.any([signal, AbortSignal.timeout(10000)]));
         if (!signal.aborted) setReading(data.reading ?? null);
       } catch {
         if (!signal.aborted) setReading(null);

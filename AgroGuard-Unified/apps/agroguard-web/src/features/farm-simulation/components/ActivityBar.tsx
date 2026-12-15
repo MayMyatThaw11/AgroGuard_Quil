@@ -58,28 +58,28 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
     {
       id: 'explorer',
       label: 'Explorer',
-      description: 'Parcels, scenarios, .agri files, branches, saved runs (⌘1)',
+      description: 'Scenario editor and example parcel',
       badgeCount: errorCount > 0 ? errorCount : undefined
     },
     {
       id: 'workflows',
       label: 'Workflows',
-      description: 'Agent workflow DAG, integrations, triggers, MCP tools (⌘3)',
+      description: 'Equipment preview and season calendar',
     },
     {
       id: 'agents',
       label: 'Agents',
-      description: 'Farmer agent, planner, irrigation, scout, soil, market, compliance (⌘4)',
+      description: 'Crew, farm tools and proposals',
     },
     {
       id: 'tests',
       label: 'Tests',
-      description: 'Simulation tests, integration tests, safety interlocks, replay (⌘5)',
+      description: 'Scenario checks and findings',
     },
     {
       id: 'knowledge',
       label: 'Knowledge',
-      description: 'BrainAgroGuard vault, agronomic references, standards, docs (⌘6)',
+      description: 'Crop profile, standards and harvest notes',
     }
   ];
 

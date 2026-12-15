@@ -109,6 +109,7 @@ function features(farms: OwnFarmLive[]): OwnFeatures {
 export function useOwnFarms(engine: FarmMapEngine | null) {
   const [farms, setFarms] = useState<OwnFarmLive[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [tick, setTick] = useState(0);
 
   const reload = useCallback(() => setTick((t) => t + 1), []);
@@ -124,6 +125,8 @@ export function useOwnFarms(engine: FarmMapEngine | null) {
         setError(null);
       } catch (err) {
         if (alive) setError(message(err));
+      } finally {
+        if (alive) setLoaded(true);
       }
     };
     void run();
@@ -144,5 +147,5 @@ export function useOwnFarms(engine: FarmMapEngine | null) {
     reload();
   }, [reload]);
 
-  return { farms, error, reload, link };
+  return { farms, error, reload, link, loaded };
 }

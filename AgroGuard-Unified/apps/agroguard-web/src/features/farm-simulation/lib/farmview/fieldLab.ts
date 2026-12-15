@@ -32,7 +32,19 @@ export function flightPath(ring: readonly XZ[]): Leg[] {
   return legs;
 }
 
-export const makeLab = (route: Leg[]) => ({
+export function dividePasses(route: Leg[], count: number): Leg[][] {
+  const rows = [...new Set(route.filter(l => l.work).map(l => l.a[1]))];
+  if (!Number.isInteger(count) || count < 1 || count > Math.min(4, rows.length)) return [];
+  const starts = Array.from({ length: count }, (_, i) =>
+    route.findIndex(l => l.work && l.a[1] === rows[Math.floor(i * rows.length / count)]),
+  );
+  return starts.map((start, i) => {
+    const end = starts[i + 1] ?? route.length;
+    return route.slice(start, route[end - 1].work ? end : end - 1);
+  });
+}
+
+export const makeLab = (route: Leg[], capacity: 8 | 20 = 8) => ({
   route,
   total: route.reduce((s, l) => s + l.length, 0),
   leg: 0,
@@ -45,7 +57,8 @@ export const makeLab = (route: Leg[]) => ({
   working: false,
   spray: false,
   online: true,
-  tank: 10,
+  capacity,
+  tank: Number(capacity),
   used: 0,
   distance: 0,
   flow: 0,

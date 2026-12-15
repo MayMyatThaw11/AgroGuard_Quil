@@ -173,6 +173,9 @@
 .fv-play output {
   min-width: 35px;
 }
+.fv-pin[hidden] {
+  display: none;
+}
 .fv-pin {
   position: absolute;
   top: 0;
@@ -630,3 +633,59 @@ body:has(.fv-workspace:not(.is-mini)) :is(.fv-global, footer[aria-label='Workspa
     padding-inline: 6px;
   }
 }
+
+.fv-panel .fv-block :is(.aq-fm-replica-weather,.aq-fm-replica-planner,.aq-fm-replica-flood) > div {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  line-height: 1.65;
+  padding: 8px 0 14px;
+  overflow-wrap: anywhere;
+}
+.fv-panel .fv-block .aq-fm-pl-inputs { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
+.fv-panel .fv-block :is(label.aq-fm-pl-field,label.fv-stack) {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  width: 100%;
+  gap: 5px;
+}
+.fv-panel .fv-block :is(.aq-fm-pl-field,.fv-stack) :is(input,select) {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+.fv-rise { display: grid; grid-template-columns: repeat(5,1fr); gap: 4px; }
+.fv-rise button {
+  min-height: 38px;
+  border: 1px solid var(--fv-line);
+  border-radius: 7px;
+  color: var(--aq-text-strong);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.fv-rise button[aria-pressed=true] { background: var(--fv-active); border-color: #35af73; }
+.fv-panel input[type=range] { width: 100%; min-height: 28px; accent-color: #35af73; }
+.fv-panel .aq-fm-replica-weather strong { color: var(--aq-text-strong); }
+.fv-panel .aq-fm-replica-weather summary strong { margin-left: auto; }
+.fv-panel .aq-fm-replica-weather summary::after { margin-left: 5px; }
+.fv-panel .fv-block small { font-size: 12px; line-height: 1.65; }
+.fv-panel .fv-block details { min-width: 0; }
+.fv-panel .fv-block select { text-overflow: ellipsis; }
+
+.fv-fleet, .fv-fleet label, .fv-fleet button { display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
+.fv-fleet { justify-content:space-between; margin:5px 0; }
+.fv-fleet button, .fv-fleet select { min-height:36px; padding:4px 7px; border:1px solid #ffffff40; border-radius:6px; color:inherit; background:#172521; }
+.fv-units, .fv-all { display:flex; align-items:center; }
+.fv-units { border:1px solid #41564d; border-radius:7px; overflow:hidden; background:#17221f; }
+.fv-fleet .fv-units button { border:0; border-radius:0; color:#d2dfdb; font-variant-numeric:tabular-nums; justify-content:center; min-width:37px; background:transparent; }
+.fv-units button + button { box-shadow:inset 1px 0 #41564d; }
+.fv-fleet .fv-units button[aria-pressed=true] { color:white; background:#195c43; font-weight:700; box-shadow:inset 0 0 0 1px #83caa7; }
+.fv-fleet button:hover { background:#30433b; }
+.fv-fleet button:focus-visible { outline:2px solid white; outline-offset:-3px; }
+.fv-all { gap:3px; font-size:13px; }
+.fv-all span { margin-inline-end:3px; }
+.fv-all button { border:0; background:transparent; color:#d2dfdb; min-width:32px; }
+.fv-flight .fv-flight { border:none; padding:0; }
+
+.fv-models { margin-block:1rem; overflow-wrap:anywhere; }
+.fv-models summary { padding:.8rem 0; cursor:pointer; border-top:1px solid currentColor; border-color:color-mix(in srgb,currentColor 20%,transparent); }
+.fv-models small { display:block; line-height:1.6; margin-bottom:.65rem; }

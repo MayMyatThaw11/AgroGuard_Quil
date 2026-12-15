@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import { SCREEN } from '../../lib/farmview/profile.ts';
 import { NEIGHBOURHOOD_HALF_KM, heightAt, padBlend, ringDistance, slopeStats, type Heightfield, type Rings } from '../../lib/farmview/terrain.ts';
@@ -29,17 +29,19 @@ export interface Ground {
   groundAt: (x: number, z: number) => number;
   padHeights: number[];
   imageryFailed: boolean;
+  pending: boolean;
+  partial: boolean;
   zoom: number | null;
 }
 
 const SEGMENTS: Record<PatchKey, number> = { far: 96, neighbourhood: 128, farm: 96 };
-const IMAGERY_TILES: Record<PatchKey, number> = { far: 9, neighbourhood: 16, farm: 16 };
+const IMAGERY_TILES: Record<PatchKey, number> = { far: 9, neighbourhood: 16, farm: 25 };
 const DEM_TILES = { far: 9, neighbourhood: 9 };
 const PAD_FALLOFF_M = 45;
 const PAD_SINK_M = 0.08;
 const ORDER: Record<PatchKey, number> = { far: 0, neighbourhood: 1, farm: 2 };
 
-const flatGround = (): Ground => ({ status: 'loading', steep: false, dem: { near: null, far: null }, patches: [], groundAt: () => 0, padHeights: [], imageryFailed: false, zoom: null });
+const flatGround = (): Ground => ({ status: 'loading', steep: false, dem: { near: null, far: null }, patches: [], groundAt: () => 0, padHeights: [], imageryFailed: false, pending: true, partial: false, zoom: null });
 
 function patchGeometry(corners: [XZ, XZ], segments: number, groundAt: (x: number, z: number) => number, inset?: [XZ, XZ]): THREE.BufferGeometry {
   const [nw, se] = corners;
@@ -111,58 +113,73 @@ function ground(frame: LocalFrame, dem: { near: Heightfield | null; far: Heightf
   return { groundAt, padHeights: list.map((p) => p.height) };
 }
 
-export function useGround(frame: LocalFrame | null, rings: Rings | null, pads: XZ[][], terraceSteep: boolean): Ground {
-  const [state, setState] = useState<Ground>(flatGround);
-  const key = frame && rings ? JSON.stringify([frame.origin, rings, pads]) : '';
-  const padsRef = useRef(pads);
-  padsRef.current = pads;
-  const terraceRef = useRef(terraceSteep);
-  terraceRef.current = terraceSteep;
+type TileState = {
+  key: string;
+  dem?: Ground['dem'];
+  imagery: Partial<Record<PatchKey, Imagery | null>>;
+};
+
+export function useGround(frame: LocalFrame | null, rings: Rings | null, pads: XZ[][], simulate: boolean): Ground {
+  const [tiles, setTiles] = useState<TileState>({ key: '', imagery: {} });
+  const key = frame && rings ? JSON.stringify([frame.origin, rings]) : '';
   useEffect(() => {
     if (!frame || !rings) return;
     let alive = true;
-    setState(flatGround());
-    const boxes: Record<PatchKey, BBox> = { far: rings.far, neighbourhood: rings.neighbourhood, farm: rings.farm };
-    (async () => {
-      const [demFar, demNear, farImg, nearImg, farmImg] = await Promise.all([
-        loadDem(rings.far, DEM_TILES.far).catch(() => null),
-        loadDem(rings.neighbourhood, DEM_TILES.neighbourhood).catch(() => null),
-        stitchImagery(boxes.far, IMAGERY_TILES.far, frame.toLocal).catch(() => null),
-        stitchImagery(boxes.neighbourhood, IMAGERY_TILES.neighbourhood, frame.toLocal).catch(() => null),
-        stitchImagery(boxes.farm, IMAGERY_TILES.farm, frame.toLocal).catch(() => null),
-      ]);
+    const textures: THREE.Texture[] = [];
+    setTiles({ key, imagery: {} });
+    const load = async (name: PatchKey) => {
+      const image = await stitchImagery(rings[name], IMAGERY_TILES[name], frame.toLocal).catch(() => null);
       if (!alive) {
-        for (const img of [farmImg,nearImg,farImg]) img?.texture.dispose();
+        image?.texture.dispose();
         return;
       }
-      const field = demNear ?? demFar;
-      const slope = field ? slopeStats(field, frame.origin.lat, frame.origin.lon, NEIGHBOURHOOD_HALF_KM * 1000) : null;
-      const steep = slope !== null && slope.p90Deg >= SCREEN.hillyDeg;
-      const built = ground(frame, { near: demNear, far: demFar }, padsRef.current, !steep || terraceRef.current);
-      const imagery: Record<PatchKey, Imagery | null> = { far: farImg, neighbourhood: nearImg, farm: farmImg };
-      const bounds = (key:PatchKey) => imagery[key]?.corners ?? cornersOf(boxes[key],frame);
-      const patches: Patch[] = (['far', 'neighbourhood', 'farm'] as PatchKey[]).map((patchKey) => ({
-        key: patchKey,
-        geometry: patchGeometry(bounds(patchKey), SEGMENTS[patchKey], built.groundAt,
-          patchKey==='far' ? bounds('neighbourhood') : patchKey==='neighbourhood' ? bounds('farm') : undefined),
-        texture: imagery[patchKey]?.texture ?? null,
-        order: ORDER[patchKey],
-      }));
-      setState({ status: demFar || demNear ? 'ready' : 'flat', steep, dem: { near: demNear, far: demFar }, patches, ...built, imageryFailed: !farmImg, zoom: farmImg?.zoom ?? null });
-    })();
+      if (image) textures.push(image.texture);
+      setTiles(prev => ({ ...prev, imagery: { ...prev.imagery, [name]: image } }));
+    };
+    void load('farm');
+    const near = loadDem(rings.neighbourhood, DEM_TILES.neighbourhood).catch(() => null);
+    const far = loadDem(rings.far, DEM_TILES.far).catch(() => null);
+    void load('neighbourhood');
+    void load('far');
+    Promise.all([near, far]).then(([near, far]) => {
+      if (alive) setTiles(prev => ({ ...prev, dem: { near, far } }));
+    });
     return () => {
       alive = false;
+      textures.forEach(texture => texture.dispose());
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  useEffect(
-    () => () => {
-      state.patches.forEach((p) => {
-        p.geometry.dispose();
-        p.texture?.dispose();
-      });
-    },
-    [state],
-  );
+  }, [frame, rings, key]);
+
+  const surface = useMemo(() => {
+    if (!frame || !tiles.dem || tiles.key !== key) return null;
+    const field = tiles.dem.near ?? tiles.dem.far;
+    const slope = field ? slopeStats(field, frame.origin.lat, frame.origin.lon, NEIGHBOURHOOD_HALF_KM * 1000) : null;
+    const steep = slope !== null && slope.p90Deg >= SCREEN.hillyDeg;
+    return { steep, ...ground(frame, tiles.dem, pads, simulate) };
+  }, [tiles.dem, tiles.key, key, frame, pads, simulate]);
+
+  const state = useMemo<Ground>(() => {
+    if (!frame || !rings || !surface || !tiles.dem) return flatGround();
+    const { imagery, dem } = tiles;
+    const keys: PatchKey[] = ['far'];
+    if (imagery.neighbourhood && imagery.neighbourhood.zoom > (imagery.far?.zoom ?? 0)) keys.push('neighbourhood');
+    if (imagery.farm && imagery.farm.zoom > (imagery[keys[keys.length - 1]]?.zoom ?? 0)) keys.push('farm');
+    const bounds = (name: PatchKey) => imagery[name]?.corners ?? cornersOf(rings[name], frame);
+    const patches = keys.map((name, index) => {
+      const next = keys[index + 1];
+      return {
+        key: name, order: ORDER[name], texture: imagery[name]?.texture ?? null,
+        geometry: patchGeometry(bounds(name), SEGMENTS[name], surface.groundAt, next ? bounds(next) : undefined),
+      };
+    });
+    const zoom = imagery[keys[keys.length - 1]]?.zoom ?? null;
+    const pending = Object.keys(imagery).length !== 3;
+    return {
+      ...surface, status: dem.near || dem.far ? 'ready' : 'flat', dem, patches, zoom,
+      imageryFailed: !pending && zoom === null, pending,
+      partial: !pending && (!imagery.farm || !imagery.neighbourhood || !imagery.far || !dem.near || !dem.far),
+    };
+  }, [tiles, frame, rings, surface]);
+  useEffect(() => () => state.patches.forEach(p => p.geometry.dispose()), [state.patches]);
   return state;
 }

@@ -73,7 +73,10 @@ import { marketEnabled } from '../../lib/farmmap/market.ts';
 import { useToasts } from './useToasts.ts';
 import { useViewCounts } from './useViewCounts.ts';
 
+export type FarmBookmark = Pick<FarmTarget, 'id' | 'kind' | 'contract'> & { field: string };
+
 interface FarmMapViewProps {
+  bookmark?: React.RefObject<FarmBookmark | null>;
   onOpenFleet: () => void;
   onOpenOps: (farmId: string) => void;
   focus?: { lat: number; lon: number } | null;
@@ -92,7 +95,8 @@ interface Spot {
 
 const spotAt = (lat: number, lon: number): Spot => ({ lat: Number(lat.toFixed(SPOT_DECIMALS)), lon: Number(lon.toFixed(SPOT_DECIMALS)) });
 
-export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps, focus = null }) => {
+export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps, focus = null, bookmark }) => {
+  const restore = useRef(bookmark?.current);
   const t = useT();
   const data = useMemo(getFarmMap, []);
   const mapRef = useRef<HTMLDivElement>(null);
@@ -231,15 +235,19 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
       }
       setMini(false);
       setSeason(s=>s && target.kind==='own' && s.farmId===target.id && s.parcelId===mainField(target)?.id ? s : null);
+      const field = mainField(target)?.id;
+      restore.current = null;
+      if (bookmark) bookmark.current = field ? { kind: target.kind, id: target.id, contract: target.contract, field } : null;
       setFarmView(target);
     },
-    [engine, push, t, mini],
+    [engine, push, t, mini, bookmark],
   );
   const capture = useCallback(
     (centre: { lat: number; lon: number }) => (engine ? captureOmt(engine.map(), centre) : Promise.resolve({ features: [], partial: true })),
     [engine],
   );
   const closeView = useCallback(() => {
+    if (bookmark) bookmark.current = null;
     setFarmView(null);
     setMini(false);
     requestAnimationFrame(()=> {
@@ -250,7 +258,7 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
     const saved = savedCamera.current;
     savedCamera.current = null;
     if (saved && engine && !mini) engine.map().jumpTo(saved);
-  }, [engine,mini]);
+  }, [engine, mini, bookmark]);
   const openOwn = useCallback(
     (farmId: string, parcelId: string | null) => {
       const found = ownFarms.find((f) => f.id === farmId);
@@ -320,6 +328,28 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
   };
 
   const booted = useFarmMapSync({ engine, boot, layers, view, filters, terrain, cinematic, focus, notify: push, picked: () => selectionRef.current !== null });
+
+  useEffect(() => {
+    const saved = restore.current;
+    if (!booted || !engine || !saved) return;
+    if (saved.kind === 'own' && !own.loaded) return;
+    restore.current = null;
+    if (bookmark) bookmark.current = null;
+    if (selectionRef.current || tracing || route) return;
+    if (saved.kind === 'example') {
+      const example = data.farmById[saved.id];
+      if (!example) return;
+      const target = fromExample(example, saved.field);
+      if (!target.fields.some(f => f.id === saved.field)) return;
+      pick({ kind: 'farm', id: saved.id, field: saved.field }, true);
+      openView(target);
+    } else {
+      const live = ownFarms.find(f => f.id === saved.id && f.sha256 === saved.contract);
+      if (!live?.spec.parcels.some(p => p.id === saved.field && (p.boundary?.length ?? 0) >= 3)) return;
+      pick({ kind: 'own', farm: saved.id, parcel: saved.field }, true);
+      openOwn(saved.id, saved.field);
+    }
+  }, [booted, engine, own.loaded, ownFarms, bookmark, data, openOwn, openView, pick, tracing, route]);
 
   const changeOffline = useCallback(
     (next: boolean) => {
@@ -523,12 +553,23 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
   const latest = farmView?.kind === 'own' ? ownFarms.find(f => f.id === farmView.id) : undefined;
   const activeFarm = latest?.sha256 === farmView?.contract ? latest : undefined;
   useEffect(() => {
-    if (!latest || !farmView || latest.sha256 === farmView.contract) return;
+    if (farmView?.kind !== 'own' || !own.loaded || own.error) return;
+    if (!latest) {
+      setSeason(null);
+      closeView();
+      return;
+    }
+    if (latest.sha256 === farmView.contract) return;
     const next = fromOwn(latest.id, latest.spec, farmView.selectedId);
     setSeason(null);
-    if (next) setFarmView({ ...next, contract: latest.sha256 });
-    else closeView();
-  }, [latest, farmView, closeView]);
+    if (!next || !inAsean(next.centre) || (next.selectedId && !next.fields.some(f => f.id === next.selectedId))) {
+      closeView();
+      return;
+    }
+    const field = mainField(next)?.id;
+    if (bookmark) bookmark.current = field ? { kind: 'own', id: latest.id, field, contract: latest.sha256 } : null;
+    setFarmView({ ...next, contract: latest.sha256 });
+  }, [latest, farmView, own.loaded, own.error, bookmark, closeView]);
   const example = farmView?.kind==='example' ? data.farmById[farmView.id] : undefined;
   const timeline = season && (!farmView || (activeFarm && season.farmId===activeFarm.id && season.parcelId===mainField(farmView)?.id)) ? (
     <SeasonTimeline run={season.run} parcelId={season.parcelId} year={season.year} engine={season.engine}
@@ -633,8 +674,8 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
       {!booted ? <BootScreen step={boot} failed={bootFail} /> : null}
       </div>
       {farmView && <FarmView
-        key={JSON.stringify([farmView.kind,farmView.id,farmView.selectedId,farmView.contract])}
-        target={farmView} own={activeFarm} example={example}
+        key={JSON.stringify([farmView.kind,farmView.id,farmView.contract])}
+        target={farmView} plannerEnabled={marketOn} own={activeFarm} example={example}
         season={season && timeline ? {run:season.run,year:season.year,day:playback.day,parcelId:season.parcelId,engine:season.engine} : null}
         timeline={timeline} mini={mini}
         onMini={next=>{
@@ -647,6 +688,7 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
           setMini(next);
         }}
         onSelect={id=>{
+          if (id === mainField(farmView)?.id || !farmView.fields.some(field => field.id === id)) return;
           if (farmView.kind==='example') pick({kind:'farm',id:farmView.id,field:id},true);
           else pick({kind:'own',farm:farmView.id,parcel:id},true);
           openView({...farmView,selectedId:id});

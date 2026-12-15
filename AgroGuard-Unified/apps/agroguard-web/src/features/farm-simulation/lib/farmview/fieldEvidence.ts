@@ -49,6 +49,9 @@ export type Device = ReturnType<typeof devices>[number];
 
 export function validReading(r: Reading & { unit: string }, device: Device, now: number) {
   if (
+    (device.metric === 'humidity_pct' && (r.value < 0 || r.value > 100)) ||
+    (r.value < 0 && !['water_depth_cm', 'temperature_c', 'water_temp_c'].includes(device.metric)) ||
+    (r.unit === 'head' && !Number.isInteger(r.value)) ||
     r.unit !== units[device.metric] ||
     typeof r.source !== 'string' ||
     !r.source.trim() ||

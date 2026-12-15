@@ -4,17 +4,17 @@ import { useFrame } from '@react-three/fiber';
 import { Line } from '@react-three/drei';
 import * as THREE from 'three';
 import { Pause, Play, RotateCcw } from 'lucide-react';
-import { advance, makeLab, pauseLab, seekLab, type Lab } from '../../lib/farmview/fieldLab.ts';
+import { advance, dividePasses, makeLab, type Leg, pauseLab, seekLab, type Lab } from '../../lib/farmview/fieldLab.ts';
 import { inside, type XZ } from '../../lib/fieldsim/localFrame.ts';
 import { resample } from '../../lib/farmview/neighbourhood.ts';
 import { useT } from '../../lib/i18n.ts';
 import { FarmMark } from '../FarmMark.tsx';
 
-type Flight = { lab: Lab; ring: XZ[]; groundAt: (x: number, z: number) => number; size: number };
+type Flight = { selected: boolean; lab: Lab; ring: XZ[]; groundAt: (x: number, z: number) => number; size: number };
 const arms = [-1, 1].flatMap((x) => [-1, 1].map((z) => [x, z]));
 const drops = 80;
 
-export function Equipment({ lab, ring, groundAt, size }: Flight) {
+export function Equipment({ selected, lab, ring, groundAt, size }: Flight) {
   const drone = useRef<THREE.Group>(null);
   const mist = useRef<THREE.Points>(null);
   const spray = useMemo(() => new Float32Array(drops * 3), []);
@@ -51,11 +51,11 @@ export function Equipment({ lab, ring, groundAt, size }: Flight) {
   });
   return (
     <>
-      <Line segments points={track} color="#c2f6df" transparent opacity={0.78} lineWidth={2} />
+      <Line segments points={track} color={selected ? '#afffd2' : '#e3ede9'} transparent opacity={selected ? 1 : 0.52} lineWidth={selected ? 2.5 : 1.5} />
       <group ref={drone} scale={scale}>
         <mesh castShadow>
           <boxGeometry args={[1.35, 0.58, 1.65]} />
-          <meshStandardMaterial color="#f39b28" />
+          <meshStandardMaterial color={selected ? '#ed9828' : '#d7dfdc'} />
         </mesh>
         <mesh position={[0, -0.35, 0]}>
           <boxGeometry args={[1, 0.44, 1.24]} />
@@ -92,7 +92,53 @@ export function Equipment({ lab, ring, groundAt, size }: Flight) {
   );
 }
 
-export function FlightControls({ lab, dock, disabled }: { lab: Lab; dock: HTMLDivElement | null; disabled: boolean }) {
+type Player = { dock: HTMLDivElement | null; disabled: boolean };
+type Controls = Player & { index: number; select: (i: number) => void; fleet: Lab[]; route: Leg[]; configure: (next: Lab[]) => void };
+export function FlightControls({ index, select, fleet, route, configure, ...player }: Controls) {
+  const t = useT();
+  const [count, setCount] = useState(fleet.length);
+  const [capacity, setCapacity] = useState(fleet[0].capacity);
+  const lab = fleet[index] ?? fleet[0];
+  const reset = () => {
+    const parts = dividePasses(route, count);
+    if (!parts.length) return;
+    select(0);
+    configure(parts.map(part => makeLab(part, capacity)));
+  };
+  return (
+    <div className="fv-flight">
+      <div className="fv-fleet">
+        <label>{t('fieldLab.fleet')}
+          <select value={count} onChange={e => setCount(Number(e.target.value))}>
+            {[1, 2, 3, 4].filter(n => dividePasses(route, n).length).map(n => <option key={n}>{n}</option>)}
+          </select>
+        </label>
+        <label>L
+          <select aria-label="L" value={capacity} onChange={e => setCapacity(e.target.value === '8' ? 8 : 20)}>
+            <option>8</option><option>20</option>
+          </select>
+        </label>
+        <button type="button" disabled={player.disabled} onClick={reset}>
+          <RotateCcw size={14} /> {t('fieldLab.replay')}
+        </button>
+      </div>
+      {fleet.length > 1 && <div className="fv-fleet">
+        <div role="group" className="fv-units" aria-label={t('fieldLab.fleet')}>
+          {fleet.map((_, i) => <button key={i} type="button" aria-pressed={i === index}
+            onClick={() => select(i)}>D{i + 1}</button>)}
+        </div>
+        <div className="fv-all"><span>{t('fieldLab.all')}</span>
+        <button type="button" disabled={player.disabled} aria-label={t('fieldLab.play') + ' · ' + t('fieldLab.all')}
+          onClick={() => fleet.forEach(d => { if (!d.done) d.running = true; })}><Play size={14} /></button>
+        <button type="button" aria-label={t('farmMap.sim.pause') + ' · ' + t('fieldLab.all')}
+          onClick={() => fleet.forEach(pauseLab)}><Pause size={14} /></button></div>
+      </div>}
+      <UnitControls key={index + '-' + fleet.length + '-' + lab.capacity} lab={lab} {...player} />
+    </div>
+  );
+}
+
+function UnitControls({ lab, dock, disabled }: Player & { lab: Lab }) {
   const t = useT();
   const [state, setState] = useState(() => ({ ...lab }));
   useEffect(() => {
@@ -101,6 +147,7 @@ export function FlightControls({ lab, dock, disabled }: { lab: Lab; dock: HTMLDi
       setState({ ...lab });
     };
     if (disabled) stop();
+    else setState({ ...lab });
     const timer = window.setInterval(() => setState((prev) => (prev.running || lab.running ? { ...lab } : prev)), 120);
     document.addEventListener('visibilitychange', stop);
     return () => {
@@ -119,7 +166,7 @@ export function FlightControls({ lab, dock, disabled }: { lab: Lab; dock: HTMLDi
     <div className="fv-flight">
       <b>
         <FarmMark name="drone" size={17} />
-        {t('fieldLab.simulation')} · {state.tank.toFixed(2)} L
+        {t('fieldLab.simulation')} · {state.tank.toFixed(2)} / {lab.capacity} L
       </b>
       {dock &&
         createPortal(
@@ -151,7 +198,7 @@ export function FlightControls({ lab, dock, disabled }: { lab: Lab; dock: HTMLDi
               disabled={disabled}
               title={t('fieldLab.replay')}
               aria-label={t('fieldLab.replay')}
-              onClick={() => update({ ...makeLab(lab.route), goal: lab.goal, rate: lab.rate, online: lab.online, running: true })}
+              onClick={() => update({ ...makeLab(lab.route, lab.capacity), goal: lab.goal, rate: lab.rate, online: lab.online, running: true })}
             >
               <RotateCcw size={16} />
             </button>

@@ -1,24 +1,16 @@
 import React, { useEffect, useMemo } from 'react';
 import * as T from 'three';
-import { useFrame } from '@react-three/fiber';
+import { plotFrame } from '../../lib/fieldsim/plotFrame.ts';
 import type { XZ } from '../../lib/fieldsim/localFrame.ts';
-import { centroid } from '../../lib/farmview/annotations.ts';
 
 type FarmArt = { id: string; crop: string; rings: XZ[][]; selected: number; color: string };
-function build(farm: FarmArt) {
-  const { selected, color } = farm;
-  const all = farm.rings.flat(),
-    x = all.map((p) => p[0]),
-    z = all.map((p) => p[1]);
-  const cx = (Math.max(...x) + Math.min(...x)) / 2,
-    cz = (Math.max(...z) + Math.min(...z)) / 2;
-  const span = Math.max(Math.max(...x) - Math.min(...x), Math.max(...z) - Math.min(...z), 1),
-    unit = 108 / span;
-  const rings = farm.rings.map((r) => [...r, r[0]].map(([x, z]) => [(x - cx) * unit, (z - cz) * unit]));
+function build(farm: Pick<FarmArt, 'id' | 'crop' | 'rings'>) {
+  const { cx, cz, unit, angle, rings, halfWidth, halfDepth } = plotFrame(farm.rings);
   let seed = Number(farm.id.slice(-4)) + 442;
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const scene = new T.Group();
   scene.position.set(cx, 0, cz);
+  scene.rotation.y = -angle;
   scene.scale.setScalar(1 / unit);
   const ground = (x: number, z: number) =>
     Math.max(0, Math.max(Math.abs(x), Math.abs(z)) - 82) *
@@ -88,25 +80,28 @@ function build(farm: FarmArt) {
     if (Math.max(Math.abs(x), Math.abs(z)) > 91) tree(x, z, 1.4 + rand() * 2);
   }
   for (let j = 0; j < 142; j++) {
-    let t = (rand() - 0.5) * 158;
-    let edge = j % 2 ? 1 : -1;
-    let across = edge * (68 + rand() * 12);
-    if (j % 3) tree(t, across, 0.55 + rand() * 0.8);
-    else tree(across, t, 0.5 + rand() * 0.8);
+    const edge = j % 2 ? 1 : -1;
+    const offset = 14 + rand() * 12;
+    if (j % 3) {
+      const x = (rand() - 0.5) * (2 * halfWidth + 48);
+      if (edge > 0 || Math.abs(x) > halfWidth) tree(x, edge * (halfDepth + offset), 0.55 + rand() * 0.8);
+    } else tree(edge * (halfWidth + offset), (rand() - 0.5) * (2 * halfDepth + 48), 0.5 + rand() * 0.8);
   }
-  add('cube', 0xc4aa72, 0, -0.09, -61, 169, 0.19, 4);
-  add('cube', 0xc9b785, -60, -0.08, 0, 3, 0.18, 166);
-  add('cube', 0x658e86, 60, -0.09, 0, 4, 0.17, 166);
-  for (let i = 0; i < 4; i++) {
-    let x = -46 + i * 25,
-      z = -68 - rand() * 5;
+  add('cube', 0xc4aa72, 0, -0.09, -halfDepth - 6, halfWidth * 2 + 22, 0.19, 4);
+  add('cube', 0xc9b785, -halfWidth - 6, -0.08, 0, 3, 0.18, halfDepth * 2 + 48);
+  add('cube', 0x658e86, halfWidth + 6, -0.09, 0, 4, 0.17, halfDepth * 2 + 48);
+  const houses = Math.max(1, Math.floor(halfWidth / 12));
+  for (let i = 0; i < houses; i++) {
+    const x = (i - (houses - 1) / 2) * 24;
+    const z = -halfDepth - 14 - rand() * 5;
     add('cube', 0xf4dfbb, x, 2, z, 11, 4, 7);
     for (let v of [-1, 1]) add('cube', i % 2 ? 0x93756a : 0xb25b3e, x + v * 3, 5, z, 6.8, 0.54, 8.5, 0, -v * 0.4);
     for (let q of [-3, 0, 3]) add('cube', 0x34382f, x + q, 1.75, z + 3.51, 1.5, q ? 1.5 : 3.5, 0.3);
   }
   const fields: T.Mesh[] = [],
     borders: T.Group[] = [];
-  for (const [i, ring] of rings.entries()) {
+  const borderMaterial = new T.MeshBasicMaterial();
+  for (const ring of rings) {
     const path = new T.Shape(ring.map(([x, z]) => new T.Vector2(x, -z)));
     const mesh = new T.Mesh(
       new T.ShapeGeometry(path),
@@ -120,8 +115,7 @@ function build(farm: FarmArt) {
     const border = new T.Group();
     scene.add(border);
     borders.push(border);
-    border.visible = i === selected;
-    const mat = new T.MeshBasicMaterial({ color: color });
+    border.visible = false;
     const xx = ring.map((p) => p[0]);
     let min = Math.min(...xx),
       max = Math.max(...xx);
@@ -150,7 +144,7 @@ function build(farm: FarmArt) {
         len = Math.hypot(a - x, b - z),
         angle = -Math.atan2(b - z, a - x);
       add('cube', 0x877943, (a + x) / 2, 0.14, (b + z) / 2, len, 0.4, 0.82, angle);
-      const line = new T.Mesh(shapes.cube, mat);
+      const line = new T.Mesh(shapes.cube, borderMaterial);
       line.position.set((a + x) / 2, 1.72, (b + z) / 2);
       line.rotation.y = angle;
       line.scale.set(len + 0.16, 0.22, 0.48);
@@ -169,19 +163,24 @@ function build(farm: FarmArt) {
 
   for (const geometry of Object.values(shapes))
     if (!scene.children.some((m) => m instanceof T.Mesh && m.geometry === geometry)) geometry.dispose();
-  return { scene, fields, texture, unit };
+  return { scene, fields, texture, unit, borders, borderMaterial };
 }
 
 export function IllustratedFarm({
   farm,
-  pin,
   pick,
 }: {
   farm: FarmArt;
-  pin: React.RefObject<HTMLSpanElement | null>;
   pick: (index: number) => void;
 }) {
-  const { scene, fields, texture, unit } = useMemo(() => build(farm), [farm]);
+  const { id, crop, rings, selected, color } = farm;
+  const { scene, fields, texture, borders, borderMaterial } = useMemo(
+    () => build({ id, crop, rings }), [id, crop, rings],
+  );
+  React.useLayoutEffect(() => {
+    borderMaterial.color.set(color);
+    borders.forEach((border, index) => { border.visible = index === selected; });
+  }, [borders, borderMaterial, selected, color]);
   useEffect(
     () => () => {
       scene.traverse((o) => {
@@ -195,14 +194,6 @@ export function IllustratedFarm({
     },
     [scene, texture],
   );
-  const [x, z] = useMemo(() => centroid(farm.rings[farm.selected]), [farm]);
-  const point = useMemo(() => new T.Vector3(), []);
-  useFrame(({ camera, size }) => {
-    if (!pin.current) return;
-    point.set(x, 3 / unit, z).project(camera);
-    pin.current.hidden = Math.abs(point.z) > 1;
-    pin.current.style.transform = `translate(${((1 + point.x) * size.width) / 2}px,${((1 - point.y) * size.height) / 2}px) translate(-50%,-50%)`;
-  });
   return (
     <>
       <primitive

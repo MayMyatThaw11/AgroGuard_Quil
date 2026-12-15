@@ -414,7 +414,7 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
                   className="w-full text-left px-2 py-1 rounded hover:bg-[var(--surface-hover)] text-[var(--text-primary)] flex items-center space-x-2"
                 >
                   <Cpu className="w-3.5 h-3.5 text-purple-500" />
-                  <span>Developer Performance HUD</span>
+                  <span>Scenario checks</span>
                 </button>
               )}
 
