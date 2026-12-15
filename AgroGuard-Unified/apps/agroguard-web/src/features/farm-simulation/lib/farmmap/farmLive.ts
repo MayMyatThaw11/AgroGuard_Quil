@@ -71,8 +71,8 @@ export function parseFarmWeather(body: Json, today: string): FarmWeather {
     windMs: num(current, 'wind_speed_10m'),
     ...label,
     days: dates
-      .map((date, i) => ({ date, hi: hi[i], lo: lo[i], rainP: pop[i], mm: rain[i] }))
-      .filter((d, i) => i >= Math.max(todayIndex, 0) && d.hi !== null && d.lo !== null && d.mm !== null)
+      .map((date, i) => ({ date, hi: hi[i], lo: lo[i], rainP: pop[i] ?? null, mm: rain[i] }))
+      .filter(d => d.date >= today && Number.isFinite(d.hi) && Number.isFinite(d.lo) && Number.isFinite(d.mm))
       .slice(0, 3)
       .map((d) => ({ date: d.date, hi: Math.round(d.hi as number), lo: Math.round(d.lo as number), rainP: d.rainP, mm: d.mm as number })),
     rain30Mm: past.length && past.every((v) => v !== null) ? +past.reduce((s, v) => s + (v as number), 0).toFixed(1) : null,
@@ -83,7 +83,7 @@ export function parseFarmWeather(body: Json, today: string): FarmWeather {
 const weatherCache = new Map<string, Promise<FarmWeather>>();
 
 export function loadFarmWeather(lat: number, lon: number): Promise<FarmWeather> {
-  const key = `${lat.toFixed(2)},${lon.toFixed(2)}`;
+  const key = `${lat.toFixed(4)},${lon.toFixed(4)}`;
   let hit = weatherCache.get(key);
   if (!hit) {
     const params = new URLSearchParams({
@@ -96,7 +96,7 @@ export function loadFarmWeather(lat: number, lon: number): Promise<FarmWeather> 
       timezone: 'auto',
       wind_speed_unit: 'ms',
     });
-    hit = fetch(`${FORECAST_URL}?${params.toString()}`)
+    hit = fetch(`${FORECAST_URL}?${params.toString()}`, { signal: AbortSignal.timeout(12000) })
       .then((res) => {
         if (!res.ok) throw new Error(`Open-Meteo HTTP ${res.status}`);
         return res.json() as Promise<Json>;
@@ -107,6 +107,7 @@ export function loadFarmWeather(lat: number, lon: number): Promise<FarmWeather> 
       });
     hit.catch(() => weatherCache.delete(key));
     weatherCache.set(key, hit);
+    if (typeof window !== 'undefined') window.setTimeout(() => { if (weatherCache.get(key) === hit) weatherCache.delete(key); }, 900000);
   }
   return hit;
 }

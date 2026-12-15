@@ -58,7 +58,7 @@ export interface SeasonView {
 
 export function seasonViewFor(run: SeasonReplay, year: number, engine: string, day: number, tint: TintVar, key: string): SeasonView {
   const bundMm = (run.years[year]?.plan.bund_height_cm ?? 0) * 10;
-  const ponded = varAt(run, year, 'own', day, 'ponded_mm').value;
+  const ponded = varAt(run, year, engine, day, 'ponded_mm').value;
   return {
     key,
     tint,
@@ -83,6 +83,6 @@ export function series(run: SeasonReplay, year: number, engine: string, name: st
   });
 }
 
-export function seasonLength(run: SeasonReplay, year: number): number {
-  return Math.max(0, engineDays(run, year, 'own').length - 1);
+export function seasonLength(run: SeasonReplay, year: number, engine: string): number {
+  return Math.max(0, engineDays(run, year, engine).length - 1);
 }

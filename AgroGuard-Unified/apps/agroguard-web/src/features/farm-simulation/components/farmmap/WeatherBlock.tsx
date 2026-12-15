@@ -13,7 +13,7 @@ function dayName(t: Translate, date: string, index: number): string {
   return new Date(`${date}T00:00:00Z`).toLocaleDateString(activeLocale(), { weekday: 'short', timeZone: 'UTC' });
 }
 
-export const WeatherBlock: React.FC<{ lat: number; lon: number }> = ({ lat, lon }) => {
+export const WeatherBlock: React.FC<{ lat: number; lon: number; forecastOnly?: boolean }> = ({ lat, lon, forecastOnly }) => {
   const t = useT();
   const live = useFarmWeather(lat, lon);
   if (live.status !== 'ready') {
@@ -30,8 +30,8 @@ export const WeatherBlock: React.FC<{ lat: number; lon: number }> = ({ lat, lon 
   const wet = (w.rainMmH ?? 0) > 0;
   return (
     <DetailSection>
-      <AqSectionLabel aside={t('farmMap.wx.live')}>{t('farmMap.wx.title')}</AqSectionLabel>
-      <div className="aq-fm-wx">
+      <AqSectionLabel aside={forecastOnly ? "Open-Meteo" : t('farmMap.wx.live')}>{t('farmMap.wx.title')}</AqSectionLabel>
+      {!forecastOnly && <div className="aq-fm-wx">
         <span className={`aq-fm-wx-icon ${wet ? 'is-wet' : 'is-dry'}`}><Glyph name={w.icon} size={20} /></span>
         <div>
           <p className="aq-fm-wx-main">{w.tempC ?? '—'} °C · {weatherWord(w.code)}</p>
@@ -39,11 +39,12 @@ export const WeatherBlock: React.FC<{ lat: number; lon: number }> = ({ lat, lon 
             {wet ? `${w.rainMmH} mm/h · ` : ''}{t('farmMap.wx.windHumidity', { wind: w.windMs ?? '—', humidity: w.humidityPct ?? '—' })}
           </p>
         </div>
-      </div>
+      </div>}
+      {forecastOnly && !w.days.length && <p>{t("farmMap.common.unavailable")}</p>}
       <div className="aq-fm-wx-days">
         {w.days.map((day, i) => (
           <div key={day.date} className="aq-fm-wx-day">
-            <p className="aq-fm-wx-day-name">{dayName(t, day.date, i)}</p>
+            <p className="aq-fm-wx-day-name">{forecastOnly ? day.date.slice(5) : dayName(t, day.date, i)}</p>
             <p className="aq-fm-wx-day-temp">{day.hi}° / {day.lo}°</p>
             <p className={`aq-fm-wx-day-rain ${(day.rainP ?? 0) > 60 ? 'is-wet' : ''}`}>
               {day.rainP === null ? '' : `${day.rainP}% · `}{day.mm} mm
@@ -51,7 +52,7 @@ export const WeatherBlock: React.FC<{ lat: number; lon: number }> = ({ lat, lon 
           </div>
         ))}
       </div>
-      <MarketLine />
+      {!forecastOnly && <MarketLine />}
     </DetailSection>
   );
 };

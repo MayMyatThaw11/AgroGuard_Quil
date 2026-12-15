@@ -19,6 +19,8 @@
 
 .aq-fm-selbar {
   display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
   align-items: center;
   gap: var(--aq-space-5);
   max-width: 100%;
@@ -34,7 +36,9 @@
 .aq-fm-selbar-copy {
   display: flex;
   flex-direction: column;
-  min-width: 0;
+  min-width: min(120px, 100%);
+  flex: 1 1 auto;
+  max-width: 100%;
 }
 
 .aq-fm-selbar-name {
@@ -72,6 +76,25 @@
 }
 
 @media (max-width: 639px) {
+  .aq-fm-selbar-wrap.is-left-hidden.is-right-hidden {
+    left: 8px;
+    right: 56px;
+  }
+  .aq-fm-selbar {
+    padding: 7px;
+    gap: 6px;
+  }
+  .aq-fm-selbar-copy {
+    flex: 1 0 56%;
+    min-width: 0;
+  }
+  .aq-fm-selbar .aq-btn {
+    padding-inline: 7px;
+    min-height: 36px;
+  }
+  .aq-fm-selbar .aq-kbd {
+    display: none;
+  }
   .aq-fm-selbar-wrap:not(.is-right-hidden) {
     display: none;
   }

@@ -35,6 +35,7 @@ export function useFarmMapKeys(actions: KeyActions): void {
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
+      if (document.querySelector('.aq-fm-replica:not(.is-mini)')) return;
       const a = latest.current;
       const target = event.target instanceof HTMLElement ? event.target : null;
       if (event.key === 'Escape') {

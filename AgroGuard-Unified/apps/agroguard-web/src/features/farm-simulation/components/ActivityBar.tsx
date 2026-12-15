@@ -1,18 +1,6 @@
 import React from 'react';
-import {
-  FolderTree,
-  Globe2,
-  GitFork,
-  Bot,
-  FlaskConical,
-  BookOpen,
-  User,
-  HelpCircle,
-  Settings,
-  PanelLeftClose,
-  Tractor,
-  Sprout
-} from 'lucide-react';
+import {User, HelpCircle, PanelLeftClose} from 'lucide-react';
+import { FarmMark } from './FarmMark';
 
 export type ActivityDestination =
   | 'operations'
@@ -52,72 +40,56 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
   settingsActive = false
 }) => {
   const destinations: ReadonlyArray<{
-    id: ActivityDestination;
+    id: Exclude<ActivityDestination, 'spatial'>;
     label: string;
     description: string;
-    icon: React.ComponentType<{ className?: string; size?: number }>;
     badgeCount?: number;
   }> = [
-    {
-      id: 'spatial',
-      label: '3D Farm',
-      description: '3D farm model: terrain, paddies, canals, robots, sensors, satellite imagery, DEM, soil & weather (⌘2)',
-      icon: Globe2
-    },
     {
       id: 'operations',
       label: 'Farm map',
       description: 'Farm map: globe to field, live field operations, mixed farming, fleet monitor (⌘0)',
-      icon: Tractor
     },
     {
       id: 'agronomy',
       label: 'Agronomy',
       description: 'Crop suggestion and leaf disease detection from AgroGuard',
-      icon: Sprout
     },
     {
       id: 'explorer',
       label: 'Explorer',
-      description: 'Parcels, scenarios, .agri files, branches, saved runs (⌘1)',
-      icon: FolderTree,
+      description: 'Scenario editor and example parcel',
       badgeCount: errorCount > 0 ? errorCount : undefined
     },
     {
       id: 'workflows',
       label: 'Workflows',
-      description: 'Agent workflow DAG, integrations, triggers, MCP tools (⌘3)',
-      icon: GitFork
+      description: 'Equipment preview and season calendar',
     },
     {
       id: 'agents',
       label: 'Agents',
-      description: 'Farmer agent, planner, irrigation, scout, soil, market, compliance (⌘4)',
-      icon: Bot
+      description: 'Crew, farm tools and proposals',
     },
     {
       id: 'tests',
       label: 'Tests',
-      description: 'Simulation tests, integration tests, safety interlocks, replay (⌘5)',
-      icon: FlaskConical
+      description: 'Scenario checks and findings',
     },
     {
       id: 'knowledge',
       label: 'Knowledge',
-      description: 'BrainAgroGuard vault, agronomic references, standards, docs (⌘6)',
-      icon: BookOpen
+      description: 'Crop profile, standards and harvest notes',
     }
   ];
 
   const handleItemClick = (id: ActivityDestination) => {
+    if (id === 'operations') return onSelectDestination(id);
     if (activeDestination === id) {
       // Selecting active item collapses or toggles sidebar
       onToggleSidebar();
     } else {
       onSelectDestination(id);
-      if (!sidebarOpen && id !== 'operations' && id !== 'agronomy') {
-        onToggleSidebar();
-      }
     }
   };
 
@@ -132,8 +104,7 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
     >
       <div className="flex flex-col space-y-1 w-full" role="tablist" aria-orientation="vertical">
         {destinations.map((dest) => {
-          const Icon = dest.icon;
-          const isSelected = activeDestination === dest.id && sidebarOpen;
+          const isSelected = activeDestination === dest.id;
           return (
             <button
               key={dest.id}
@@ -155,7 +126,7 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
                   aria-hidden="true"
                 />
               )}
-              <Icon className="w-4 h-4" />
+              <FarmMark name={dest.id} />
               {dest.badgeCount !== undefined && dest.badgeCount > 0 && (
                 <span
                   className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[var(--status-error)] ring-2 ring-[var(--surface-sunken)]"
@@ -197,7 +168,7 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
           aria-label="Settings"
           aria-pressed={settingsActive}
         >
-          <Settings className="w-4 h-4" aria-hidden="true" />
+          <FarmMark name="settings" size={21} />
         </button>
 
         {onToggleActivityBar && (

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Box, Droplets, FlaskConical, Gauge, Hand, Play, Plus, Repeat, Scale, SprayCan, Sprout, Trash2, Waves } from 'lucide-react';
 import { runSeason, type HarvestScore, type SeasonEvent, type SeasonReplay } from '../../lib/api.ts';
 import { ApiError, failedText } from '../../lib/apiError.ts';
@@ -136,23 +136,37 @@ export const SeasonSection: React.FC<SeasonSectionProps> = ({ farmId, parcels, o
   const [run, setRun] = useState<SeasonReplay | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [planOpen, setPlanOpen] = useState(false);
+  const generation=useRef(0);
+  useEffect(()=>()=>{generation.current++;},[]);
   if (!parcel) return null;
-  const set = (patch: Partial<SeasonDraft>) => setDraft((d) => ({ ...d, ...patch }));
+  const invalidate=()=>{
+    generation.current++;
+    setBusy(false);
+    setRun(null);
+    setFailed(null);
+  };
+  const set = (patch: Partial<SeasonDraft>) => {
+    invalidate();
+    setDraft((d) => ({ ...d, ...patch }));
+  };
   const errors = planErrors(draft, today);
   const years = draft.transplant_date && draft.duration_days ? replayYears(today, draft.transplant_date, draft.duration_days) : [];
 
   const submit = async (): Promise<SeasonReplay | null> => {
+    const token=++generation.current;
     setBusy(true);
     setFailed(null);
     try {
       const result = await runSeason(farmId, parcel.id, toPlan(draft));
+      if (token!==generation.current) return null;
       setRun(result);
       return result;
     } catch (err) {
+      if (token!==generation.current) return null;
       setFailed(`${failedText(err, t('farmMap.sim.failed'))}${err instanceof ApiError && err.requestId ? ` · ${t('farmMap.rec.request', { id: err.requestId })}` : ''}`);
       return null;
     } finally {
-      setBusy(false);
+      if (token===generation.current) setBusy(false);
     }
   };
 
@@ -240,7 +254,13 @@ export const SeasonSection: React.FC<SeasonSectionProps> = ({ farmId, parcels, o
         {parcels.length > 1 ? (
           <div className="aq-fm-trace-field">
             <span className="aq-fm-kv-key">{t('farmMap.sim.parcel')}</span>
-            <ChoiceTiles label={t('farmMap.sim.parcel')} value={parcel.id} options={parcels.map((p) => ({ value: p.id, label: p.id }))} onChange={setParcelId} />
+            <ChoiceTiles label={t('farmMap.sim.parcel')} value={parcel.id} options={parcels.map((p) => ({ value: p.id, label: p.id }))} onChange={id=>{
+              const next=parcels.find(p=>p.id===id);
+              if (!next) return;
+              invalidate();
+              setParcelId(id);
+              setDraft(defaultDraft(next,today));
+            }} />
           </div>
         ) : null}
         <p className="aq-fm-note">{t('farmMap.input.howTo')}</p>

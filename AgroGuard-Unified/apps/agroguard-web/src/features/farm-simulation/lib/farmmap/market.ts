@@ -146,6 +146,19 @@ export const getOutlook = (town: string, produce: Produce, on: string) =>
   request<Outlook>(`${BASE}/outlook?${new URLSearchParams({ town, produce, on })}`);
 export const getPreorders = (produce: Produce, channel: Channel, lat: number, lon: number) =>
   request<Preorder[]>(`${BASE}/preorders?${new URLSearchParams({ produce, channel, lat: String(lat), lon: String(lon) })}`);
+export function listingSource(
+  producer: Pick<import('./producers.ts').Producer, 'id' | 'lat' | 'lon' | 'township'> | undefined,
+  townInput: string,
+  amount: string,
+) {
+  const town = producer?.township?.trim() || townInput.trim();
+  const kg = Number(amount);
+  if (!producer?.id || !town || !Number.isFinite(kg) || kg < 1) return null;
+  const { id, lat, lon } = producer;
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+  return { producer_id: id, lat, lon, town, qty_kg: kg };
+}
+
 export const postListing = (body: { produce: Produce; qty_kg: number; ready_on: string; town: string; lat: number; lon: number; area_ha?: number; producer_id?: string; ask_mmk_kg?: number; visible_to_buyers?: boolean }) =>
   request<Listing>(`${BASE}/listings`, json(body));
 export const applyToPreorder = (preorderId: string, listingId: string, qtyKg: number) =>

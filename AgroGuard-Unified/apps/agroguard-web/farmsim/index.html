@@ -16,7 +16,7 @@
           var k = 'agriquill.theme';
           var s = localStorage.getItem(k);
           if (s !== 'light' && s !== 'dark') {
-            s = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+            s = 'dark';
           }
           document.documentElement.dataset.theme = s;
           document.querySelector('meta[name="theme-color"]').setAttribute(

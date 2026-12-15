@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import { EN, type Dictionary, type Key } from './i18n/en.ts';
 import { FIL } from './i18n/fil.ts';
 import { ID } from './i18n/id.ts';
@@ -79,7 +79,7 @@ export function useLang(): Lang {
 
 export function useT(): Translate {
   const lang = useLang();
-  return (key, vars) => translate(lang, key, vars);
+  return useCallback<Translate>((key, vars) => translate(lang, key, vars), [lang]);
 }
 
 export function localeOf(lang: Lang): string {

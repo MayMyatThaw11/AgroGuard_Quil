@@ -67,7 +67,7 @@ export type PickTarget =
   | { kind: 'place'; id: string }
   | { kind: 'coord'; lat: number; lon: number }
   | { kind: 'country'; country: CountrySummary }
-  | { kind: 'own'; farm: string }
+  | { kind: 'own'; farm: string; parcel?: string }
   | { kind: 'mill'; id: string };
 
 export interface EngineCallbacks {

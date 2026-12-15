@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Handshake, Navigation, RefreshCw, Truck } from 'lucide-react';
 import type { RouteStop } from '../../lib/farmmap/engine/engineTypes.ts';
-import { CROPS } from '../../lib/farmmap/farmMapTheme.ts';
 import type { Farm } from '../../lib/farmmap/farmMapTypes.ts';
 import {
   applyToPreorder,
@@ -10,6 +9,7 @@ import {
   getOutlook,
   getPreorders,
   getTrip,
+  listingSource,
   postListing,
   produceForCrop,
   sortByDistance,
@@ -23,11 +23,10 @@ import {
   type Produce,
   type Trip,
 } from '../../lib/farmmap/market.ts';
-import { checkText, getSignals, hasKg, hasReady, kgText, readyText, type Signals } from '../../lib/farmmap/marketSignals.ts';
-import { prefillOffer } from '../../lib/farmmap/marketCues.ts';
+import { checkText, getSignals, kgText, readyText, type Signals } from '../../lib/farmmap/marketSignals.ts';
 import { markPaid } from '../../lib/farmmap/seasonMatch.ts';
 import { latestHealthUpdate } from '../../lib/agroguard.ts';
-import { haToAcres, createProducer, loadActiveProducer, myProducers, saveActiveProducer, type Producer } from '../../lib/farmmap/producers.ts';
+import { createProducer, loadActiveProducer, myProducers, saveActiveProducer, type Producer } from '../../lib/farmmap/producers.ts';
 import { loadOutlook as loadKept, saveOutlook, savedAgo } from '../../lib/farmmap/outlookCache.ts';
 import { sellSteps } from '../../lib/farmmap/steps.ts';
 import { activeLocale, useLang, useT, type Key } from '../../lib/i18n.ts';
@@ -50,22 +49,17 @@ const produceKey = (p: Produce) => `farmMap.produce.${p}` as Key;
 const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(activeLocale(), { day: 'numeric', month: 'short' });
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-function expectedKg(farm: Farm): number {
-  const meta = CROPS[farm.crop];
-  if (!meta || meta.unit !== 't/ha') return 500;
-  return Math.max(10, Math.round((farm.area * (meta.yld[0] + meta.yld[1]) * 1000) / 2 / 10) * 10);
-}
-
 export const MarketPanel: React.FC<{ farm: Farm; onClose: () => void; onDirections: (from: RouteStop, to: RouteStop) => void }> = ({ farm, onClose, onDirections }) => {
   const t = useT();
   const lang = useLang();
   const weight = useWeight();
   const [ask, setAsk] = useState('');
-  const [visible, setVisible] = useState(true);
+  const [visible, setVisible] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const choices = produceForCrop(farm.crop);
   const [produce, setProduce] = useState<Produce>(choices[0]);
-  const [kg, setKg] = useState(() => expectedKg(farm));
+  const [amount, setAmount] = useState('');
+  const [town, setTown] = useState('');
   const [ready, setReady] = useState(() => new Date(Date.now() + READY_IN_DAYS * 86400000).toISOString().slice(0, 10));
   const [listing, setListing] = useState<Listing | null>(null);
   const [channel, setChannel] = useState<Channel>('bulk');
@@ -82,6 +76,11 @@ export const MarketPanel: React.FC<{ farm: Farm; onClose: () => void; onDirectio
   const [setup, setSetup] = useState(false);
   const queue = useFieldQueue();
 
+  const producer = producers.find(p => p.id === activeId);
+  const source = listingSource(producer, town, amount);
+  const canSave = source && ready && (!ask || (Number.isFinite(Number(ask)) && Number(ask) > 0));
+  const lat = producer?.lat ?? farm.lat;
+  const lon = producer?.lon ?? farm.lon;
   const latestOutlook = useRef(0);
   const loadOutlook = useCallback(() => {
     const mine = ++latestOutlook.current;
@@ -104,8 +103,12 @@ export const MarketPanel: React.FC<{ farm: Farm; onClose: () => void; onDirectio
   }, [farm.town, produce, ready]);
   const loadBuyers = useCallback(() => {
     setBuyers(null);
-    getPreorders(produce, channel, farm.lat, farm.lon).then((rows) => setBuyers(sortByDistance(withinReach(rows, channel))), (e) => setError(message(e)));
-  }, [produce, channel, farm.lat, farm.lon]);
+    let live = true;
+    getPreorders(produce, channel, lat, lon).then((rows) => {
+      if (live) setBuyers(sortByDistance(withinReach(rows, channel)));
+    }, (e) => { if (live) setError(message(e)); });
+    return () => { live = false; };
+  }, [produce, channel, lat, lon]);
   const loadOffers = useCallback(() => {
     getMyOffers().then(setOffers, (e) => setError(message(e)));
   }, []);
@@ -124,8 +127,11 @@ export const MarketPanel: React.FC<{ farm: Farm; onClose: () => void; onDirectio
   useEffect(loadOffers, [loadOffers]);
   useEffect(loadProducers, [loadProducers]);
   useEffect(() => {
+    setListing(null);
+    setAmount('');
+    setSignals(null);
+    setFlash('');
     if (!activeId) {
-      setSignals(null);
       return undefined;
     }
     let live = true;
@@ -135,16 +141,8 @@ export const MarketPanel: React.FC<{ farm: Farm; onClose: () => void; onDirectio
       .then((s) => {
         if (!live) return;
         setSignals(s);
-        if (hasReady(s.ready_on)) setReady(s.ready_on.date);
-        if (hasKg(s.expected_kg)) setKg(s.expected_kg.kg);
       }, () => {
-        if (!live) return;
-        setSignals(null);
-        const mine = producers.find((p) => p.id === activeId);
-        if (!mine) return;
-        const fill = prefillOffer(mine, farm.crop);
-        setReady(fill.ready_on);
-        if (fill.kg) setKg(fill.kg);
+        if (live) setSignals(null);
       });
     return () => {
       live = false;
@@ -152,17 +150,19 @@ export const MarketPanel: React.FC<{ farm: Farm; onClose: () => void; onDirectio
   }, [activeId, produce]);
 
   const pickProducer = (id: string) => {
+    setTown('');
     setActiveId(id);
     saveActiveProducer(browserStorage(), id);
   };
 
   const save = async () => {
+    if (!source || !canSave) return;
     setBusy('save');
     setError('');
     try {
-      const made = await postListing({ produce, qty_kg: kg, ready_on: ready, town: farm.town, lat: farm.lat, lon: farm.lon, area_ha: farm.area, ...(activeId ? { producer_id: activeId } : {}), ...(ask ? { ask_mmk_kg: Number(ask) } : {}), visible_to_buyers: visible });
+      const made = await postListing({ ...source, produce, ready_on: ready, ...(ask ? { ask_mmk_kg: Number(ask) } : {}), visible_to_buyers: visible });
       setListing(made);
-      setFlash(checkText(made.check, kg, t, weight) ?? t('farmMap.market.saved'));
+      setFlash(checkText(made.check, source.qty_kg, t, weight) ?? t('farmMap.market.saved'));
       loadOutlook();
     } catch (e) {
       setError(message(e));
@@ -206,7 +206,7 @@ export const MarketPanel: React.FC<{ farm: Farm; onClose: () => void; onDirectio
     return (
       <ProducerSetup
         assisted={false}
-        point={{ lat: farm.lat, lon: farm.lon }}
+        point={null}
         by=""
         onCancel={() => setSetup(false)}
         onJoined={(profile) => { pickProducer(profile.id); loadProducers(); setSetup(false); }}
@@ -230,13 +230,16 @@ export const MarketPanel: React.FC<{ farm: Farm; onClose: () => void; onDirectio
           <button type="button" className="aq-icon-btn" aria-label={t('farmMap.market.back')} onClick={onClose}><ArrowLeft size={16} aria-hidden="true" /></button>
           <div>
             <h2 className="aq-title">{t('farmMap.market.title')}</h2>
-            <p className="aq-meta">{farm.name}, {farm.town}, {t('farmMap.acres', { n: haToAcres(farm.area).toFixed(1) })}</p>
+            <p className="aq-meta">{t('fieldLab.example')} · {farm.name}, {farm.town}</p>
           </div>
         </div>
       </DetailSection>
 
       <ProducerSwitch producers={producers} activeId={activeId} onPick={pickProducer} onSetup={() => setSetup(true)} onChanged={loadProducers} />
 
+      {producer && !producer.township?.trim() && <label>{t('farmMap.producer.where')}
+        <input className="aq-fm-input" type="text" value={town} onChange={e=>setTown(e.target.value)} />
+      </label>}
       <StepsStrip
         title={t('farmMap.steps.sellTitle')}
         steps={sellSteps({ profile: activeId !== null, listed: listing !== null, offered: offers.length > 0, delivered: offers.some((o) => o.status === 'delivered'), paid: offers.some((o) => Boolean(o.paid_on)) })}
@@ -262,7 +265,7 @@ export const MarketPanel: React.FC<{ farm: Farm; onClose: () => void; onDirectio
           </label>
           <label>
             <span>{t('farmMap.market.kg')}</span>
-            <input className="aq-fm-input" type="number" min={1} step={10} inputMode="numeric" value={kg} onChange={(e) => setKg(Math.max(1, Number(e.target.value) || 1))} />
+            <input className="aq-fm-input" type="number" min={1} step="any" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
           </label>
           <label>
             <span>{t('farmMap.market.ready')}</span>
@@ -282,7 +285,7 @@ export const MarketPanel: React.FC<{ farm: Farm; onClose: () => void; onDirectio
         {signals && kgText(signals.expected_kg, t, weight) ? <p className="aq-fm-mk-quiet">{kgText(signals.expected_kg, t, weight)}</p> : null}
         {signals?.grade.advice ? <p className="aq-fm-mk-hint">{t('farmMap.signals.processor')}</p> : null}
         {!listing ? <p className="aq-fm-mk-quiet">{t('farmMap.market.harvestHint')}</p> : null}
-        <AqButton variant={listing ? 'secondary' : 'primary'} large disabled={busy === 'save'} onClick={() => void save()}>{t('farmMap.market.save')}</AqButton>
+        <AqButton variant={listing ? 'secondary' : 'primary'} large disabled={busy === 'save' || !canSave} onClick={() => void save()}>{t('farmMap.market.save')}</AqButton>
         {flash ? <p className="aq-fm-mk-flash" role="status">{flash}</p> : null}
         {error ? (
           <p className="aq-fm-mk-error" role="alert">
@@ -335,7 +338,7 @@ export const MarketPanel: React.FC<{ farm: Farm; onClose: () => void; onDirectio
                 ) : null}
                 {chosen && row.buyer_lat !== undefined && row.buyer_lon !== undefined ? (
                   <div className="aq-fm-mk-offer-actions">
-                    {row.status === 'selected' ? <AqButton variant="primary" onClick={() => onDirections({ id: farm.id, label: farm.name, lat: farm.lat, lon: farm.lon }, { id: row.preorder_id, label: buyer, lat: row.buyer_lat as number, lon: row.buyer_lon as number })}>
+                    {row.status === 'selected' && producer ? <AqButton variant="primary" onClick={() => onDirections({ id: producer.id, label: producer.name, lat: producer.lat, lon: producer.lon }, { id: row.preorder_id, label: buyer, lat: row.buyer_lat as number, lon: row.buyer_lon as number })}>
                       <Navigation size={14} aria-hidden="true" />{t('farmMap.market.directions')}
                     </AqButton> : null}
                     <AqButton disabled={busy === row.id} onClick={() => void book(row)}><Truck size={14} aria-hidden="true" />{t('farmMap.market.pickup')}</AqButton>

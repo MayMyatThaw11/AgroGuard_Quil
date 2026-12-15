@@ -47,9 +47,9 @@ export const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
 
   return (
     <div
-      className="h-12 px-3 bg-[var(--surface-base)] border-t border-[var(--border-default)] flex items-center justify-between text-xs select-none z-10 shrink-0 gap-3"
+      className="wb-timeline"
       role="region"
-      aria-label="Authoritative simulation timeline"
+      aria-label="Example simulation timeline"
     >
       {/* 1. Left Controls: Restart, Prev, Play/Pause, Next, Speed */}
       <div className="flex items-center space-x-1.5 shrink-0">
@@ -105,6 +105,7 @@ export const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
             <button
               key={s}
               type="button"
+              aria-pressed={speed === s}
               onClick={() => onChangeSpeed(s)}
               className={`px-1.5 py-0.5 rounded transition ${
                 speed === s
@@ -119,18 +120,18 @@ export const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
       </div>
 
       {/* 2. Center: Draggable Timeline with Markers & Stages */}
-      <div className="flex-1 max-w-2xl flex flex-col justify-center space-y-1 px-2">
-        <div className="flex items-center justify-between text-[11px] font-mono">
+      <div className="wb-track">
+        <div className="wb-stage">
           <div className="flex items-center space-x-2">
             <span className="font-bold text-[var(--text-primary)]">
               Day {currentDay} <span className="text-[var(--text-tertiary)] font-normal">/ {SEASON_DAYS}</span>
             </span>
-            <span className="px-1.5 py-0.2 rounded bg-[var(--surface-sunken)] text-[var(--accent)] text-[10px] font-medium border border-[var(--border-subtle)]">
+            <span>
               {stage}
             </span>
           </div>
 
-          <div className="flex items-center space-x-2 text-[10px] text-[var(--text-secondary)]">
+          <div className="wb-strategy">
             <span className="flex items-center space-x-1">
               <Droplets className="w-3 h-3 text-cyan-500" />
               <span>{strategy}</span>
@@ -165,13 +166,6 @@ export const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
         </div>
       </div>
 
-      {/* 3. Right Status Chips */}
-      <div className="hidden lg:flex items-center space-x-2 shrink-0 text-[10px] font-mono text-[var(--text-tertiary)]">
-        <span className="flex items-center space-x-1 px-2 py-0.5 rounded bg-[var(--surface-sunken)] border border-[var(--border-subtle)]">
-          <Flag className="w-3 h-3 text-amber-500" />
-          <span title="Deterministic logistic fixture. Not a calibrated crop model.">Fixture model</span>
-        </span>
-      </div>
     </div>
   );
 };

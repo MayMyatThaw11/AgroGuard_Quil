@@ -23,15 +23,12 @@ const formatCursor = (c: CursorDetail) => `${c.lat >= 0 ? `${c.lat.toFixed(4)}°
 export const StatusStrip: React.FC<StatusStripProps> = ({ stats, offline, onOffline, onRetry }) => {
   const t = useT();
   const [cursor, setCursor] = useState<CursorDetail | null>(null);
-  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     const onCursor = (event: Event) => setCursor((event as CustomEvent<CursorDetail>).detail);
     window.addEventListener(CURSOR_EVENT, onCursor);
-    const timer = setInterval(() => setNow(Date.now()), 15000);
     return () => {
       window.removeEventListener(CURSOR_EVENT, onCursor);
-      clearInterval(timer);
     };
   }, []);
 
@@ -49,7 +46,7 @@ export const StatusStrip: React.FC<StatusStripProps> = ({ stats, offline, onOffl
       <span className="aq-spacer" />
       <span className="aq-mono">{cursor ? formatCursor(cursor) : '—'}</span>
       <span className="aq-mono">z {stats.zoom.toFixed(1)}</span>
-      <span>UTC {new Date(now).toISOString().slice(11, 16)} · {t('farmMap.status.note')}</span>
+      <span>{t('fieldLab.example')}</span>
       <AqSwitch checked={offline} label={t('farmMap.keys.offline')} onChange={onOffline} />
     </footer>
   );

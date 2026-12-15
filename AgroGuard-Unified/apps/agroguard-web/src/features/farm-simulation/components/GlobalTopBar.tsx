@@ -1,13 +1,12 @@
+import { FarmMark } from './FarmMark';
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Sprout,
   Search,
   ChevronDown,
   Play,
   Square,
   Download,
   MoreHorizontal,
-  Bot,
   Columns,
   Layers,
   HelpCircle,
@@ -110,12 +109,12 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
   const farmOptions = farms.some((f) => f.farm_id === farmId) ? farms : [{ farm_id: farmId, name: null }, ...farms];
 
   return (
-    <header className="h-11 bg-[var(--surface-base)] border-b border-[var(--border-default)] flex items-center justify-between px-3 text-xs select-none z-30 shrink-0">
+    <header className="fv-global h-11 bg-[var(--surface-base)] border-b border-[var(--border-default)] flex items-center justify-between px-3 text-xs select-none z-30 shrink-0">
       {/* 1. Left: AgriQuill Logo + Compact Version Badge */}
       <div className="flex items-center space-x-2.5 shrink-0">
         <div className="flex items-center space-x-2">
           <div className="w-6 h-6 rounded-md bg-[var(--surface-raised)] border border-[var(--border-default)] flex items-center justify-center text-[var(--accent)]">
-            <Sprout className="w-3.5 h-3.5 text-[var(--accent)]" aria-hidden="true" />
+            <FarmMark name="brand" size={24} />
           </div>
           <span className="font-semibold text-xs tracking-tight text-[var(--text-primary)]">
             Farm Simulation
@@ -243,7 +242,7 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
           className="flex items-center space-x-1.5 px-2 py-1 rounded-md bg-[var(--surface-sunken)] hover:bg-[var(--surface-raised)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition text-[11px]"
           title="Autonomous Multi-Agent Swarm Status"
         >
-          <Bot className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" aria-hidden="true" />
+          <FarmMark name="agents" size={18} />
           <span className="font-mono">Agents · {activeAgentCount}</span>
         </button>
 
@@ -415,7 +414,7 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
                   className="w-full text-left px-2 py-1 rounded hover:bg-[var(--surface-hover)] text-[var(--text-primary)] flex items-center space-x-2"
                 >
                   <Cpu className="w-3.5 h-3.5 text-purple-500" />
-                  <span>Developer Performance HUD</span>
+                  <span>Scenario checks</span>
                 </button>
               )}
 

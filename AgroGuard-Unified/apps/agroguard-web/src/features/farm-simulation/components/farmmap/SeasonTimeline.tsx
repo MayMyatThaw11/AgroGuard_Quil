@@ -54,9 +54,9 @@ interface SeasonTimelineProps {
 
 export const SeasonTimeline: React.FC<SeasonTimelineProps> = ({ run, parcelId, year, engine, tint, playback, onYear, onEngine, onTint, onPlayback, onReplica, onClose }) => {
   const t = useT();
-  const last = seasonLength(run, year);
-  const own = engineDays(run, year, 'own');
-  const row = own[playback.day];
+  const last = seasonLength(run, year, engine);
+  const rows = engineDays(run, year, engine);
+  const row = rows[playback.day];
   const frame = useRef(0);
 
   useEffect(() => {
@@ -76,6 +76,7 @@ export const SeasonTimeline: React.FC<SeasonTimelineProps> = ({ run, parcelId, y
   }, [onPlayback]);
 
   const onKey = (e: React.KeyboardEvent) => {
+    if (!last || e.target instanceof HTMLButtonElement) return;
     if (e.key === ' ') {
       e.preventDefault();
       onPlayback((p) => ({ ...p, playing: !p.playing && p.day < last }));
@@ -89,13 +90,14 @@ export const SeasonTimeline: React.FC<SeasonTimelineProps> = ({ run, parcelId, y
   };
 
   const yr = run.years[year];
-  const windowsRaw = yr && 'windows' in (yr.engines.own ?? {}) ? (yr.engines.own as { windows: { kind: string; start: string | null; end: string | null }[] }).windows : [];
+  const result = yr?.engines[engine];
+  const windowsRaw = result && 'windows' in result ? result.windows ?? [] : [];
   const events = yr?.plan.events ?? [];
 
   const dial = useMemo(() => {
-    const index = (date: string | null) => (date ? own.findIndex((r) => r.date === date) : -1);
+    const index = (date: string | null) => (date ? rows.findIndex((r) => r.date === date) : -1);
     const stages: DialStage[] = [];
-    own.forEach((r, i) => {
+    rows.forEach((r, i) => {
       const cls = STAGE_CLASS[r.stage ?? ''] ?? '';
       const prev = stages.at(-1);
       if (prev && prev.cls === cls) prev.to = Math.min(last, i + 1);
@@ -111,18 +113,19 @@ export const SeasonTimeline: React.FC<SeasonTimelineProps> = ({ run, parcelId, y
       const day = index(e.date);
       return day < 0 ? [] : [{ day, kind: e.kind }];
     });
-    const rain = own.map((r) => {
+    const rain = rows.map((r) => {
       const irrigation = r.vars.irrigation_mm?.value;
-      const mm = (r.balance?.in_mm ?? 0) - (typeof irrigation === 'number' ? irrigation : 0);
+      if (typeof irrigation !== 'number' || typeof r.balance?.in_mm !== 'number') return 0;
+      const mm = r.balance.in_mm - irrigation;
       return mm > 0 ? Math.min(1, mm / RAIN_FULL_MM) : 0;
     });
     return { stages, windows, marks, rain };
-  }, [own, windowsRaw, events, last]);
+  }, [rows, windowsRaw, events, last]);
 
   const bund = yr?.plan.bund_height_cm ? yr.plan.bund_height_cm * 10 : null;
-  const ponded = number(varAt(run, year, 'own', playback.day, 'ponded_mm'));
-  const canopy = number(varAt(run, year, 'own', playback.day, 'canopy_cover'));
-  const stageKey = row?.stage ? STAGE_CLASS[row.stage]?.slice(3) ?? 'veg' : null;
+  const ponded = number(varAt(run, year, engine, playback.day, 'ponded_mm'));
+  const canopy = number(varAt(run, year, engine, playback.day, 'canopy_cover'));
+  const stageKey = row?.stage ? STAGE_CLASS[row.stage]?.slice(3) ?? null : null;
 
   return (
     <section className="aq-fm-sim" aria-label={t('farmMap.sim.timeline')} onKeyDown={onKey}>
@@ -140,12 +143,12 @@ export const SeasonTimeline: React.FC<SeasonTimelineProps> = ({ run, parcelId, y
           water={ponded !== null && bund ? ponded / bund : null}
           canopy={canopy}
           hazy={row?.vars.heat_day?.value === true}
-          centre={{ caption: t('farmMap.sim.day'), big: String(row?.das ?? playback.day), date: row?.date ?? '—', stage: stageKey ? t(`farmMap.sim.stage.${stageKey}` as Key) : '—' }}
+          centre={{ caption: t('farmMap.sim.day'), big: String(row?.das ?? '—'), date: row?.date ?? '—', stage: stageKey ? t(`farmMap.sim.stage.${stageKey}` as Key) : '—' }}
           onDay={(day) => onPlayback((p) => ({ ...p, day, playing: false }))}
         />
         <div className="aq-fm-sim-side">
           <div className="aq-fm-sim-row">
-            <button type="button" className="aq-icon-btn aq-fm-sim-play" aria-label={playback.playing ? t('farmMap.sim.pause') : t('farmMap.sim.play')} onClick={() => onPlayback((p) => ({ ...p, playing: !p.playing && p.day < last, day: p.day >= last ? 0 : p.day }))}>
+            <button type="button" disabled={!last} className="aq-icon-btn aq-fm-sim-play" aria-label={playback.playing ? t('farmMap.sim.pause') : t('farmMap.sim.play')} onClick={() => onPlayback((p) => ({ ...p, playing: !p.playing && p.day < last, day: p.day >= last ? 0 : p.day }))}>
               {playback.playing ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
             </button>
             <div className="aq-fm-sim-speed" role="group" aria-label={t('farmMap.sim.speed')}>
@@ -157,7 +160,7 @@ export const SeasonTimeline: React.FC<SeasonTimelineProps> = ({ run, parcelId, y
             </div>
             <div className="aq-fm-sim-when">
               <b>{row?.date ?? '—'}</b>
-              <span>{t('farmMap.sim.das', { n: row?.das ?? 0 })} · {stageKey ? t(`farmMap.sim.stage.${stageKey}` as Key) : '—'}</span>
+              <span>{row ? t('farmMap.sim.das', { n: row.das }) : t('farmMap.common.unavailable')} · {stageKey ? t(`farmMap.sim.stage.${stageKey}` as Key) : '—'}</span>
             </div>
             {onReplica ? <button type="button" className="aq-icon-btn" aria-label={t('farmMap.sim.replica')} onClick={onReplica}><Box size={15} aria-hidden="true" /></button> : null}
             <button type="button" className="aq-icon-btn" aria-label={t('farmMap.sim.close')} onClick={onClose}><X size={15} aria-hidden="true" /></button>
@@ -180,7 +183,7 @@ export const SeasonTimeline: React.FC<SeasonTimelineProps> = ({ run, parcelId, y
           );
         })}
       </dl>
-      <p className="aq-fm-sim-note">{t('farmMap.sim.timelineNote', { parcel: parcelId })}</p>
+      <p className="aq-fm-sim-note">{result && 'reason' in result ? result.reason : t('farmMap.sim.timelineNote', { parcel: parcelId })}</p>
     </section>
   );
 };

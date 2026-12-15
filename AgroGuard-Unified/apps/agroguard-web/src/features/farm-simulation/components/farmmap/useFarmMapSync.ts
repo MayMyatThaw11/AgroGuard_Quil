@@ -20,8 +20,6 @@ interface SyncArgs {
   picked: () => boolean;
 }
 
-const ESTABLISHING_MAX_ZOOM = 5;
-const FLY_IN_DELAY_MS = 3800;
 const REVEAL_DELAY_MS = 650;
 const FOCUS_ZOOM = 15.4;
 
@@ -34,7 +32,6 @@ export function useFarmMapSync({ engine, boot, layers, view, filters, terrain, c
     restoredFor.current = engine;
     const map = engine.map();
     const saved = loadCamera(browserStorage());
-    let flyIn: number | undefined;
     if (focus) {
       map.jumpTo({ center: [focus.lon, focus.lat], zoom: FOCUS_ZOOM, pitch: 0, bearing: 0 });
       notify({ tone: 'info', title: tr('farmMap.toast.backTitle'), message: tr('farmMap.toast.backBody') });
@@ -42,10 +39,6 @@ export function useFarmMapSync({ engine, boot, layers, view, filters, terrain, c
       map.jumpTo(saved);
     } else if (!picked()) {
       engine.establishing();
-      notify({ tone: 'info', title: tr('farmMap.toast.streamTitle'), message: tr('farmMap.toast.streamBody') });
-      flyIn = window.setTimeout(() => {
-        if (map.getZoom() <= ESTABLISHING_MAX_ZOOM && !picked()) engine.fly({ center: [95.62, 16.72], zoom: 10.4, duration: 5200 });
-      }, FLY_IN_DELAY_MS);
     }
     const save = () => {
       const c = map.getCenter();
@@ -55,7 +48,6 @@ export function useFarmMapSync({ engine, boot, layers, view, filters, terrain, c
     const reveal = window.setTimeout(() => setBooted(true), REVEAL_DELAY_MS);
     return () => {
       window.clearTimeout(reveal);
-      window.clearTimeout(flyIn);
       map.off('moveend', save);
     };
   }, [boot, engine, focus, notify]);

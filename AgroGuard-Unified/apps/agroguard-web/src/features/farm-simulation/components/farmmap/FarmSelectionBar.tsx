@@ -1,5 +1,5 @@
 import React from 'react';
-import { Handshake, Route, Tractor, X } from 'lucide-react';
+import { Box, Handshake, Route, Tractor, X } from 'lucide-react';
 import type { Farm, FarmStatus } from '../../lib/farmmap/farmMapTypes.ts';
 import { statusLabel } from '../../lib/farmmap/farmMapText.ts';
 import { useT } from '../../lib/i18n.ts';
@@ -10,6 +10,7 @@ interface FarmSelectionBarProps {
   leftOpen: boolean;
   rightOpen: boolean;
   onOpenField: (farmId: string) => void;
+  onOpen3d: () => void;
   onRoute: () => void;
   onSell?: () => void;
   onClear: () => void;
@@ -17,7 +18,7 @@ interface FarmSelectionBarProps {
 
 const TONE: Record<FarmStatus, 'accent' | 'warning' | 'alert'> = { ok: 'accent', watch: 'warning', risk: 'alert' };
 
-export const FarmSelectionBar: React.FC<FarmSelectionBarProps> = ({ farm, leftOpen, rightOpen, onOpenField, onRoute, onSell, onClear }) => {
+export const FarmSelectionBar: React.FC<FarmSelectionBarProps> = ({ farm, leftOpen, rightOpen, onOpenField, onOpen3d, onRoute, onSell, onClear }) => {
   const t = useT();
   const tone = TONE[farm.status];
   const monitorable = farm.crop === 'rice';
@@ -31,21 +32,23 @@ export const FarmSelectionBar: React.FC<FarmSelectionBarProps> = ({ farm, leftOp
           </span>
         </div>
         <AqBadge tone={tone}>{statusLabel(farm.status)}</AqBadge>
+        <AqButton variant="primary" onClick={onOpen3d}>
+          <Box size={15} aria-hidden="true" />
+          {t('farmMap.farmView.open')}
+        </AqButton>
         {onSell ? (
-          <AqButton variant="primary" onClick={onSell}>
+          <AqButton variant="secondary" onClick={onSell}>
             <Handshake size={14} aria-hidden="true" />
             {t('farmMap.market.sell')}
           </AqButton>
         ) : null}
         {monitorable ? (
-          <AqButton variant={onSell ? 'secondary' : 'primary'} onClick={() => onOpenField(farm.id)}>
+          <AqButton variant="secondary" onClick={() => onOpenField(farm.id)}>
             <Tractor size={14} aria-hidden="true" />
             {t('farmMap.common.openMonitor')}
             <kbd className="aq-kbd">F</kbd>
           </AqButton>
-        ) : (
-          <span className="aq-fm-selbar-note">{t('farmMap.sel.monitorRice')}</span>
-        )}
+        ) : null}
         <AqButton variant="secondary" onClick={onRoute}>
           <Route size={14} aria-hidden="true" />
           {t('farmMap.common.route')}

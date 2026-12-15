@@ -1,49 +1,47 @@
 import React, { useRef } from 'react';
 import { FileCode, AlertCircle } from 'lucide-react';
-import type { AseanPreset } from '../types';
-import { useContractLint } from '../lib/useContractLint.ts';
+import type { ContractReport } from '../lib/useContractLint';
+import { exampleInputLine, lineRange } from '../lib/scenarioReport';
 
 interface CodeEditorProps {
-  activePreset: AseanPreset;
-  hasLintError: boolean;
+  file: string;
+  lint: ContractReport;
+  jump: { line: number } | null;
+  onReview: () => void;
   onFixLint: () => void;
   codeText: string;
   setCodeText: (text: string) => void;
 }
 
 export const CodeEditor: React.FC<CodeEditorProps> = ({
-  activePreset, hasLintError, onFixLint, codeText, setCodeText
+  file, lint, jump, onReview, onFixLint, codeText, setCodeText
 }) => {
   const gutter = useRef<HTMLDivElement>(null);
-  const lint = useContractLint(codeText);
+  const editor = useRef<HTMLTextAreaElement>(null);
+  React.useEffect(() => {
+    const input = editor.current;
+    if (!jump || !input) return;
+    input.focus();
+    input.setSelectionRange(...lineRange(input.value, jump.line));
+    input.scrollTop = (jump.line - 1) * parseFloat(getComputedStyle(input).lineHeight) - input.clientHeight / 2;
+    input.scrollLeft = 0;
+  }, [jump]);
   const lines = codeText.split('\n');
   const lineCount = lines.length;
-  const flaggedLine = lines.findIndex(line =>
-    !line.trim().startsWith('//') && line.includes('synthetic_urea')
-  ) + 1;
+  const flaggedLine = exampleInputLine(codeText);
   const errorLines = new Set(lint.diagnostics.filter(d => d.severity === 'ERROR').map(d => d.line));
-  const shown = lint.diagnostics.slice(0, 6);
 
   return (
-    <section className="flex-1 min-h-0 min-w-0 flex flex-col bg-[var(--surface-base)]" aria-label="Scenario source editor">
-      <div className="h-10 shrink-0 flex items-center gap-2 px-3 border-b border-[var(--border-default)]">
-        <FileCode size={16} className="text-[var(--accent)]" aria-hidden="true" />
-        <span className="text-xs truncate text-[var(--text-primary)]">{activePreset.id}_field_01.agri</span>
-        <span className="ml-auto text-xs text-[var(--text-secondary)] font-mono">
-          {lint.status === 'ready'
-            ? 'Contract verifier'
-            : lint.status === 'checking'
-              ? 'Verifying'
-              : 'Verifier offline: local token check only'}
-        </span>
+    <section className="wb-editor" aria-label="Scenario source editor">
+      <div className="wb-editor-head">
+        <FileCode size={16} /><span>{file}</span>
+        <button onClick={onReview} data-tone={lint.tone}>{lint.label}</button>
       </div>
-      {hasLintError && (
-        <div className="flex items-center gap-2 p-3 text-xs border-b border-[var(--status-warning)]/30 bg-[var(--status-warning-bg)] text-[var(--text-primary)]">
+      {flaggedLine > 0 && (
+        <div className="wb-fix">
           <AlertCircle size={16} className="text-[var(--status-warning)] shrink-0" aria-hidden="true" />
-          <span className="flex-1">Demo rule: review the example input at line {flaggedLine}.</span>
-          <button
-            type="button"
-            className="rounded-md bg-[var(--surface-active)] hover:bg-[var(--surface-hover)] border border-[var(--border-default)] px-2.5 py-1 text-xs transition-colors focus-visible:ring-1 focus-visible:ring-[var(--accent)]"
+          <span>Example input on line {flaggedLine}</span>
+          <button className="wb-button" title="Replace this input with AzollaBioCompost"
             onClick={onFixLint}
           >
             Apply example fix
@@ -59,13 +57,14 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
           {Array.from({ length: lineCount }, (_, i) => (
             <div
               key={i}
-              className={i + 1 === flaggedLine || errorLines.has(i + 1) ? 'text-[var(--status-error)] font-semibold' : undefined}
+              className={(lint.status === 'offline' && i + 1 === flaggedLine) || errorLines.has(i + 1) ? 'text-[var(--status-error)] font-semibold' : undefined}
             >
               {i + 1}
             </div>
           ))}
         </div>
         <textarea
+          ref={editor}
           aria-label="Edit agricultural scenario source"
           value={codeText}
           spellCheck={false}
@@ -75,35 +74,19 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
           }}
           onChange={event => setCodeText(event.target.value)}
           onKeyDown={event => {
-            if (event.key !== 'Tab') return;
+            if (!(event.ctrlKey || event.metaKey) || event.key !== ']') return;
             event.preventDefault();
             const input = event.currentTarget;
             const start = input.selectionStart;
             const end = input.selectionEnd;
-            setCodeText(codeText.slice(0, start) + '    ' + codeText.slice(end));
-            requestAnimationFrame(() => input.setSelectionRange(start + 4, start + 4));
+            input.setRangeText('    ' + input.value.slice(start, end).replaceAll('\n', '\n    '), start, end, 'end');
+            setCodeText(input.value);
           }}
           className="flex-1 min-w-0 resize-none bg-transparent py-3 px-3 font-mono-code text-xs leading-6 text-[var(--text-primary)] border-0 ring-0 focus:ring-0"
         />
       </div>
-      {shown.length > 0 && (
-        <ul className="shrink-0 max-h-40 overflow-auto border-t border-[var(--border-default)] px-3 py-2 text-xs space-y-1" aria-label="Contract diagnostics">
-          {shown.map(d => (
-            <li key={`${d.code}-${d.line}-${d.column}-${d.message}`} className="flex gap-2">
-              <span className={d.severity === 'ERROR' ? 'text-[var(--status-error)] font-semibold' : 'text-[var(--status-warning)] font-semibold'}>
-                {d.code}
-              </span>
-              <span className="text-[var(--text-secondary)]">L{d.line}</span>
-              <span className="text-[var(--text-primary)]">{d.message}</span>
-            </li>
-          ))}
-          {lint.diagnostics.length > shown.length && (
-            <li className="text-[var(--text-secondary)]">{lint.diagnostics.length - shown.length} more</li>
-          )}
-        </ul>
-      )}
-      <div className="shrink-0 border-t border-[var(--border-default)] px-3 py-2 text-xs text-[var(--text-secondary)] font-mono text-[11px]">
-        {lineCount} lines · UTF-8 · Changes in memory (simulation sandbox)
+      <div className="wb-editor-info">
+        {lineCount} lines · In memory only <span>Ctrl + ] to indent</span>
       </div>
     </section>
   );

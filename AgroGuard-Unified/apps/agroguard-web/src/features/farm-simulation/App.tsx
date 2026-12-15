@@ -5,15 +5,17 @@ import { GlobalTopBar } from './components/GlobalTopBar';
 import { ActivityBar, type ActivityDestination } from './components/ActivityBar';
 import { Sidebar } from './components/Sidebar';
 import { CodeEditor } from './components/CodeEditor';
-import { FieldScenePanel } from './components/scene/FieldScenePanel';
-import { SpatialCanvas } from './components/SpatialCanvas';
-import type { LayerId } from './components/scene/FieldScene';
 import { StatusBar } from './components/StatusBar';
 import { WorkflowDAG } from './components/WorkflowDAG';
 import { BrainVault } from './components/BrainVault';
 import { GitLedger } from './components/GitLedger';
 import { ContextInspector } from './components/ContextInspector';
-import { ContextToolbar } from './components/ContextToolbar';
+import { ContextToolbar, WorkPanel, useCompactLayout } from './components/ContextToolbar';
+import { ModelResults } from './components/fieldsim/ModelResults';
+import { ScenarioChecks } from './components/ScenarioChecks';
+import { useContractLint } from './lib/useContractLint';
+import { exampleInputLine } from './lib/scenarioReport';
+import './components/workbench.css';
 import { SimulationTimeline } from './components/SimulationTimeline';
 import { OutputDrawer, type OutputDrawerTab } from './components/OutputDrawer';
 import { CommandPalette } from './components/CommandPalette';
@@ -24,64 +26,50 @@ import { FarmOpsView } from './components/ops/FarmOpsView';
 import { PaddySettingsView } from './components/paddy/PaddySettingsView';
 import { FleetMonitorView } from './components/fleet/FleetMonitorView';
 import { AgronomyView } from './components/agronomy/AgronomyView';
+import type { FarmBookmark } from './components/farmmap/FarmMapView';
 const FarmMapView = lazy(() => import('./components/farmmap/FarmMapView').then((module) => ({ default: module.FarmMapView })));
 const TwinWorkspace = lazy(() => import('./components/twin/TwinWorkspace').then((module) => ({ default: module.TwinWorkspace })));
 import { REAL_WORLD_EARTH_PARCELS } from './lib/googleEarth';
-import { readView, writeView } from './lib/viewMemory';
+import { DEFAULT_VIEW } from './lib/viewMemory';
 import { DEMO_FARM_ID, INITIAL_AI_AGENTS } from './lib/agents/agentSystem';
 import { deriveReplayMetrics, SEASON_DAYS } from './lib/metrics';
 import { buildRecordHash } from './lib/hash';
 import { useTheme } from './lib/useTheme';
-import { backendHealthy, getTerritoryProfile, runSim } from './lib/api';
+import { getTerritoryProfile, runSim } from './lib/api';
 import { notifyParent, planToken, runBlock, type RunBlock } from './lib/quota';
 import { RunLocked } from './components/RunLocked';
-import { ChevronRight, ChevronLeft } from 'lucide-react';
-
-function tabStorage() {
-  try {
-    return window.sessionStorage;
-  } catch {
-    return null;
-  }
-}
+import { ChevronRight } from 'lucide-react';
 
 export const App: React.FC = () => {
   const { theme, toggle: toggleTheme } = useTheme();
   const [activePreset, setActivePreset] = useState<AseanPreset>(ASEAN_PRESETS[0]);
-  // Farm Simulation opens on the 3D farm model; every other view is one click away.
-  const [remembered] = useState(() => readView(tabStorage()));
-  const [activeDestination, setActiveDestination] = useState<ActivityDestination>(remembered.destination);
-  const [activeView, setActiveView] = useState<string>(remembered.view);
-  const [activeFile, setActiveFile] = useState<string>('field_01_paddy.agri');
+  const [activeDestination, setActiveDestination] = useState<ActivityDestination>(DEFAULT_VIEW.destination);
+  const [activeView, setActiveView] = useState<string>(DEFAULT_VIEW.view);
+  const activeFile = activePreset.id + '_field_01.agri';
+  const [selection, setSelection] = useState('');
+  const [jump, setJump] = useState<{ line: number } | null>(null);
+  const compact = useCompactLayout('(max-width: 879px)');
+  const overlayInspector = useCompactLayout('(max-width: 1399px)');
   const [currentDay, setCurrentDay] = useState<number>(42);
   const [isSimulating, setIsSimulating] = useState<boolean>(false);
   const [runPending, setRunPending] = useState<boolean>(false);
   const [runBlockReason, setRunBlock] = useState<RunBlock>(null);
   const [isFetchingData, setIsFetchingData] = useState<boolean>(false);
-  const [workflowRunning, setWorkflowRunning] = useState<boolean>(false);
   const [isSplitView, setIsSplitView] = useState<boolean>(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState<boolean>(false);
   const [isTourOpen, setIsTourOpen] = useState<boolean>(false);
   const [activityBarOpen, setActivityBarOpen] = useState<boolean>(true);
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(false);
-  const [inspectorOpen, setInspectorOpen] = useState<boolean>(true);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
   const [outputDrawerOpen, setOutputDrawerOpen] = useState<boolean>(false);
   const [outputDrawerTab, setOutputDrawerTab] = useState<OutputDrawerTab>('problems');
   const [timelineSpeed, setTimelineSpeed] = useState<1 | 2 | 4>(1);
-
-  // Spatial & Contextual states
-  const [baseLayer, setBaseLayer] = useState<LayerId>('imagery');
-  const [layerOpacity, setLayerOpacity] = useState<number>(0.68);
-  const [waterStageM, setWaterStageM] = useState<number>(0.18);
-  const [reliefExaggeration, setReliefExaggeration] = useState<number>(12);
-  const [compareMode, setCompareMode] = useState<boolean>(false);
-  const [measureMode, setMeasureMode] = useState<boolean>(false);
 
   // Google Earth Land Import State
   const [importedParcel, setImportedParcel] = useState<GoogleEarthLandParcel>(REAL_WORLD_EARTH_PARCELS[0]);
   const [isGoogleEarthModalOpen, setIsGoogleEarthModalOpen] = useState<boolean>(false);
 
-  const [windSpeedMs, setWindSpeedMs] = useState<number>(3.4);
+  const windSpeedMs = importedParcel.weather.windSpeedMs;
 
   // FastMCP Hardware States
   const [mcpValveOpen, setMcpValveOpen] = useState<boolean>(false);
@@ -90,18 +78,8 @@ export const App: React.FC = () => {
 
   // Initial code template
   const [codeText, setCodeText] = useState<string>(generateAgriCode(ASEAN_PRESETS[0], true));
-  const [connection, setConnection] = useState<'offline' | 'connecting' | 'online'>('connecting');
+  const report = useContractLint(codeText);
   const [dataFreshness, setDataFreshness] = useState<string | null>(null);
-
-  useEffect(() => {
-    writeView(tabStorage(), { view: activeView, destination: activeDestination });
-  }, [activeView, activeDestination]);
-
-  useEffect(() => {
-    let alive = true;
-    backendHealthy().then((ok) => { if (alive) setConnection(ok ? 'online' : 'offline'); });
-    return () => { alive = false; };
-  }, []);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -112,10 +90,7 @@ export const App: React.FC = () => {
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, []);
-
-  const hasLintError = codeText.split('\n').some(line =>
-    !line.trim().startsWith('//') && line.includes('synthetic_urea')
-  );
+  const hasLintError = report.status === 'ready' ? report.tone === 'error' : exampleInputLine(codeText) > 0;
 
   // Keep OutputDrawer closed on startup so the 3D diorama canvas is fully unobstructed;
   // agronomists can toggle it anytime via ⌘J or clicking the status bar error badge.
@@ -186,17 +161,14 @@ export const App: React.FC = () => {
       .catch(() => setDataFreshness('ledger offline — showing empty ledger'));
   }, []);
 
-
-
   // Replay metrics come from one shared derivation so the canvas, dock and
   // HUD cannot report conflicting values for the same quantity.
   const replay = deriveReplayMetrics(currentDay, mcpValveOpen);
 
   const handleSelectPreset = (preset: AseanPreset) => {
     setActivePreset(preset);
-    setCodeText(generateAgriCode(preset, hasLintError));
+    setCodeText(generateAgriCode(preset, exampleInputLine(codeText) > 0));
   };
-
   const handleSelectEarthParcel = (parcel: GoogleEarthLandParcel) => {
     setImportedParcel(parcel);
     const matchingPreset = ASEAN_PRESETS.find(p => p.country.toLowerCase() === parcel.country.toLowerCase());
@@ -208,12 +180,17 @@ export const App: React.FC = () => {
         region: parcel.region
       });
     }
-    setWindSpeedMs(parcel.weather.windSpeedMs);
-    setCodeText(generateAgriCodeForEarth(parcel, hasLintError));
+    setCodeText(generateAgriCodeForEarth(parcel, exampleInputLine(codeText) > 0));
   };
 
   const handleFixLint = () => {
-    setCodeText((prev) => prev.replaceAll('synthetic_urea', 'AzollaBioCompost'));
+    setCodeText(prev => {
+      const line = exampleInputLine(prev);
+      if (!line) return prev;
+      const lines = prev.split('\n');
+      lines[line - 1] = lines[line - 1].replace('synthetic_urea', 'AzollaBioCompost');
+      return lines.join('\n');
+    });
   };
 
   const handleToggleSimulate = async () => {
@@ -272,22 +249,32 @@ export const App: React.FC = () => {
     windSpeedMs
   };
 
-  const handleSelectDestination = (dest: ActivityDestination) => {
-    if (activeDestination === dest) {
-      setSidebarOpen(open => !open);
-    } else {
-      setActiveDestination(dest);
-      setSidebarOpen(dest !== 'spatial' && dest !== 'operations' && dest !== 'agronomy');
-      if (dest === 'operations') setActiveView('farm-map');
-      else if (dest === 'agronomy') setActiveView('agronomy');
-      else if (dest === 'spatial') setActiveView('spatial');
-      else if (dest === 'workflows') setActiveView('workflow');
-      else if (dest === 'agents') setActiveView('agents');
-      else if (dest === 'knowledge') setActiveView('vault');
-      else if (dest === 'explorer') setActiveView('editor');
-      else if (dest === 'tests') setActiveView('spatial');
-    }
+  const handleSelectDestination = (destination: ActivityDestination) => {
+    const dest = destination === 'spatial' ? 'operations' : destination;
+    const views = { operations: 'farm-map', agronomy: 'agronomy', explorer: 'editor', workflows: 'workflow',
+      agents: 'agents', knowledge: 'vault', tests: 'tests' };
+    setActiveDestination(dest);
+    setActiveView(views[dest]);
+    setSelection('');
+    setJump(null);
+    setInspectorOpen(false);
+    setSidebarOpen(!compact && dest !== 'operations' && dest !== 'agronomy');
+    setOutputDrawerOpen(false);
   };
+
+  const openLine = (line: number) => {
+    handleSelectDestination('explorer');
+    setIsSplitView(false);
+    setJump({ line });
+  };
+
+  useEffect(() => {
+    if (compact) setSidebarOpen(false);
+  }, [compact]);
+
+  useEffect(() => {
+    if (overlayInspector) setInspectorOpen(false);
+  }, [overlayInspector]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | undefined;
@@ -326,15 +313,16 @@ export const App: React.FC = () => {
     setCommits(previous => [newRecord, ...previous]);
   };
 
-  const showSplitEditor = isSplitView && activeView === 'editor';
+  const showSplitEditor = isSplitView && activeView === 'editor' && selection !== 'boundary' && !compact;
   const isFullBleed = activeView === 'spatial' || activeView === 'ops' || activeView === 'paddy-settings' || activeView === 'fleet' || activeView === 'farm-map' || activeView === 'twin' || activeView === 'agronomy';
-
   const [selectedFarmId, setSelectedFarmId] = useState<string>(
     () => new URLSearchParams(window.location.search).get('farm') || DEMO_FARM_ID
   );
+  const farmBookmark = React.useRef<FarmBookmark | null>(null);
   const [mapFocus, setMapFocus] = useState<{ lat: number; lon: number } | null>(null);
 
   const openPaddySettings = () => {
+    setActiveDestination('operations');
     setSidebarOpen(false);
     setActiveView('paddy-settings');
   };
@@ -346,6 +334,15 @@ export const App: React.FC = () => {
     setActiveView('ops');
   };
 
+  const pageNames: Record<string, string> = {
+    editor: 'Explorer', workflow: 'Workflows', agents: 'Agents', tests: 'Tests', vault: 'Knowledge',
+  };
+  const openTests = () => handleSelectDestination('tests');
+  const toggleSidebar = () => setSidebarOpen(open => !open);
+  const toggleInspector = () => setInspectorOpen(open => !open);
+  const editor = <CodeEditor file={activeFile} lint={report} jump={jump} onReview={openTests}
+    onFixLint={handleFixLint} codeText={codeText} setCodeText={setCodeText} />;
+
   return (
     <div className="flex flex-col h-screen w-screen bg-[var(--surface-sunken)] text-[var(--text-primary)] font-sans-ui overflow-hidden select-none">
       {/* 1. GLOBAL TOP BAR */}
@@ -356,10 +353,7 @@ export const App: React.FC = () => {
         isSimulating={isSimulating}
         onRunScenario={handleToggleSimulate}
         activeAgentCount={INITIAL_AI_AGENTS.length}
-        onOpenAgents={() => {
-          setActiveDestination('agents');
-          setActiveView('agents');
-        }}
+        onOpenAgents={() => handleSelectDestination('agents')}
         onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
         onExportSnapshot={exportWorkspace}
         onExportGeoJSON={() => {
@@ -382,58 +376,29 @@ export const App: React.FC = () => {
         isSplitView={isSplitView}
         onToggleSplit={() => setIsSplitView(!isSplitView)}
         inspectorOpen={inspectorOpen}
-        onToggleInspector={() => setInspectorOpen(!inspectorOpen)}
+        onToggleInspector={toggleInspector}
         outputDrawerOpen={outputDrawerOpen}
         onToggleOutputDrawer={() => setOutputDrawerOpen(!outputDrawerOpen)}
         theme={theme}
         onToggleTheme={toggleTheme}
         onOpenGoogleEarth={() => setIsGoogleEarthModalOpen(true)}
-        onOpenPerformance={() => {
-          setOutputDrawerOpen(true);
-          setOutputDrawerTab('tests');
-        }}
+        onOpenPerformance={openTests}
       />
 
-      {/* 5. CONTEXTUAL TOOLBAR (Directly above active workbench, non-spatial views) */}
       {!isFullBleed && (
-        <ContextToolbar
-          activeMode={activeView}
-          parcelName={importedParcel ? importedParcel.name : `${activePreset.country} Field #01`}
-          onOpenParcelPicker={() => setIsGoogleEarthModalOpen(true)}
-          baseLayer={baseLayer}
-          onChangeBaseLayer={setBaseLayer}
-          layerOpacity={layerOpacity}
-          onChangeOpacity={setLayerOpacity}
-          waterStageM={waterStageM}
-          onChangeWaterStage={setWaterStageM}
-          reliefExaggeration={reliefExaggeration}
-          onChangeRelief={setReliefExaggeration}
-          droneVisible={droneSimulated}
-          onToggleDrone={() => setDroneSimulated(!droneSimulated)}
-          compareMode={compareMode}
-          onToggleCompare={() => setCompareMode(!compareMode)}
-          measureMode={measureMode}
-          onToggleMeasure={() => setMeasureMode(!measureMode)}
-          onResetView={() => {
-            setWaterStageM(0.18);
-            setReliefExaggeration(12);
-            setLayerOpacity(0.68);
-          }}
-          hasLintError={hasLintError}
-          onFixLint={handleFixLint}
-          activeFile={activeFile}
-        />
+        <ContextToolbar title={pageNames[activeView] ?? 'Decision ledger'} sidebar={sidebarOpen}
+          inspector={inspectorOpen} toggleSidebar={pageNames[activeView] ? toggleSidebar : undefined}
+          toggleInspector={toggleInspector} />
       )}
-
       {/* Main Workspace Body */}
-      <div className="flex flex-1 overflow-hidden relative">
+      <div className="flex flex-1 overflow-hidden relative" data-workbench={!isFullBleed}>
         {/* 2. LEFT ACTIVITY BAR (Hideable with smooth sliding transition) */}
         <ActivityBar
           activeDestination={activeDestination}
           onSelectDestination={handleSelectDestination}
-          errorCount={hasLintError ? 1 : 0}
+          errorCount={report.errors}
           sidebarOpen={sidebarOpen}
-          onToggleSidebar={() => setSidebarOpen(open => !open)}
+          onToggleSidebar={toggleSidebar}
           activityBarOpen={activityBarOpen}
           onToggleActivityBar={() => setActivityBarOpen(false)}
           onOpenAccount={() => {
@@ -458,84 +423,67 @@ export const App: React.FC = () => {
           </button>
         )}
 
-        {/* 3. PRIMARY SIDEBAR (Changes according to Activity Bar, collapsible with ⌘B) */}
-        <div
-          className={`transition-all duration-300 ease-in-out overflow-hidden flex shrink-0 ${
-            sidebarOpen ? 'w-[var(--panel-width)] opacity-100' : 'w-0 opacity-0 pointer-events-none'
-          }`}
-        >
-          <Sidebar
-            destination={activeDestination}
-            presets={ASEAN_PRESETS}
-            activePreset={activePreset}
-            onSelectPreset={handleSelectPreset}
-            activeFile={activeFile}
-            onSelectFile={(file: string) => {
-              setActiveFile(file);
-              setIsSplitView(false);
-              setActiveView(file.endsWith('.md') ? 'vault' : file.endsWith('.geojson') ? 'spatial' : 'editor');
-            }}
-            hasLintError={hasLintError}
-            onFixLint={handleFixLint}
-            mcpValveOpen={mcpValveOpen}
-            onToggleValve={() => setMcpValveOpen(!mcpValveOpen)}
-            sluiceGateHeight={sluiceGateHeight}
-            onChangeSluiceGate={setSluiceGateHeight}
-            droneSimulated={droneSimulated}
-            onDispatchDrone={() => setDroneSimulated(!droneSimulated)}
-            onSelectEarthParcel={handleSelectEarthParcel}
-            onOpenGoogleEarthImport={() => setIsGoogleEarthModalOpen(true)}
-            onRunTest={() => {
-              setOutputDrawerOpen(true);
-              setOutputDrawerTab('tests');
-            }}
-            windSpeedMs={windSpeedMs}
-          />
-        </div>
+        {pageNames[activeView] && sidebarOpen && (
+          <WorkPanel side="left" overlay={compact} onClose={() => setSidebarOpen(false)}>
+            <Sidebar
+              destination={activeDestination}
+              selection={selection}
+              file={activeFile}
+              report={report}
+              onClose={() => setSidebarOpen(false)}
+              onSelect={value => {
+                if (value === 'tests') return openTests();
+                setSelection(value);
+                setJump(null);
+                if (compact) setSidebarOpen(false);
+              }}
+              mcpValveOpen={mcpValveOpen}
+              onToggleValve={() => setMcpValveOpen(!mcpValveOpen)}
+              sluiceGateHeight={sluiceGateHeight}
+              onChangeSluiceGate={setSluiceGateHeight}
+              droneSimulated={droneSimulated}
+              onDispatchDrone={() => setDroneSimulated(!droneSimulated)}
+              windSpeedMs={windSpeedMs}
+            />
+          </WorkPanel>
+        )}
 
         {/* 4. MAIN WORKBENCH (Dominant visual surface, >= 60% of workspace) */}
         <main className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
           <div className="flex-1 flex overflow-hidden">
             {showSplitEditor && (
               <div className="split-pane w-1/2 border-r border-[var(--border-default)] flex flex-col h-full">
-                <CodeEditor
-                  activePreset={activePreset}
-                  hasLintError={hasLintError}
-                  onFixLint={handleFixLint}
-                  codeText={codeText}
-                  setCodeText={setCodeText}
-                />
+                {editor}
               </div>
             )}
 
-            <div className={`flex-1 min-w-0 min-h-0 flex flex-col h-full ${!showSplitEditor && activeView === 'editor' ? 'w-full' : ''}`}>
-              {activeView === 'editor' && !isSplitView && (
-                <CodeEditor
-                  activePreset={activePreset}
-                  hasLintError={hasLintError}
-                  onFixLint={handleFixLint}
-                  codeText={codeText}
-                  setCodeText={setCodeText}
-                />
+            <div className="flex-1 min-w-0 min-h-0 flex flex-col h-full">
+              {activeView === 'editor' && selection === 'boundary' && (
+                <section className="wb-page"><div className="wb-content">
+                  <small>Example parcel · Read only</small>
+                  <h1>{importedParcel.name}</h1>
+                  <p>The parcel reference is separate from the editable scenario.</p>
+                  <button className="wb-button" onClick={() => setSelection('')}>Back to source</button>
+                  <pre>{JSON.stringify(importedParcel, null, 2)}</pre>
+                </div></section>
               )}
-
-              {(showSplitEditor || activeView === 'spatial' || activeView === 'presets') && (
-                <SpatialCanvas
-                  activePreset={activePreset}
-                  onSelectPreset={handleSelectPreset}
-                  currentDay={currentDay}
-                  onSelectDay={setCurrentDay}
-                  isSimulating={isSimulating}
-                  onToggleSimulate={handleToggleSimulate}
-                  mcpValveOpen={mcpValveOpen}
-                  sluiceGateHeight={sluiceGateHeight}
-                />
+              {activeView === 'editor' && !showSplitEditor && selection !== 'boundary' && editor}
+              {activeView === 'tests' && (
+                <section className="wb-page"><div className="wb-content">
+                  <small>{activeFile}</small>
+                  <h1>Scenario checks</h1>
+                  <p>Checks the editor draft with the farm API. No hardware tests or benchmarks run here.</p>
+                  {selection && <button className="wb-button" onClick={() => setSelection('')}>Show all findings</button>}
+                  <ScenarioChecks report={report} filter={selection} onLine={openLine} />
+                  {selectedFarmId && <ModelResults key={selectedFarmId} farmId={selectedFarmId} />}
+                </div></section>
               )}
 
               {activeView === 'ops' && (
                 <FarmOpsView
                   farmId={selectedFarmId}
                   onBack={(at) => {
+                    farmBookmark.current = null;
                     setMapFocus(at ?? null);
                     setActiveDestination('operations');
                     setActiveView('farm-map');
@@ -544,9 +492,10 @@ export const App: React.FC = () => {
               )}
               {activeView === 'agronomy' && <AgronomyView />}
               {activeView === 'paddy-settings' && <PaddySettingsView onBack={() => returnToOperations()} />}
-              {activeView === 'farm-map' && (
+              {(showSplitEditor || ['farm-map','spatial','presets'].includes(activeView)) && (
                 <Suspense fallback={<div className="aq-root aq-farmmap-loading" role="status">Loading the farm map</div>}>
                   <FarmMapView
+                    bookmark={farmBookmark}
                     focus={mapFocus}
                     onOpenFleet={() => setActiveView('fleet')}
                     onOpenOps={returnToOperations}
@@ -570,18 +519,16 @@ export const App: React.FC = () => {
               {activeView === 'workflow' && (
                 <WorkflowDAG
                   activePreset={activePreset}
-                  onRunWorkflow={() => {
-                    setWorkflowRunning(true);
-                    setTimeout(() => setWorkflowRunning(false), 2000);
-                  }}
-                  workflowRunning={workflowRunning}
+                  reference={importedParcel.name}
+                  gate={sluiceGateHeight} valve={mcpValveOpen} drone={droneSimulated} wind={windSpeedMs}
+                  calendar={selection === 'calendar'} onToggleControls={toggleSidebar}
                   currentDay={currentDay}
                   onSelectDay={setCurrentDay}
                 />
               )}
 
               {activeView === 'vault' && (
-                <BrainVault activePreset={activePreset} />
+                <BrainVault activePreset={activePreset} selection={selection} onReview={openTests} />
               )}
 
               {activeView === 'ledger' && (
@@ -589,13 +536,12 @@ export const App: React.FC = () => {
               )}
 
               {(activeView === 'agents' || activeView === 'mcp') && (
-                <AgentStudio farmId={selectedFarmId} script={codeText} />
+                <AgentStudio key={selectedFarmId} farmId={selectedFarmId} script={codeText} selection={selection} />
               )}
             </div>
           </div>
 
-          {/* 6. AUTHORITATIVE SIMULATION TIMELINE (Bottom of workbench, non-spatial views) */}
-          {!isFullBleed && (
+          {(activeView === 'workflow' || (activeView === 'editor' && selection !== 'boundary')) && (
             <SimulationTimeline
               currentDay={currentDay}
               onSelectDay={setCurrentDay}
@@ -612,41 +558,17 @@ export const App: React.FC = () => {
           )}
         </main>
 
-        {/* 7. RIGHT INSPECTOR (Contextual, read-only telemetry, collapsible with ⌘I, non-spatial views) */}
-        {!isFullBleed && (
-          <div
-            className={`transition-all duration-300 ease-in-out overflow-hidden flex shrink-0 ${
-              inspectorOpen ? 'w-[var(--advisor-width)] opacity-100' : 'w-0 opacity-0 pointer-events-none'
-            }`}
-          >
+        {!isFullBleed && inspectorOpen && (
+          <WorkPanel side="right" overlay={overlayInspector || showSplitEditor} onClose={() => setInspectorOpen(false)}>
             <ContextInspector
               parcel={importedParcel}
               activePreset={activePreset}
               currentDay={currentDay}
-              waterStageM={waterStageM}
-              windSpeedMs={windSpeedMs}
-              hasLintError={hasLintError}
+              report={report}
               onClose={() => setInspectorOpen(false)}
-              onOpenPerformance={() => {
-                setOutputDrawerOpen(true);
-                setOutputDrawerTab('tests');
-              }}
+              onOpenPerformance={openTests}
             />
-          </div>
-        )}
-
-        {/* Floating expand trigger when Right Inspector is collapsed */}
-        {!isFullBleed && !inspectorOpen && (
-          <button
-            type="button"
-            onClick={() => setInspectorOpen(true)}
-            className="absolute right-0 top-1/2 -translate-y-1/2 z-40 px-1.5 py-3 rounded-l-md bg-[var(--surface-raised)] border border-r-0 border-[var(--border-default)] shadow-lg text-[var(--text-tertiary)] hover:text-[var(--accent)] hover:bg-[var(--surface-hover)] flex flex-col items-center gap-1.5 transition-all duration-200 group"
-            title="Expand Context Inspector (⌘I)"
-            aria-label="Expand Context Inspector"
-          >
-            <ChevronLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
-            <span className="[writing-mode:vertical-rl] tracking-wider uppercase text-[9px] font-semibold text-[var(--text-secondary)]">Inspector</span>
-          </button>
+          </WorkPanel>
         )}
       </div>
 
@@ -659,36 +581,27 @@ export const App: React.FC = () => {
       ) : null}
 
       {/* 8. BOTTOM OUTPUT DRAWER (Tabs: Problems, Tests, Logs, Receipts, Terminal) */}
-      <OutputDrawer
-        isOpen={outputDrawerOpen}
-        onClose={() => setOutputDrawerOpen(false)}
-        activeTab={outputDrawerTab}
-        onSelectTab={setOutputDrawerTab}
-        hasLintError={hasLintError}
-        onApplyFix={handleFixLint}
-        onGoToCode={() => {
-          setActiveView('editor');
-          setIsSplitView(false);
-        }}
-        onViewRuleSource={() => {
-          setActiveDestination('knowledge');
-          setActiveView('vault');
-        }}
-        receipts={[]}
-      />
+      {outputDrawerOpen && (
+        <OutputDrawer
+          onClose={() => setOutputDrawerOpen(false)}
+          activeTab={outputDrawerTab}
+          onSelectTab={setOutputDrawerTab}
+          report={report}
+          latest={dataFreshness}
+          onLine={openLine}
+          onTests={openTests}
+        />
+      )}
 
       {/* 9. STATUS BAR */}
       <StatusBar
-        branch="main"
         scenarioLabel={activePreset.standard}
-        connection={connection}
-        errorCount={hasLintError ? 1 : 0}
-        warningCount={windSpeedMs > 5.5 ? 1 : 0}
+        report={report}
+        drawerOpen={outputDrawerOpen && outputDrawerTab === 'problems'}
         onOpenOutputDrawer={() => {
-          setOutputDrawerOpen(true);
+          setOutputDrawerOpen(!outputDrawerOpen || outputDrawerTab !== 'problems');
           setOutputDrawerTab('problems');
         }}
-        onOpenDemoDisclaimer={() => setIsTourOpen(true)}
       />
 
       {/* Cmd+K Command Palette Modal */}
@@ -701,16 +614,15 @@ export const App: React.FC = () => {
         onFetchSatellite={handleFetchSatellite}
         onFixLint={handleFixLint}
         onSetActiveView={(view: string) => {
+          const destinations: Record<string, ActivityDestination> = {
+            editor: 'explorer', workflow: 'workflows', vault: 'knowledge', agents: 'agents',
+            tests: 'tests', agronomy: 'agronomy', 'farm-map': 'operations',
+          };
+          if (destinations[view]) return handleSelectDestination(destinations[view]);
           setActiveView(view);
-          if (view === 'ops') {
-            setActiveDestination('operations');
-            setSidebarOpen(false);
-          } else if (view === 'fleet' || view === 'farm-map') {
-            setActiveDestination('operations');
-            setSidebarOpen(false);
-          } else if (view === 'paddy-settings') {
-            setSidebarOpen(false);
-          }
+          setActiveDestination('operations');
+          setSidebarOpen(false);
+          setInspectorOpen(false);
         }}
         onOpenTerminal={() => {
           setOutputDrawerOpen(true);

@@ -38,7 +38,7 @@ export function fieldsOf(farm: Farm): FarmGeometry {
     return traced;
   }
   const n = farm.fieldsN;
-  const cols = Math.ceil(Math.sqrt(n * 1.4));
+  const cols = Math.min(n, Math.ceil(Math.sqrt(n * 1.4)));
   const rows = Math.ceil(n / cols);
   const side = Math.sqrt(farm.area * 10000);
   const width = side * Math.sqrt(cols / rows);
@@ -48,7 +48,7 @@ export function fieldsOf(farm: Farm): FarmGeometry {
   const gap = farm.crop === 'rice' ? 5 : 9;
   const theta = (farm.bearing * Math.PI) / 180;
   const kx = 1 / (111320 * Math.cos((farm.lat * Math.PI) / 180));
-  const ky = 1 / 111320;
+  const ky = 1 / 110574;
   const project = (x: number, y: number): Position => [
     +(farm.lon + (x * Math.cos(theta) - y * Math.sin(theta)) * kx).toFixed(6),
     +(farm.lat + (x * Math.sin(theta) + y * Math.cos(theta)) * ky).toFixed(6),
@@ -61,8 +61,8 @@ export function fieldsOf(farm: Farm): FarmGeometry {
       const y0 = -height / 2 + j * ch + gap / 2;
       const w = cw - gap;
       const h = ch - gap;
-      const jx = (random() - 0.5) * cw * 0.12;
-      const ring = [project(x0, y0), project(x0 + w + jx, y0), project(x0 + w + jx * 0.4, y0 + h), project(x0, y0 + h), project(x0, y0)];
+      random();
+      const ring = [project(x0, y0), project(x0 + w, y0), project(x0 + w, y0 + h), project(x0, y0 + h), project(x0, y0)];
       const { stage, color } = look(farm, random);
       fields.push({ id: `${farm.id}-F${String(k + 1).padStart(2, '0')}`, ring, stage, color, area: +((w * h) / 10000).toFixed(2), crop: farm.crop });
     }

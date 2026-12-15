@@ -1,24 +1,18 @@
-import React, { Suspense, useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
-import { assignSpecies, treeMix, type Neighbourhood as NeighbourhoodData, type Scatter, type TreeKind } from '../../lib/farmview/neighbourhood.ts';
-import type { Profile } from '../../lib/farmview/profile.ts';
+import type { Neighbourhood as NeighbourhoodData } from '../../lib/farmview/neighbourhood.ts';
 import { reducedMotion } from '../../lib/inputs/motion.ts';
-import { REPLICA_COLOR, REPLICA_PALETTE } from '../../lib/fieldsim/replicaTheme.ts';
+import { REPLICA_COLOR } from '../../lib/fieldsim/replicaTheme.ts';
 import { DRACO, TEXTURE_URL, meshesOf, useTexture } from './fieldKit.ts';
 import { buildingGeometry, riverGeometry, roadGeometry, waterGeometry } from './neighbourhoodGeometry.ts';
 
-const NEAR_M = 400;
 const MAX_BUILDINGS = 2500;
 const FADE_S = 0.9;
 const WATER_OPACITY = 0.82;
 const WATER_REPEAT = 40;
 const MODEL = '/models/farmmap/';
-const TREE_KINDS: TreeKind[] = ['tree_broadleaf', 'tree_palm', 'tree_conifer', 'bamboo'];
-const ROCKS = ['rock_a', 'rock_b', 'rock_c'] as const;
-const ROCK_SCALE = 1.8;
-const TAU = Math.PI * 2;
 const NO_TINT: Rgb = [1, 1, 1];
 
 type GroundAt = (x: number, z: number) => number;
@@ -32,7 +26,6 @@ export interface Placed {
   r: number;
 }
 
-const place = (items: readonly Scatter[], groundAt: GroundAt): Placed[] => items.map((t, i) => ({ x: t.x, y: groundAt(t.x, t.z), z: t.z, s: t.s, r: ((i * 0.618034) % 1) * TAU }));
 
 const PlacedMesh: React.FC<{ geometry: THREE.BufferGeometry; material: THREE.Material; items: readonly Placed[]; tint: Rgb | null }> = ({ geometry, material, items, tint }) => {
   const ref = useRef<THREE.InstancedMesh>(null);
@@ -75,36 +68,7 @@ export const Instances: React.FC<{ file: string; items: readonly Placed[]; tint?
   );
 };
 
-const Scenery: React.FC<{ data: NeighbourhoodData; groundAt: GroundAt; profile: Profile; seed: string }> = ({ data, groundAt, profile, seed }) => {
-  const trees = useMemo(() => {
-    const species = assignSpecies(data.trees, treeMix(profile.treeSet), seed);
-    const out = {} as Record<TreeKind, { near: Placed[]; far: Placed[] }>;
-    for (const kind of TREE_KINDS) {
-      const all = place(species[kind], groundAt);
-      out[kind] = { near: all.filter((p) => Math.hypot(p.x, p.z) <= NEAR_M), far: all.filter((p) => Math.hypot(p.x, p.z) > NEAR_M) };
-    }
-    return out;
-  }, [data.trees, groundAt, profile.treeSet, seed]);
-  const rocks = useMemo(() => place(data.rocks, groundAt).map((p) => ({ ...p, s: p.s * ROCK_SCALE })), [data.rocks, groundAt]);
-  const reeds = useMemo(() => place(data.reeds, groundAt), [data.reeds, groundAt]);
-  const tint = profile.rockSet === 'volcanic' ? REPLICA_PALETTE.basalt : NO_TINT;
-  return (
-    <Suspense fallback={null}>
-      {TREE_KINDS.map((kind) => (
-        <React.Fragment key={kind}>
-          <Instances file={`${kind}_lod0`} items={trees[kind].near} />
-          <Instances file={`${kind}_lod1`} items={trees[kind].far} />
-        </React.Fragment>
-      ))}
-      {ROCKS.map((rock, i) => (
-        <Instances key={rock} file={`${rock}_lod0`} items={rocks.filter((_, j) => j % ROCKS.length === i)} tint={tint} />
-      ))}
-      <Instances file="reeds_lod0" items={reeds} />
-    </Suspense>
-  );
-};
-
-export const Neighbourhood: React.FC<{ data: NeighbourhoodData; groundAt: GroundAt; profile: Profile; seed: string }> = ({ data, groundAt, profile, seed }) => {
+export const Neighbourhood: React.FC<{ data: NeighbourhoodData; groundAt: GroundAt }> = ({ data, groundAt }) => {
   const waterNormal = useTexture(TEXTURE_URL.waterNormal, WATER_REPEAT, false);
   const fade = useRef(reducedMotion() ? 1 : 0);
   const materials = useRef<Set<THREE.Material>>(new Set());
@@ -167,7 +131,6 @@ export const Neighbourhood: React.FC<{ data: NeighbourhoodData; groundAt: Ground
           />
         </mesh>
       ) : null}
-      <Scenery data={data} groundAt={groundAt} profile={profile} seed={seed} />
     </group>
   );
 };

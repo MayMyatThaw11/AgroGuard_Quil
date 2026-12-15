@@ -43,7 +43,7 @@ export function useFarmMapPick({ engine, selectionRef, onSelection, onDismissRou
         engine.fly({ center: [anchor.lon, anchor.lat], zoom: 10.6, duration: 3200 });
       } else if (target.kind === 'own') {
         onDismissRoute();
-        onSelection({ kind: 'own', id: target.farm });
+        onSelection({ kind: 'own', id: target.farm, parcel: target.parcel });
         engine.select(null);
         const centre = ownCentre(target.farm);
         if (centre && !fromMap) engine.fly({ center: [centre.lon, centre.lat], zoom: 15, duration: 2600 });

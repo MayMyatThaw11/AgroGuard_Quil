@@ -92,7 +92,7 @@ async function send(path: string, init?: RequestInit): Promise<Response> {
 
 export async function backendHealthy(): Promise<boolean> {
   try {
-    const body = await request<{ status: string }>('/api/v1/agriquill/health');
+    const body = await request<{ status: string }>('/api/v1/agriquill/health', { signal: AbortSignal.timeout(8000) });
     return body.status === 'ok';
   } catch {
     return false;
@@ -417,6 +417,7 @@ export interface MonitoringFlag {
 }
 
 export interface MonitoringPaddy {
+  sensor?: {device_id:string; status:string; issues:string[]} | null;
   id: string;
   scout: { value_cm: number; observed_at: string; reporter: string; age_h: number } | null;
   model: {
@@ -702,6 +703,11 @@ export async function getPersonaPlans(farmId: string, variations: PersonaVariati
 
 export async function getRadar(farmId: string, days = 60) {
   return request<FarmRadar>(`/api/v1/agriquill/contracts/${encodeURIComponent(farmId)}/radar?days=${days}`);
+}
+
+export async function getDeviceReading(device: string, metric: string, signal: AbortSignal) {
+  const query = new URLSearchParams({device_id:device, metric});
+  return request<{reading: import('./farmview/fieldLab.ts').Reading & {unit: string} | null}>(`/api/v1/agriquill/telemetry/latest?${query}`, { signal });
 }
 
 export async function getMonitoring(farmId: string) {
@@ -1291,6 +1297,7 @@ export interface WeatherNowEnvelope {
   current: Record<string, unknown> | null;
   units?: Record<string, string | null>;
   time?: string;
+  timezone?: string;
   interval_s?: number | null;
   stale?: boolean;
   stale_reason?: string;
@@ -1300,5 +1307,5 @@ export interface WeatherNowEnvelope {
 }
 
 export async function getWeatherNow(lat: number, lon: number): Promise<WeatherNowEnvelope> {
-  return request<WeatherNowEnvelope>(`/api/v1/agriquill/weather/now?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`);
+  return request<WeatherNowEnvelope>(`/api/v1/agriquill/weather/now?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`, { signal: AbortSignal.timeout(12000) });
 }
