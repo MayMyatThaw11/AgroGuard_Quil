@@ -15,6 +15,7 @@ import {
   type OwnStatus,
 } from '../../lib/farmmap/ownFarms.ts';
 import { browserStorage } from '../../lib/paddySettingsBoot.ts';
+import { ApiError } from '../../lib/apiError.ts';
 
 const POLL_MS = 20000;
 const harvests = new Map<string, HarvestReference>();
@@ -34,9 +35,9 @@ export function rememberRecords(farmId: string, certs: CertificateCalendar, lots
   else records.set(farmId, { certificates: certs.certificates, lots: lots.lots });
 }
 
-async function loadRecords(farmId: string): Promise<void> {
-  const [certs, lots] = await Promise.all([getCertificates(farmId, { limit: 500 }), getLots(farmId, { limit: 500 })]);
-  rememberRecords(farmId, certs, lots);
+async function loadRecords(farmId: string, signal: AbortSignal): Promise<void> {
+  const [certs, lots] = await Promise.all([getCertificates(farmId, { limit: 500 }, signal), getLots(farmId, { limit: 500 }, signal)]);
+  if (!signal.aborted) rememberRecords(farmId, certs, lots);
 }
 
 export interface OwnFarmLive {
@@ -56,16 +57,16 @@ export interface OwnFarmLive {
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-async function loadFarm(id: string, seed: boolean): Promise<OwnFarmLive | null> {
-  const contract = await getContract(id);
-  if (!contract.contract) return null;
+async function loadFarm(id: string, seed: boolean, signal: AbortSignal): Promise<OwnFarmLive | null> {
+  const contract = await getContract(id, signal);
+  if (contract.farm_id !== id || !contract.contract) return null;
   const spec = contract.contract;
-  if (!records.has(id)) loadRecords(id).catch(() => undefined);
+  if (!records.has(id)) loadRecords(id, signal).catch(() => undefined);
   const storage = browserStorage();
   const fieldId = storage ? linkedField(storage, id) : null;
   const [monitoring, field] = await Promise.allSettled([
-    getMonitoring(id),
-    fieldId === null ? Promise.resolve(null) : fieldStatus(fieldId),
+    getMonitoring(id, signal),
+    fieldId === null ? Promise.resolve(null) : fieldStatus(fieldId, signal),
   ]);
   const mon = monitoring.status === 'fulfilled' ? monitoring.value : null;
   const fs = field.status === 'fulfilled' ? field.value : null;
@@ -110,22 +111,65 @@ export function useOwnFarms(engine: FarmMapEngine | null) {
   const [farms, setFarms] = useState<OwnFarmLive[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [incomplete, setIncomplete] = useState(false);
+  const [unavailable, setUnavailable] = useState<Set<string> | null>(new Set());
   const [tick, setTick] = useState(0);
 
   const reload = useCallback(() => setTick((t) => t + 1), []);
 
   useEffect(() => {
     let alive = true;
+    let pending = false;
+    const controller = new AbortController();
+    const denied = (err: unknown) => err instanceof ApiError && [401,403,404].includes(err.status);
     const run = async () => {
+      if (pending) return;
+      pending = true;
       try {
-        const { contracts } = await listContracts();
-        const loaded = await Promise.all(contracts.filter((c) => c.valid).map((c) => loadFarm(c.farm_id, c.seed === true).catch(() => null)));
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
+        const { contracts } = await listContracts(signal);
         if (!alive) return;
+        const valid = contracts.filter(c => c.valid);
+        const scope = new Map(valid.map(c => [c.farm_id, c.seed !== false]));
+        setFarms(previous => previous.filter(f => scope.get(f.id) === f.seed));
+        for (const cache of [records, harvests]) {
+          for (const id of cache.keys()) if (!scope.has(id)) cache.delete(id);
+        }
+        const failed = new Set<string>();
+        const loaded = new Array<OwnFarmLive | null>(valid.length).fill(null);
+        let cursor = 0;
+        const worker = async () => {
+          while (alive && !signal.aborted && cursor < valid.length) {
+            const index = cursor++;
+            const c = valid[index];
+            try {
+              loaded[index] = await loadFarm(c.farm_id, c.seed !== false, signal);
+            } catch (err) {
+              if (!denied(err)) failed.add(c.farm_id);
+              else {
+                records.delete(c.farm_id);
+                harvests.delete(c.farm_id);
+              }
+            }
+          }
+        };
+        await Promise.all(Array.from({length: Math.min(4, valid.length)}, worker));
+        for (const c of valid.slice(cursor)) failed.add(c.farm_id);
+        if (!alive) return;
+        setUnavailable(failed);
+        setIncomplete(loaded.some(f => !f));
         setFarms(loaded.filter((f): f is OwnFarmLive => f !== null));
         setError(null);
       } catch (err) {
-        if (alive) setError(message(err));
+        if (alive) {
+          setUnavailable(denied(err) ? new Set() : null);
+          setFarms([]);
+          records.clear();
+          harvests.clear();
+          setError(message(err));
+        }
       } finally {
+        pending = false;
         if (alive) setLoaded(true);
       }
     };
@@ -133,6 +177,7 @@ export function useOwnFarms(engine: FarmMapEngine | null) {
     const timer = window.setInterval(() => void run(), POLL_MS);
     return () => {
       alive = false;
+      controller.abort();
       window.clearInterval(timer);
     };
   }, [tick]);
@@ -147,5 +192,6 @@ export function useOwnFarms(engine: FarmMapEngine | null) {
     reload();
   }, [reload]);
 
-  return { farms, error, reload, link, loaded };
+  const offline = (id: string) => unavailable === null || unavailable.has(id);
+  return { farms, error, reload, link, loaded, incomplete, offline };
 }

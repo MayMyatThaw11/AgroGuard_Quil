@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { ZoomIn } from 'lucide-react';
 import { AqPanel, AqFilterChip, AqSectionLabel, AqSwitch, AqTabs } from '../aq/aqLayout.tsx';
 import type { Filters } from '../../lib/farmmap/engine/engineTypes.ts';
@@ -17,6 +17,9 @@ export interface ViewCounts {
 }
 
 interface FarmMapLayerPanelProps {
+  tab: PanelTab;
+  setTab: (tab: PanelTab) => void;
+  harvest: React.ReactNode;
   layers: LayerFlags;
   filters: Filters;
   zoom: number;
@@ -26,7 +29,7 @@ interface FarmMapLayerPanelProps {
   onHide: () => void;
 }
 
-type PanelTab = 'layers' | 'filters';
+export type PanelTab = 'layers' | 'filters' | 'harvest';
 
 function toggled<T>(current: Set<T> | null, value: T): Set<T> | null {
   const next = new Set(current ?? []);
@@ -35,23 +38,23 @@ function toggled<T>(current: Set<T> | null, value: T): Set<T> | null {
   return next.size ? next : null;
 }
 
-export const FarmMapLayerPanel: React.FC<FarmMapLayerPanelProps> = ({ layers, filters, zoom, counts, onLayer, onFilters, onHide }) => {
+export const FarmMapLayerPanel: React.FC<FarmMapLayerPanelProps> = ({ tab, setTab, harvest, layers, filters, zoom, counts, onLayer, onFilters, onHide }) => {
   const t = useT();
-  const [tab, setTab] = useState<PanelTab>('layers');
   const activeLayers = Object.values(layers).filter(Boolean).length;
   const activeFilters = (filters.crops?.size ?? 0) + (filters.status?.size ?? 0) + (filters.organic ? 1 : 0);
   const tabs = [
     { value: 'layers', label: t('farmMap.panel.layersCount', { n: activeLayers }) },
     { value: 'filters', label: activeFilters ? t('farmMap.panel.filtersCount', { n: activeFilters }) : t('farmMap.panel.filters') },
+    { value: 'harvest', label: t('watch.tab') },
   ] as const;
 
   return (
     <AqPanel glass label={t('farmMap.panel.mapLayers')} hideLabel={t('farmMap.panel.hideLayers')} onHide={onHide}>
       <div className="aq-fm-panel-head">
-        <AqTabs value={tab} items={tabs} label={t('farmMap.panel.layersOrFilters')} onChange={setTab} />
+        <AqTabs value={tab} items={tabs} label={t('farmMap.panel.layersOrFilters') + ' · ' + t('watch.tab')} onChange={setTab} />
       </div>
-      <div className="aq-panel-scroll aq-fm-panel-body">
-        {tab === 'layers' ? (
+      <div key={tab} className="aq-panel-scroll aq-fm-panel-body">
+        {tab === 'harvest' ? harvest : tab === 'layers' ? (
           LAYER_GROUPS.map(([group, rows]) => (
             <div key={group} className="aq-fm-group">
               <AqSectionLabel>{groupLabel(group)}</AqSectionLabel>

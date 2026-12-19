@@ -205,8 +205,8 @@ export async function fieldInfo(fieldId: number): Promise<AgroguardField> {
   return out.field;
 }
 
-export function fieldStatus(fieldId: number): Promise<FieldStatus> {
-  return send(`/fields/${fieldId}/current-status`, { method: 'GET' });
+export function fieldStatus(fieldId: number, signal?: AbortSignal): Promise<FieldStatus> {
+  return send(`/fields/${fieldId}/current-status`, { method: 'GET', signal });
 }
 
 export function fieldAlerts(fieldId: number): Promise<FieldAlert[]> {

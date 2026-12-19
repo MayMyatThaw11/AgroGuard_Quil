@@ -19,7 +19,7 @@ import { TechniqueFit } from '../site/TechniqueFit.tsx';
 import { BootScreen } from './BootScreen.tsx';
 import { DetailSection } from './detailParts.tsx';
 import { FarmDetail } from './FarmDetail.tsx';
-import { FarmMapLayerPanel } from './FarmMapLayerPanel.tsx';
+import { FarmMapLayerPanel, type PanelTab } from './FarmMapLayerPanel.tsx';
 import { FarmMapToasts } from './FarmMapToasts.tsx';
 import { FarmMapTopBar } from './FarmMapTopBar.tsx';
 import { FarmerTopBar } from './FarmerTopBar.tsx';
@@ -31,6 +31,7 @@ import { HoverTip } from './HoverTip.tsx';
 import { KeysDialog } from './KeysDialog.tsx';
 import { MapControls } from './MapControls.tsx';
 import { Minimap } from './Minimap.tsx';
+import './HarvestWatch.css';
 import { OfflineBanner } from './OfflineBanner.tsx';
 import { FarmsRollup, OverviewPanel } from './OverviewPanel.tsx';
 import { OwnFarmDetail } from './OwnFarmDetail.tsx';
@@ -72,6 +73,8 @@ import type { Farm } from '../../lib/farmmap/farmMapTypes.ts';
 import { marketEnabled } from '../../lib/farmmap/market.ts';
 import { useToasts } from './useToasts.ts';
 import { useViewCounts } from './useViewCounts.ts';
+
+const HarvestWatch = React.lazy(() => import('./HarvestWatch.tsx'));
 
 export type FarmBookmark = Pick<FarmTarget, 'id' | 'kind' | 'contract'> & { field: string };
 
@@ -204,6 +207,7 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
     if (routeOpen || marketFarm || ringTown) setPanels({ left: false, right: true });
   }, [routeOpen, marketFarm, ringTown]);
 
+  const [layerTab, setLayerTab] = useState<PanelTab>('layers');
   const own = useOwnFarms(engine);
   const ownFarms = own.farms;
   const yours = ownFarms.filter((f) => !f.seed);
@@ -332,7 +336,7 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
   useEffect(() => {
     const saved = restore.current;
     if (!booted || !engine || !saved) return;
-    if (saved.kind === 'own' && !own.loaded) return;
+    if (saved.kind === 'own' && (!own.loaded || own.offline(saved.id))) return;
     restore.current = null;
     if (bookmark) bookmark.current = null;
     if (selectionRef.current || tracing || route) return;
@@ -553,7 +557,7 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
   const latest = farmView?.kind === 'own' ? ownFarms.find(f => f.id === farmView.id) : undefined;
   const activeFarm = latest?.sha256 === farmView?.contract ? latest : undefined;
   useEffect(() => {
-    if (farmView?.kind !== 'own' || !own.loaded || own.error) return;
+    if (farmView?.kind !== 'own' || !own.loaded || own.offline(farmView.id)) return;
     if (!latest) {
       setSeason(null);
       closeView();
@@ -594,7 +598,7 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
       <div className="aq-fm-stage">
         <div ref={mapRef} className="aq-fm-map" />
         <canvas ref={fogRef} className="aq-fm-fog" aria-hidden="true" />
-        <div className="aq-fm-tipbox"><HoverTip info={farmView ? null : hover} width={mapWidth} /></div>
+        <div className="aq-fm-tipbox"><HoverTip info={farmView || (layerTab === 'harvest' && panels.left && stats.zoom < 10) ? null : hover} width={mapWidth} /></div>
         {tracing ? <div ref={trace.crosshairRef} className="aq-fm-crosshair" aria-hidden="true" /> : null}
       </div>
       {farmerView ? <FarmerTopBar farmName={farm?.name ?? null} onSell={sellFromTop} /> : null}
@@ -617,6 +621,12 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
       <div className="aq-fm-left">
         {panels.left ? (
           <FarmMapLayerPanel
+            tab={layerTab}
+            setTab={setLayerTab}
+            harvest={<React.Suspense fallback="…">
+              <HarvestWatch farms={ownFarms} engine={booted && !tracing && !route && !farmView ? engine : null} loaded={own.loaded} error={!!own.error}
+                incomplete={own.incomplete} reload={own.reload} />
+            </React.Suspense>}
             layers={layers}
             filters={filters}
             zoom={stats.zoom}
@@ -628,7 +638,7 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
         ) : (
           <AqReopen side="left" label={t('farmMap.view.showLayers')} onClick={() => togglePanels('left')} />
         )}
-        {booted && engine && panels.left ? <Minimap engine={engine} loaded={stats.chunks.loaded} evicted={stats.chunks.evicted} /> : null}
+        {booted && engine && panels.left && layerTab !== 'harvest' ? <Minimap engine={engine} loaded={stats.chunks.loaded} evicted={stats.chunks.evicted} /> : null}
       </div>
       <div className="aq-fm-right">
         {panels.right ? (
@@ -673,7 +683,14 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
       {keysOpen ? <KeysDialog onClose={() => setKeysOpen(false)} /> : null}
       {!booted ? <BootScreen step={boot} failed={bootFail} /> : null}
       </div>
-      {farmView && <FarmView
+      {farmView?.kind === 'own' && own.offline(farmView.id) ?
+        <div className="aq-fm-boot" role="status">
+          <div className="aq-fm-boot-card">
+            <p>{t('farmMap.common.unavailable')}</p>
+            <button className="aq-btn aq-btn-primary" onClick={own.reload}>{t('farmMap.common.retry')}</button>
+            <button className="aq-btn aq-btn-secondary" onClick={closeView}>{t('farmMap.common.close')}</button>
+          </div>
+        </div> : farmView && (farmView.kind !== 'own' || activeFarm) && <FarmView
         key={JSON.stringify([farmView.kind,farmView.id,farmView.contract])}
         target={farmView} plannerEnabled={marketOn} own={activeFarm} example={example}
         season={season && timeline ? {run:season.run,year:season.year,day:playback.day,parcelId:season.parcelId,engine:season.engine} : null}

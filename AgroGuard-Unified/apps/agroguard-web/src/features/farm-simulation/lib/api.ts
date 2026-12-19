@@ -256,9 +256,9 @@ export async function lintAgri(scriptContent: string, signal?: AbortSignal) {
   });
 }
 
-export async function getContract(farmId: string) {
+export async function getContract(farmId: string, signal?: AbortSignal) {
   return request<{ farm_id: string; is_valid: boolean; contract: ContractSpec | null; sha256: string }>(
-    `/api/v1/agriquill/contracts/${encodeURIComponent(farmId)}`
+    `/api/v1/agriquill/contracts/${encodeURIComponent(farmId)}`, { signal }
   );
 }
 
@@ -273,8 +273,8 @@ export interface ContractListing {
   seed: boolean;
 }
 
-export async function listContracts() {
-  return request<{ contracts: ContractListing[] }>('/api/v1/agriquill/contracts');
+export async function listContracts(signal?: AbortSignal) {
+  return request<{ contracts: ContractListing[] }>('/api/v1/agriquill/contracts', { signal });
 }
 
 export type AssetKind = 'pump' | 'drone' | 'sluice' | 'gate';
@@ -710,8 +710,8 @@ export async function getDeviceReading(device: string, metric: string, signal: A
   return request<{reading: import('./farmview/fieldLab.ts').Reading & {unit: string} | null}>(`/api/v1/agriquill/telemetry/latest?${query}`, { signal });
 }
 
-export async function getMonitoring(farmId: string) {
-  return request<FarmMonitoring>(`/api/v1/agriquill/contracts/${encodeURIComponent(farmId)}/monitoring`);
+export async function getMonitoring(farmId: string, signal?: AbortSignal) {
+  return request<FarmMonitoring>(`/api/v1/agriquill/contracts/${encodeURIComponent(farmId)}/monitoring`, { signal });
 }
 
 export async function getSummary(farmId: string) {

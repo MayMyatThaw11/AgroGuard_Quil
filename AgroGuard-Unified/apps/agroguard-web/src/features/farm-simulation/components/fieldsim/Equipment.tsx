@@ -122,6 +122,8 @@ export function FlightControls({ index, select, fleet, route, configure, ...play
           <RotateCcw size={14} /> {t('fieldLab.replay')}
         </button>
       </div>
+      {(count !== fleet.length || capacity !== fleet[0].capacity) &&
+        <small role="status">{t('fieldLab.pending')}</small>}
       {fleet.length > 1 && <div className="fv-fleet">
         <div role="group" className="fv-units" aria-label={t('fieldLab.fleet')}>
           {fleet.map((_, i) => <button key={i} type="button" aria-pressed={i === index}

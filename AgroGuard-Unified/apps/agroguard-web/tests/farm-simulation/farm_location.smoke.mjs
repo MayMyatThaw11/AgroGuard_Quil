@@ -19,11 +19,24 @@ const search = p.locator('.aq-fm-search input:visible').first();
 const fv = p.locator('.fv-workspace');
 p.setDefaultTimeout(30000);
 try {
+  let release;
+  const waiting = new Promise(resolve => { release = resolve; });
+  const stalled = async route => {
+    await waiting;
+    await route.continue();
+  };
+  await p.route('**/agriquill/health',stalled);
+  await p.route('**/agriquill/dsl/lint',stalled);
   await p.goto('http://127.0.0.1:5173/farmsim/', { waitUntil: 'domcontentloaded' });
   await p.locator('#si-name').fill(process.env.AQ_USER);
   await p.locator('#si-code').fill(process.env.AQ_PASS);
   await p.locator('#si-code').press('Enter');
   await search.waitFor({ timeout: 45000 });
+  await p.locator('.aq-health[data-tone=checking]').waitFor();
+  await p.locator('.aq-status button[data-tone=pending]').waitFor();
+  release();
+  await p.locator('.aq-health[data-tone=valid]').waitFor();
+  await p.locator('.aq-status button[data-tone=error]').waitFor();
   const open = async (name) => {
     await p.setViewportSize({ width: 1440, height: 900 });
     await search.fill(name);
@@ -33,6 +46,30 @@ try {
     await p.locator('.fv-workspace[data-ready=true] canvas').first().waitFor({ timeout: 45000 });
     await p.waitForTimeout(900);
   };
+  const rain = '**/api.open-meteo.com/v1/forecast?*forecast_hours=26*';
+  await p.route(rain, r => r.abort());
+  await p.locator('.aq-fm-boot').waitFor({state:'hidden', timeout:60000});
+  await shot('layers');
+  await p.getByRole('tab', {name:'Harvest',exact:true}).click();
+  await p.locator('[data-harvest-region]').first().waitFor();
+  assert.equal(await p.locator('[data-harvest-region]').count(),14);
+  assert.equal(await p.locator('.aq-fm-mini').count(),0);
+  await shot('harvest');
+  await p.getByRole('tab', {name:/^Layers/}).click();
+  await p.locator('.aq-fm-mini').waitFor();
+  await p.unroute(rain);
+  let firstWeather;
+  let resume;
+  const dropped = new Promise(resolve => { resume = resolve; });
+  const delayed = async r => {
+    const url = r.request().url();
+    firstWeather ??= url;
+    const old = firstWeather === url;
+    if (old) await dropped;
+    await r.fulfill({json:{provider:old ? 'Earlier fixture' : 'Current fixture',stale:false,
+      time:new Date().toISOString(),timezone:'UTC',current:{temperature_2m:old ? 19 : 23}}});
+  };
+  await p.route('**/weather/now?**',delayed);
   await open('Taunggyi Tea Garden');
   const select = fv.locator('.fv-dock select');
   const field = (n) => 'AQ-MM-0121-F0' + n;
@@ -44,6 +81,14 @@ try {
     assert((await fv.innerText()).includes(field(n)));
   };
   assert.match(await fv.getAttribute('data-imagery'), /^\d+$/);
+  const nextField = (await select.inputValue()) === field(2) ? 1 : 2;
+  await select.selectOption(field(nextField));
+  await verify(nextField);
+  await fv.locator('.aq-fm-replica-weather small').filter({hasText:'Current fixture'}).waitFor();
+  resume();
+  await p.waitForTimeout(300);
+  assert.doesNotMatch(await fv.locator('.aq-fm-replica-weather').innerText(),/Earlier fixture/);
+  await p.unroute('**/weather/now?**',delayed);
   await select.selectOption(field(2));
   await verify(2);
   await shot('mapped');
@@ -79,13 +124,28 @@ try {
   await fv.locator('.fv-start').click();
   const fleet = fv.locator('.fv-fleet');
   await fleet.first().locator('select').first().selectOption('3');
+  await fv.locator('.fv-flight small[role=status]').waitFor();
   await fleet.first().locator('button').click();
-  await fleet.nth(1).getByText('D3').click();
+  const pilot = fleet.nth(1).getByText('D3');
+  await pilot.focus();
+  await pilot.press('Enter');
+  assert.equal(await pilot.getAttribute('aria-pressed'), 'true');
+  assert(await pilot.evaluate(el => document.activeElement === el));
   await fv.locator('.fv-flight input[type=checkbox]').first().check();
   await fleet.nth(1).locator('button').nth(3).click();
   await p.waitForFunction(() => Number(document.querySelector('.fv-play input').value) > 0);
   await shot('fleet');
+  const progress = fv.locator('.fv-play input');
+  await fv.locator('.fv-play button').first().click();
+  const paused = await progress.inputValue();
+  await p.waitForTimeout(400);
+  assert.equal(await progress.inputValue(),paused);
+  await fleet.nth(1).getByText('D1').click();
+  const moving = await progress.inputValue();
+  await p.waitForFunction(value => document.querySelector('.fv-play input').value !== value, moving);
   await fleet.nth(1).locator('button').last().click();
+  await fleet.first().locator('button').click();
+  await p.waitForFunction(() => document.querySelector('.fv-play input').value === '0');
   await select.selectOption(field(2));
   await verify(2);
   assert.equal(await fv.locator('.fv-start').getAttribute('aria-pressed'), 'false');
@@ -102,6 +162,12 @@ try {
   for (const name of ['Explorer', 'Workflows', 'Agents', 'Tests', 'Knowledge']) {
     await tab(name);
     await p.waitForTimeout(450);
+    if (name === 'Explorer') {
+      for (const key of ['Control+b','Control+i']) {
+        await p.keyboard.press(key);
+        await p.keyboard.press(key);
+      }
+    }
     assert.equal(await fv.count(), 0);
     if (name === 'Tests') {
       await p.locator('.fv-models > summary').click();
@@ -153,7 +219,7 @@ try {
   await p.locator('.aq-fm-results [role=option]').first().click();
   await fv.waitFor();
   await tab('Explorer');
-  for (const width of [375, 1024]) {
+  for (const width of [375, 830, 876, 1024, 1440]) {
     await p.setViewportSize({ width, height: 740 });
     for (const name of ['Workflows', 'Agents', 'Tests', 'Knowledge', 'Explorer']) {
       await tab(name);
@@ -162,7 +228,9 @@ try {
       await shot(name + width);
     }
   }
-  await p.waitForTimeout(8100);
+  await p.getByRole('button',{name:'Sign out',exact:true}).click();
+  await p.locator('#si-name').waitFor();
+  assert.equal(await fv.count(),0);
 
   assert.deepEqual(errors, []);
 } catch (e) {
