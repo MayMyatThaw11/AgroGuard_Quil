@@ -36,7 +36,9 @@ def isolated(tmp_path: Path, monkeypatch) -> Iterator[None]:
     store.close_all()
     settings.data_dir = str(tmp_path / "data")
     settings.ledger_path = str(tmp_path / "data" / "ledger.jsonl")
-    settings.users = SecretStr("Ann:code-a:crew,manager:farm_l")
+    monkeypatch.setattr(settings, "users", SecretStr("Ann:code-a:crew,manager:farm_l"))
+    monkeypatch.setattr(settings, "public_farms", "")
+    monkeypatch.setattr(settings, "builtin_user", None)
     monkeypatch.setattr(
         cropvalue, "_yield", lambda iso3, item: {"t_ha": 3.9, "t_ha_5y": [3.8, 4.0], "year": 2024}
     )
@@ -119,3 +121,23 @@ def test_api_records_lots_and_refuses_a_second_certifier():
         f"{URL}/nope/mill", json={"broken_pct": 1, "recorded_by": "Ann"}, headers=ANN
     )
     assert unknown.status_code == 404
+
+
+def test_lot_scope_and_paging():
+    live.register("farm_private", CONTRACT.replace("farm_l", "farm_private"), "Bob")
+    for name in ("one", "two", "three"):
+        lots.record("farm_l", lot(name), "Ann")
+    lots.void("farm_l", "two", "duplicate", "Ann")
+    seen = []
+    for offset in (0, 1):
+        response = client.get(URL, params={"limit": 1, "offset": offset}, headers=ANN)
+        assert response.status_code == 200
+        page = response.json()
+        assert (page["total"], page["offset"], page["limit"]) == (2, offset, 1)
+        assert len(page["lots"]) == 1
+        assert page["lots"][0]["farm_id"] == "farm_l"
+        seen.append(page["lots"][0]["id"])
+    assert sorted(seen) == ["one", "three"]
+    for path in (URL, "/api/v1/agriquill/contracts/farm_l/model-card"):
+        denied = client.get(path.replace("farm_l", "farm_private"), headers=ANN)
+        assert denied.status_code in (403, 404)

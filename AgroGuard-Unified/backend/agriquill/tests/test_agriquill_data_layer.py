@@ -38,8 +38,11 @@ YANGON = (16.8, 96.1)
 
 
 @pytest.fixture(autouse=True)
-def isolated(tmp_path: Path) -> Iterator[Path]:
+def isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     settings = get_settings()
+    monkeypatch.setattr(settings, "gfw_api_key", SecretStr("fixture-forest"))
+    monkeypatch.setattr(settings, "gfw_jwt", None)
+    monkeypatch.setattr(settings, "global_fishing_watch_token", SecretStr("fixture-marine"))
     saved = (
         settings.data_dir,
         settings.ledger_path,
@@ -594,11 +597,21 @@ def test_assessment_reads_the_full_baseline_for_spi(monkeypatch: pytest.MonkeyPa
 def test_shared_keys_file_loads_from_any_working_directory(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.chdir(tmp_path)
-    loaded = Settings()
-    assert Path(KEYS_FILE).is_file()
-    assert loaded.gfw_api_key is not None
-    assert loaded.global_fishing_watch_token is not None
+    assert Path(KEYS_FILE).is_absolute()
+    assert Settings.model_config["env_file"][0] == KEYS_FILE
+    fixture = tmp_path / "provider-fixtures.txt"
+    fixture.write_text(
+        "AGRIQUILL_GFW_API_KEY=fixture-forest\nAGRIQUILL_GLOBAL_FISHING_WATCH_TOKEN=fixture-marine\n",
+        encoding="utf-8",
+    )
+    monkeypatch.delenv("AGRIQUILL_GFW_API_KEY", raising=False)
+    monkeypatch.delenv("AGRIQUILL_GLOBAL_FISHING_WATCH_TOKEN", raising=False)
+    other = tmp_path / "other"
+    other.mkdir()
+    monkeypatch.chdir(other)
+    loaded = Settings(_env_file=fixture)
+    assert loaded.gfw_api_key == SecretStr("fixture-forest")
+    assert loaded.global_fishing_watch_token == SecretStr("fixture-marine")
 
 
 def gfw_transport(
@@ -997,6 +1010,8 @@ def test_gleam_never_holds_more_connections_than_the_cap(monkeypatch: pytest.Mon
     import time
     from concurrent.futures import ThreadPoolExecutor
 
+    monkeypatch.setattr(get_settings(), "gleam_user", "fixture")
+    monkeypatch.setattr(get_settings(), "gleam_password", SecretStr("fixture"))
     live = 0
     peak = 0
     lock = threading.Lock()

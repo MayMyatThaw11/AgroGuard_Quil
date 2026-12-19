@@ -31,6 +31,9 @@ test('impossible humidity is rejected and signed tube readings remain valid', ()
   const sample = {device_id:'s', observed_at:new Date(now).toISOString(), source:'lorawan', value:101, metric:'humidity_pct',unit:'%'};
   const probe = {id:'s', scope:'field' as const, metric:sample.metric};
   assert.equal(validReading(sample,probe,now),'invalid');
+  assert.equal(validReading({...sample,value:50,unit:'cm'},probe,now),'invalid');
+  assert.equal(validReading({...sample,value:50,device_id:'other'},probe,now),'invalid');
+  assert.equal(validReading({...sample,value:50},probe,now + 7 * 3600000),'stale');
   const metric = 'water_depth_cm';
   assert.equal(validReading({...sample,metric,value:-10,unit:'cm'},{...probe,metric},now),'recent');
 });

@@ -15,17 +15,41 @@ export function lotSummary(list: LotList, farm: string, now: number) {
   const today = Math.floor((now + 6.5 * 3600000) / day);
   let flags = 0, checked = 0, unknown = 0;
   const issues: string[] = [];
+  const seen = new Set<string>();
   for (const lot of list.lots) {
-    if (lot.farm_id !== farm) return null;
-    const age = today - Date.parse(lot.harvested_on + 'T00:00:00Z') / day;
-    if (lot.voided_at || !Number.isFinite(age) || age < 0 || age >= 30) continue;
+    if (lot.farm_id !== farm || !lot.id || seen.has(lot.id)) return null;
+    seen.add(lot.id);
+    if (lot.voided_at) continue;
+    const date = new Date(lot.harvested_on + 'T00:00:00Z');
+    if (!Number.isFinite(+date) || date.toISOString().slice(0, 10) !== lot.harvested_on) return null;
+    const age = today - +date / day;
+    if (age < 0 || age >= 30) continue;
     if (lot.flags.length) {
       flags++;
       issues.push(lot.id + ' · ' + lot.flags.join(' · '));
-    } else if (Number.isFinite(lot.moisture_now) || lot.mill) checked++;
+    } else if (Number.isFinite(lot.moisture_now) || Number.isFinite(lot.mill?.broken_pct)) checked++;
     else unknown++;
   }
   return { flags, checked, unknown, issues };
+}
+
+export async function completeLots(farm: string, read: (offset: number) => Promise<LotList>): Promise<LotList> {
+  const first = await read(0);
+  const lots: LotList['lots'] = [];
+  const ids = new Set<string>();
+  let page = first;
+  for (;;) {
+    if (page.farm_id !== farm || page.offset !== lots.length || page.total !== first.total ||
+        !Number.isSafeInteger(page.total) || lots.length + page.lots.length > page.total ||
+        (!page.lots.length && lots.length < page.total)) throw new Error('Incomplete lot page');
+    for (const lot of page.lots) {
+      if (!lot.id || ids.has(lot.id) || lot.farm_id !== farm) throw new Error('Invalid lot identity');
+      ids.add(lot.id);
+      lots.push(lot);
+    }
+    if (lots.length === page.total) return { ...first, lots };
+    page = await read(lots.length);
+  }
 }
 
 type Grid = {
