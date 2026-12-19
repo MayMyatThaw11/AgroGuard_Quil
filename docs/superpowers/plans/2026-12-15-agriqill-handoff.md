@@ -1,5 +1,7 @@
 # AgriQill field intelligence and Myanmar post-harvest implementation plan
 
+> **Historical plan.** Start at the [current engineering handoff](../../../AgroGuard-Unified/docs/agriquill/plan/HANDOFF.md) for the work following PR #4. Use the steps below as regression history. Old branch names and push instructions do not authorize new changes.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Let an authorized grower find the right farm, see what needs attention, inspect the evidence and compare a safe scenario without confusing estimates with measurements.

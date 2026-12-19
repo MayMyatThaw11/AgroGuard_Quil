@@ -1,5 +1,7 @@
 # AgriQill handoff · regional Harvest and offline research
 
+**Next work** — Read the [engineering handoff](plan/HANDOFF.md), [full plan](plan/README.md) and [local data guide](plan/04-data-guide.md). The plan is a documentation snapshot against merged code `5223466`. The checkpoint below records the preceding work. Its branch names and publication steps are historical.
+
 ## Current checkpoint
 
 Branch `codex/agriqill-harvest` started from `feature/unified-workspace` at `594c561`. Use the existing [seven-task plan](../../../docs/superpowers/plans/2026-12-15-agriqill-handoff.md) with the following updates. The December 15 notes farther down describe the earlier state.
