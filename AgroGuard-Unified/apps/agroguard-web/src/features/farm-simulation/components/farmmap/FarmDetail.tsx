@@ -1,3 +1,4 @@
+import { CropArt } from '../CropArt';
 import React, { useMemo } from 'react';
 import { Box, ChevronRight, Route, ScanLine, ShieldCheck, Tractor } from 'lucide-react';
 import { getFarmMap } from '../../lib/farmmap/farmMapData.ts';
@@ -142,7 +143,7 @@ export const FarmDetail: React.FC<FarmDetailProps> = ({ farm, field, onRoute, on
     <>
       <DetailSection className="is-head">
         <div className="aq-fm-head">
-          <span className="aq-fm-crop-tile" style={tintStyle(crop.color)}><Glyph name={crop.icon} size={20} strokeWidth={2.2} /></span>
+          <span className="aq-fm-crop-tile" style={tintStyle(crop.color)}><CropArt crop={farm.crop} size={30} /></span>
           <div className="aq-fm-head-copy">
             <h2 className="aq-title">{farm.name}</h2>
             <p className="aq-meta"><strong>{farm.id}</strong> · {farm.town}, {farm.country}</p>

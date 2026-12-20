@@ -1,3 +1,4 @@
+import { CropArt } from '../CropArt';
 import React, { useState } from 'react';
 import {
   Sprout,
@@ -183,7 +184,7 @@ export const AgronomistInspector: React.FC = () => {
             <div className="space-y-1 text-xs">
               <div className="flex items-center justify-between p-1.5 rounded-lg bg-black/25 border border-white/5">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm">🌾</span>
+                  <CropArt crop="rice" size={24} />
                   <span className="text-[11px] font-medium text-white">Paw San Hmwe Rice</span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -196,7 +197,7 @@ export const AgronomistInspector: React.FC = () => {
 
               <div className="flex items-center justify-between p-1.5 rounded-lg bg-black/25 border border-white/5">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm">🌱</span>
+                  <CropArt crop="rice" size={24} />
                   <span className="text-[11px] font-medium text-white">IR64 High Yield</span>
                 </div>
                 <div className="flex items-center gap-2">

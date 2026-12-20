@@ -1,3 +1,4 @@
+import { CropArt } from '../CropArt';
 import React, { useRef, useState } from 'react';
 import { Sprout, ScanLine, LocateFixed, Upload, Sparkles, Loader2, AlertTriangle } from 'lucide-react';
 import {
@@ -117,7 +118,7 @@ const CropPanel: React.FC<{ lang: Lang }> = ({ lang }) => {
                 <button key={r.cropKey} type="button" role="tab" aria-selected={i === picked}
                   onClick={() => { setPicked(i); setExplanation(''); }}
                   className={`rounded border px-3 py-1 text-sm ${i === picked ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-[var(--border-default)] text-[var(--text-secondary)]'}`}>
-                  {r.crop} · match {Math.round(r.suitabilityPercent)}
+                  <CropArt crop={r.crop} /> {r.crop} · match {Math.round(r.suitabilityPercent)}
                 </button>
               ))}
             </div>
@@ -197,7 +198,7 @@ const DiseasePanel: React.FC<{ lang: Lang }> = ({ lang }) => {
           {PLANT_GROUPS.map((g, i) => <option key={g.id} value={g.id}>{i + 1}. {g.name[lang]}</option>)}
         </select>
         <label className={`${label} mt-3`} htmlFor="ag-crop">Crop (optional)</label>
-        <select id="ag-crop" className={input} value={cropName} onChange={(e) => { setCropName(e.target.value); setResult(null); }}>
+        <CropArt crop={cropName} size={40} /><select id="ag-crop" className={input} value={cropName} onChange={(e) => { setCropName(e.target.value); setResult(null); }}>
           <option value="">All crops in this group</option>
           {group.crops.map((c) => <option key={c.id} value={c.id}>{c[lang]}</option>)}
         </select>

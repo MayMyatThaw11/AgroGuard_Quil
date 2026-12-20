@@ -1,9 +1,8 @@
+import { CropArt } from '../CropArt';
 import React, { useState } from 'react';
 import { ArrowLeft, Check, Crosshair, Home, MapPin, Plus, User, Users } from 'lucide-react';
 import { ApiError } from '../../lib/apiError.ts';
-import { CROPS } from '../../lib/farmmap/farmMapTheme.ts';
-import type { CropId } from '../../lib/farmmap/farmMapTypes.ts';
-import { PRODUCE, produceForCrop, type Produce } from '../../lib/farmmap/market.ts';
+import { PRODUCE, type Produce } from '../../lib/farmmap/market.ts';
 import {
   acresToHa,
   CONSENT_VERSION,
@@ -20,7 +19,6 @@ import {
 import { activeLocale, useT, type Key } from '../../lib/i18n.ts';
 import { AqButton } from '../aq/aqPrimitives.tsx';
 import { DetailSection } from './detailParts.tsx';
-import { Glyph } from './Glyph.tsx';
 
 export interface Consent {
   read_aloud: boolean;
@@ -44,7 +42,6 @@ const KINDS: { kind: ProducerKind; icon: typeof User }[] = [
   { kind: 'group', icon: Users },
 ];
 const produceKey = (p: Produce) => `farmMap.produce.${p}` as Key;
-const cropOf = (p: Produce): CropId => (['rice', 'maize', 'fruit'] as const).find((c) => produceForCrop(c).includes(p)) ?? 'veg';
 const monthName = (m: number) => new Date(2026, m - 1, 1).toLocaleDateString(activeLocale(), { month: 'short' });
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -184,7 +181,7 @@ export const ProducerSetup: React.FC<Props> = ({ assisted, point, by, onFinish, 
                 const crop = draft.crops.find((c) => c.produce === p);
                 return (
                   <button key={p} type="button" aria-pressed={!!crop} className={`${crop ? 'is-on' : ''} ${active === p ? 'is-active' : ''}`} onClick={() => (crop ? setActive(p) : toggle(p))}>
-                    <Glyph name={CROPS[cropOf(p)].icon} size={22} />
+                    <CropArt crop={p} />
                     {t(produceKey(p))}
                     {crop?.harvest_month ? <small>{monthName(crop.harvest_month)}</small> : null}
                   </button>
