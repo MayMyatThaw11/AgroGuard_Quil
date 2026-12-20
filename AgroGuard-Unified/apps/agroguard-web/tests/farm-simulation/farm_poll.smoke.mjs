@@ -6,7 +6,9 @@ assert(['localhost','127.0.0.1'].includes(url.hostname));
 const browser = await chromium.launch({channel:'chrome', args:['--enable-unsafe-swiftshader']});
 try {
   const page = await browser.newPage({viewport:{width:876,height:686}});
-  const farms = Array.from({length:24}, (_,i) => ({
+  const count=Number(process.env.AQ_POLL_FARMS??24);
+  assert([24,48,96].includes(count));
+  const farms = Array.from({length:count}, (_,i) => ({
     farm_id:'farm_poll_' + i,name:'Poll '+i,valid:true,seed:false,parcels:0,area_ha:0,herds:0,location:[20.63,96.06]
   }));
   let peak = 0, active = 0, start = 0, finish = 0;

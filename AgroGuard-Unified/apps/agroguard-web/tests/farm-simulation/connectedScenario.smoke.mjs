@@ -1,0 +1,244 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const url = new URL(process.env.AQ_URL || 'http://localhost:5173/farmsim/');
+assert(['localhost', '127.0.0.1'].includes(url.hostname));
+assert(process.env.AQ_USER && process.env.AQ_PASS, 'Provide the local test login');
+const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 876, height: 686 } });
+const errors = [],
+  writes = [];
+page.setDefaultTimeout(12000);
+const button = (name) => page.getByRole('button', { name, exact: true });
+const nav = (name) => page.locator('button[aria-label="' + name + '"]').click();
+const shot = (name) => page.screenshot({ path: join(tmpdir(), 'aq-connected-' + name + '.png') });
+page.on('pageerror', (err) => errors.push(err.message));
+page.on('request', (r) => {
+  const path = new URL(r.url()).pathname;
+  if (path.startsWith('/api/v1/agriquill/') && !['GET', 'OPTIONS', 'HEAD'].includes(r.method()))
+    writes.push(path);
+});
+try {
+  await page.goto(url.href, { waitUntil: 'domcontentloaded' });
+  await page.locator('#si-name').fill(process.env.AQ_USER);
+  await page.locator('#si-code').fill(process.env.AQ_PASS);
+  await page.locator('.si-submit').click();
+  await nav('Agents');
+  await button('Try Maubin paddy').click();
+  await button('Inspect sensor').click();
+  await button('Restore with a new reading').click();
+  await button('Acknowledge alert').click();
+  await button('Rehearse response').click();
+  await button('Compare three days').click();
+  await button('Record simulation · Hold').click();
+  await button('Advance to next day').click();
+  await shot('water');
+  await page.locator('.aq-case-body').getByRole('button', { name: 'Regional records' }).click();
+  await button('Preview rice assumption').waitFor();
+  assert.match(await page.locator('.aq-regional article').first().innerText(), /4\.88 t\/ha/);
+  await shot('records');
+  await button('Preview rice assumption').click();
+  const form = page.locator('.aq-hybrid');
+  const fill = (name, value) => form.getByLabel(name).fill(value);
+  for (const [name, value] of Object.entries({
+    Start: '2027-01-01',
+    End: '2027-06-30',
+    'Usable after exclusions': '1',
+    'Days per rice cycle': '120',
+    'Aggregate paddy': '4',
+    Species: 'Example fish',
+    'Dedicated land': '0.1',
+    'Days per cycle': '100',
+    'Count per cycle': '100',
+    Survival: '80',
+    'Weight each': '0.5',
+  }))
+    await fill(name, value);
+  await button('Apply to both options').click();
+  const appliedResponse=page.waitForResponse(r=>r.url().endsWith('/simulations/compare'));
+  await button('Compare scenarios').click();
+  const applied=await (await appliedResponse).json();
+  assert.equal(applied.simulated,true);
+  assert.equal(applied.benchmark.benchmark_id,'Ayeyarwady/paddy/2024-2025/unspecified');
+  assert.equal(applied.yield_t_ha,applied.benchmark.yield_tonnes_per_ha);
+  assert.equal(applied.inputs.independent_yield,4);
+  assert.equal(applied.mixed.margin_mmk,null);
+  await fill('Aggregate paddy', '4.1');
+  await button('Undo to 4 t/ha').click();
+  assert.equal(await form.getByLabel('Aggregate paddy').inputValue(), '4');
+  await button('Compare scenarios').click();
+  const result = await form.getByRole('status').innerText();
+  assert.match(result, /3\.6 t/);
+  assert.match(result, /40 kg/);
+  assert.match(result, /—/);
+  await nav('Tests');
+  await button('Replay evidence').click();
+  await page.getByText(/Next day · Preset reading/).waitFor();
+  for (const width of [1440, 876, 375]) {
+    await page.setViewportSize({ width, height: width === 375 ? 812 : 768 });
+    for (const dest of ['Agronomy', 'Explorer', 'Agents', 'Tests', 'Knowledge', 'Workflows']) {
+      await nav(dest);
+      await page.locator('.aq-case summary').filter({ hasText: 'AQ-MM-0001-F01' }).waitFor();
+      assert(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        dest + ' overflow',
+      );
+    }
+    await shot('hybrid-' + width);
+    const times = [];
+    for (let i = 0; i < 20; i++) {
+      const start = performance.now();
+      await nav(i % 2 ? 'Workflows' : 'Agents');
+      await page
+        .locator(i % 2 ? '.aq-hybrid:visible' : '.aq-case-body .wb-proposal:visible')
+        .first()
+        .waitFor();
+      times.push(performance.now() - start);
+    }
+    console.log('Warm switches', width, 'ms p95', Math.round(times.sort((a, b) => a - b)[18]));
+  }
+  await button('Fleet').click();
+  await shot('fleet');
+  await nav('Agents');
+  await page.getByText(/Next day · Preset reading/).waitFor();
+  await page.locator('.aq-case summary').click();
+  page.once('dialog', (dialog) => dialog.accept());
+  await button('Try Shwebo · Field 2').click();
+  await button('Inspect sensor').waitFor();
+  assert.equal(await page.getByText(/Next day · Preset reading/).count(), 0);
+  await nav('Workflows');
+  assert.equal(await form.getByLabel('Aggregate paddy').inputValue(), '');
+  assert.equal(await form.getByText(/Preview assumption/).count(), 0);
+  await button('Fleet').click();
+  const selectors = page.locator('.aq-case-body select:visible');
+  await selectors.nth(0).selectOption('all');
+  await selectors.nth(1).selectOption('3');
+  await button('Apply and replay').click();
+  await page.getByRole('button', { name: /Drone 3 ·/ }).click();
+  await page.getByRole('button',{name:/Drone 3 ·/,pressed:true}).waitFor();
+  await shot('three');
+  await nav('Agents');
+  await page.locator('.aq-case summary').click();
+  let denied = false;
+  await page.route('**/agriquill/contracts', (r) =>
+    r.fulfill({
+      json: { contracts: [{ farm_id: 'smoke', valid: true, seed: false, scenario_access: true }] },
+    }),
+  );
+  await page.route('**/agriquill/contracts/smoke', (r) =>
+    denied
+      ? r.fulfill({ status: 403, json: { detail: 'denied' } })
+      : r.fulfill({
+          json: {
+            farm_id: 'smoke',
+            is_valid: true,
+            sha256: 'v1',
+            contract: {
+              farm: { name: 'Test' },
+              parcels: [
+                {
+                  id: 'second',
+                  crop_id: 'rice_lowland',
+                  boundary: [
+                    [17, 96],
+                    [17.01, 96],
+                    [17, 96.01],
+                  ],
+                },
+              ],
+            },
+          },
+        }),
+  );
+  await button('Load contract fields').click();
+  page.once('dialog', (dialog) => dialog.accept());
+  await button('smoke / second').click();
+  await button('Field evidence').waitFor();
+  denied = true;
+  await nav('Workflows');
+  await page.locator('.aq-case [role=alert]').waitFor();
+  assert.equal(await form.count(), 0);
+  assert.equal(await page.locator('.aq-case summary').innerText(), 'Choose a field');
+  await page.locator('.aq-case summary').click();
+  await button('Load contract fields').click();
+  await page.getByText(/farms checked/).waitFor();
+  denied=false;
+  await button('Load contract fields').click();
+  await button('smoke / second').waitFor();
+  let release;
+  const pending=new Promise(resolve=>{release=resolve});
+  const contract='**/agriquill/contracts/smoke';
+  await page.route(contract,async route=>{
+    await pending;
+    await route.fallback();
+  });
+  const loading=page.waitForRequest('**/agriquill/contracts/smoke');
+  await button('smoke / second').click();
+  await loading;
+  await nav('Agents');
+  await page.locator('.aq-case summary').click();
+  await button('Try Shwebo · Field 2').click();
+  release();
+  await button('Inspect sensor').waitFor();
+  await page.route('**/agriquill/weather/now?*',route=>route.fulfill({status:503,json:{detail:'offline'}}));
+  await nav('Agronomy');
+  await page.getByLabel(/Manual scenario temperature/).fill('29');
+  await button('Remove').click();
+  await page.getByLabel(/Simulated area/).fill('1');
+  await page.getByLabel(/Required water/).fill('10');
+  await page.getByLabel(/Assumed retained rain/).fill('4');
+  await page.getByText('60 m³',{exact:true}).waitFor();
+  await page.getByText('Flood depth · simulation',{exact:true}).click();
+  await page.getByLabel(/Assumed standing depth/).fill('5');
+  await page.getByLabel(/Rise/).fill('-6');
+  await page.getByText('0 cm',{exact:true}).waitFor();
+  assert.match(await page.locator('.aq-case summary').innerText(),/AQ-MM-0062-F02/);
+  await nav('Explorer');
+  const source=page.getByLabel('Edit agricultural scenario source');
+  const original=await source.inputValue();
+  page.once('dialog',dialog=>dialog.dismiss());
+  await button('Preview example fix').click();
+  assert.equal(await source.inputValue(),original);
+  page.once('dialog',dialog=>dialog.accept());
+  await button('Preview example fix').click();
+  assert.equal(await source.inputValue(),original.replace('synthetic_urea','AzollaBioCompost'));
+  await page.evaluate(() => localStorage.setItem('agriquill.lang', 'my'));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await nav('Workflows');
+  await page.locator('.aq-case > button').first().click();
+  await form.waitFor();
+  await page.getByRole('button', { name: 'ထွက်ရန်', exact: true }).waitFor();
+  assert(await page.locator('.fv-global').evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await shot('burmese');
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await button('ထွက်ရန်').click();
+  await page.locator('#si-name').waitFor();
+  assert.equal(await form.count(),0);
+  assert.deepEqual(errors, []);
+  assert(
+    !writes.some((p) =>
+      /actuat|decision|decide|ingest|watch|telemetry|harvest|lots|dispatch/.test(p),
+    ),
+    writes.join(','),
+  );
+  console.log('Connected replay, benchmark, undo, comparison and navigation passed', [
+    ...new Set(writes),
+  ]);
+} catch (e) {
+  await shot('failure');
+  console.error(
+    errors,
+    writes,
+    (
+      await page
+        .locator('main')
+        .innerText({ timeout: 1000 })
+        .catch(() => '')
+    ).slice(-700),
+  );
+  throw e;
+} finally {
+  await browser.close();
+}
