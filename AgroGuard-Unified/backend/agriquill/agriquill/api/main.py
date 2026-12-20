@@ -82,6 +82,7 @@ from ..data.soil import fetch_soil
 from ..data.weather import fetch_current, fetch_weather, issued_rain
 from ..ledger import Ledger, get_ledger
 from ..store import RecordConflict
+from . import benchmarks, comparison, water_replay
 
 
 def _ledger() -> Ledger:
@@ -1199,7 +1200,14 @@ async def contracts_plan(farm_id: str, caller: Caller | None = _READER) -> dict[
 @router.get("/contracts")
 async def contracts_list(caller: Caller | None = _READER) -> dict[str, Any]:
     rows = await asyncio.to_thread(live.listing)
-    return {"contracts": [r for r in rows if visible(caller, r["farm_id"])]}
+    return {
+        "contracts": [
+            dict(r, scenario_access=caller is not None and (
+                caller.farms is None or r["farm_id"] in caller.farms
+            ))
+            for r in rows if visible(caller, r["farm_id"])
+        ]
+    }
 
 
 class SiteContractReq(BaseModel):
@@ -2261,6 +2269,11 @@ def _install_error_contract(app: FastAPI) -> None:
         body = error_body(500, "internal error", rid(request))
         _LOG.exception("unhandled error, request %s", body["request_id"])
         return JSONResponse(body, status_code=500, headers={"X-Request-ID": body["request_id"]})
+
+
+router.include_router(benchmarks.router, dependencies=[_CALLER])
+router.include_router(comparison.build(_CALLER))
+router.include_router(water_replay.build(_CALLER))
 
 
 def create_app() -> FastAPI:

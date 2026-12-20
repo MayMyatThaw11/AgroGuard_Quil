@@ -134,6 +134,8 @@ def test_lists_only_show_visible_farms():
     add_proposal(B)
     farms = {c["farm_id"] for c in client.get(f"{BASE}/contracts", headers=ANN).json()["contracts"]}
     assert farms == {A, DEMO}
+    listing = client.get(f"{BASE}/contracts", headers=ANN).json()["contracts"]
+    assert {r["farm_id"] for r in listing if r["scenario_access"]} == {A}
     rows = client.get(f"{BASE}/proposals", headers=ANN).json()["proposals"]
     assert {r["farm_id"] for r in rows} == {A}
     everyone = client.get(f"{BASE}/contracts", headers=ADMIN).json()["contracts"]
