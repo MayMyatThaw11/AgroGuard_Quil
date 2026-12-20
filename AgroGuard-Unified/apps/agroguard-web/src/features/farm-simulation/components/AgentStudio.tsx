@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { activeSession } from '../lib/session';
 import { Play, RefreshCw } from 'lucide-react';
 import type { CrewMember, Proposal } from '../data/ops/types';
 import { getProposals, runWatch } from '../lib/api';
@@ -20,6 +21,7 @@ interface AgentStudioProps {
 const errorOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 export const AgentStudio: React.FC<AgentStudioProps> = ({ farmId, script, selection }) => {
+  const manager=activeSession()?.roles.includes('manager');
   const [crew, setCrew] = useState<CrewMember[] | null>(null);
   const [runs, setRuns] = useState<AgentRun[]>([]);
   const [busy, setBusy] = useState<AgentToolId | null>(null);
@@ -36,8 +38,11 @@ export const AgentStudio: React.FC<AgentStudioProps> = ({ farmId, script, select
     setProposalError(null);
     try {
       await action?.();
-      setProposals((await getProposals(farmId)).proposals);
+      const rows=(await getProposals(farmId)).proposals;
+      if(rows.some(row=>row.farm_id!==farmId))throw Error('Proposal belongs to another farm. Refresh the list.');
+      setProposals(rows);
     } catch (error) {
+      setProposals([]);
       setProposalError(errorOf(error));
     } finally {
       setUpdating(false);
@@ -86,9 +91,10 @@ export const AgentStudio: React.FC<AgentStudioProps> = ({ farmId, script, select
         </section>
         <div className="wb-section">
           <h2>Farm proposals</h2>
-          <button className="wb-button" disabled={updating} onClick={() => void refresh(() => runWatch(farmId))}>
-            <RefreshCw size={15} /> {updating ? 'Checking…' : 'Check for new proposals'}
-          </button>
+          <button className="wb-button" disabled={updating} onClick={() => void refresh()}>Refresh list</button>
+          {manager && <button className="wb-button" disabled={updating} onClick={() => void refresh(() => runWatch(farmId))}>
+            <RefreshCw size={15} /> {updating ? 'Checking…' : 'Run watch and save proposals'}
+          </button>}
         </div>
         <p>Proposals cover the entire farm. Approval records a decision and never moves equipment.</p>
         {proposalError && <p data-tone="error" role="alert">{proposalError}</p>}
@@ -99,7 +105,7 @@ export const AgentStudio: React.FC<AgentStudioProps> = ({ farmId, script, select
             <p>{proposal.text}</p>
             {proposal.agri_patch && <p>{proposal.agri_patch.path} · {proposal.agri_patch.from} → {proposal.agri_patch.to}</p>}
             <p>Expires {proposal.expires_at}</p>
-            {proposal.status === 'proposed' && (
+            {manager && proposal.status === 'proposed' && (
               <div className="wb-actions">
                 <button className="wb-primary" disabled={updating || !!proposalError}
                   onClick={() => void onDecide(proposal, 'approved')}>Approve</button>

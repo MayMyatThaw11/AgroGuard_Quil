@@ -1,0 +1,79 @@
+.aq-regional {
+  min-width: 0;
+  max-width: 60rem;
+  padding: clamp(12px, 2vw, 24px);
+  font:
+    0.95rem/1.65 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.aq-regional h2 {
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+.aq-regional h3 {
+  margin-block: 1em 0.6em;
+  font-weight: 600;
+}
+.aq-regional p {
+  opacity: 0.85;
+  margin-block: 0.45rem;
+}
+.aq-region-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.7rem;
+}
+.aq-regional select {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding-inline: 0.5rem;
+  background: var(--surface-sunken);
+  color: inherit;
+  border: 1px solid #82998d80;
+  border-radius: 6px;
+}
+.aq-regional article {
+  border-inline-start: 3px solid #649dc9;
+  padding-inline: 0.75rem;
+  margin-block: 1em;
+}
+.aq-regional strong {
+  font-size: 1.35rem;
+}
+.aq-regional details {
+  border-top: 1px solid #82998d50;
+  padding-block: 0.5rem;
+}
+.aq-regional summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: 0.35rem;
+}
+.aq-regional table {
+  width: 100%;
+  text-align: right;
+  font-size: 0.875rem;
+}
+.aq-regional :is(td, th) {
+  border-bottom: 1px solid #82998d40;
+  padding: 0.3rem;
+}
+.aq-regional :is(td, th):first-child {
+  text-align: left;
+}
+.aq-regional td button {
+  min-height: 40px;
+  text-align: left;
+  padding-inline: 0.45rem;
+}
+.aq-regional button[aria-pressed='true'] {
+  border-left: 3px solid #56be8a;
+  background: #56be8a25;
+}
+.aq-regional :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

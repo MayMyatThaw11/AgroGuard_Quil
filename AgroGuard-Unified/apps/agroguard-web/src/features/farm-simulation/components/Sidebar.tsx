@@ -45,9 +45,10 @@ export function Sidebar({
         <button className="wb-button" onClick={() => onSelect('tests')}>Review diagnostics</button>
       </>}
       {destination === 'workflows' && <>
-        {item('', 'Equipment preview', <Layers size={17} />)}
+        {item('', 'Hybrid farming', <Layers size={17} />)}
+        {item('equipment', 'Equipment preview', <Layers size={17} />)}
         {item('calendar', 'Season calendar', <CalendarDays size={17} />)}
-        <div className="wb-controls">
+        {selection==="equipment" && <div className="wb-controls">
           <h3>Virtual equipment</h3>
           <label>Sluice gate <b>{sluiceGateHeight} cm</b>
             <input type="range" min="0" max="100" value={sluiceGateHeight}
@@ -57,10 +58,10 @@ export function Sidebar({
           <button role="switch" aria-checked={droneSimulated && !windBlocked}
             disabled={windBlocked} onClick={onDispatchDrone}>Drone simulation</button>
           <p>{windBlocked ? 'Drone held by the example wind check.' : 'Local preview only. No device commands are sent.'}</p>
-        </div>
+        </div>}
       </>}
       {destination === 'agents' && <>
-        {item('', 'All tools', <Users size={17} />, INITIAL_AI_AGENTS.length + ' crew members')}
+        {item('', 'Alerts', <Users size={17} />, INITIAL_AI_AGENTS.length + ' crew members')}
         {INITIAL_AI_AGENTS.map(agent => item(agent.id, agent.name,
           <b className="wb-initials">{agent.avatarIcon}</b>, agent.mission))}
       </>}
@@ -71,7 +72,8 @@ export function Sidebar({
         <p>Choose a finding to open that line in the editor.</p>
       </>}
       {destination === 'knowledge' && <>
-        {item('', 'Crop profile', <BookOpen size={17} />)}
+        {item('', 'Regional records', <BookOpen size={17} />)}
+        {item('profile', 'Crop profile', <BookOpen size={17} />)}
         {item('standard', 'Standard & inputs', <NotebookText size={17} />)}
         {item('harvest', 'Harvest records', <CalendarDays size={17} />)}
       </>}

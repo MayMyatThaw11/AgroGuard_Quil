@@ -1,8 +1,10 @@
 import React, { Suspense, lazy, useState, useEffect } from 'react';
 import { ASEAN_PRESETS, organicPremiumPerHa } from './data/presets';
 import type { AseanPreset, CommitRecord, GoogleEarthLandParcel } from './types';
+import './components/fieldsim/fieldWorkspace.css';
 import { GlobalTopBar } from './components/GlobalTopBar';
 import { ActivityBar, type ActivityDestination } from './components/ActivityBar';
+import { ScenarioDesk,useCaseSelection } from './components/ScenarioDesk';
 import { Sidebar } from './components/Sidebar';
 import { CodeEditor } from './components/CodeEditor';
 import { StatusBar } from './components/StatusBar';
@@ -74,7 +76,7 @@ export const App: React.FC = () => {
   // FastMCP Hardware States
   const [mcpValveOpen, setMcpValveOpen] = useState<boolean>(false);
   const [sluiceGateHeight, setSluiceGateHeight] = useState<number>(45);
-  const [droneSimulated, setDroneSimulated] = useState<boolean>(true);
+  const [droneSimulated, setDroneSimulated] = useState<boolean>(false);
 
   // Initial code template
   const [codeText, setCodeText] = useState<string>(generateAgriCode(ASEAN_PRESETS[0], true));
@@ -184,6 +186,9 @@ export const App: React.FC = () => {
   };
 
   const handleFixLint = () => {
+    const index = exampleInputLine(codeText);
+    if (!index || !window.confirm('Preview draft change · Line ' + index + '\nsynthetic_urea → AzollaBioCompost\nApply this example change to the in-memory draft?')) return;
+    setJump({line:index});
     setCodeText(prev => {
       const line = exampleInputLine(prev);
       if (!line) return prev;
@@ -249,16 +254,42 @@ export const App: React.FC = () => {
     windSpeedMs
   };
 
-  const handleSelectDestination = (destination: ActivityDestination) => {
+  const field=useCaseSelection();
+  const scenarioId=field.current?.context.scenario_id;
+  useEffect(()=>{
+    setMcpValveOpen(false);
+    setDroneSimulated(false);
+    setSluiceGateHeight(0);
+    setIsSimulating(false);
+    setCurrentDay(1);
+  },[scenarioId]);
+  const handleSelectDestination = (destination: ActivityDestination,part='') => {
+    if(destination!=='operations' && destination!=='spatial'){
+      if(activeView==='farm-map' && farmBookmark.current){
+        const mark=farmBookmark.current;
+        const previous=field.current?.context;
+        if(field.dirty.current && previous && (previous.farm_id!==mark.id || previous.parcel_id!==mark.field || previous.contract_hash!==(mark.contract??null))
+          && !window.confirm('Switch fields and discard the previous scenario inputs?'))return;
+        void field.select(mark);
+      }
+      else if(activeView==='ops'||(activeView==='farm-map'&&field.current?.fromMap)){
+        if(field.dirty.current&&!window.confirm('Clear unsaved inputs and choose a field?'))return;
+        void field.select(null);
+      }
+      else if(field.current?.target.kind==='own'){
+        const {target,context}=field.current;
+        void field.select({kind:'own',id:target.id,field:context.parcel_id,contract:target.contract});
+      }
+    }
     const dest = destination === 'spatial' ? 'operations' : destination;
     const views = { operations: 'farm-map', agronomy: 'agronomy', explorer: 'editor', workflows: 'workflow',
       agents: 'agents', knowledge: 'vault', tests: 'tests' };
     setActiveDestination(dest);
     setActiveView(views[dest]);
-    setSelection('');
+    setSelection(part);
     setJump(null);
     setInspectorOpen(false);
-    setSidebarOpen(!compact && dest !== 'operations' && dest !== 'agronomy');
+    setSidebarOpen(!compact && dest !== 'operations' && dest !== 'agronomy' && (dest !== 'workflows'||part==='equipment'));
     setOutputDrawerOpen(false);
   };
 
@@ -395,7 +426,7 @@ export const App: React.FC = () => {
         {/* 2. LEFT ACTIVITY BAR (Hideable with smooth sliding transition) */}
         <ActivityBar
           activeDestination={activeDestination}
-          onSelectDestination={handleSelectDestination}
+          onSelectDestination={dest=>handleSelectDestination(dest)}
           errorCount={report.errors}
           sidebarOpen={sidebarOpen}
           onToggleSidebar={toggleSidebar}
@@ -458,9 +489,11 @@ export const App: React.FC = () => {
             )}
 
             <div className="flex-1 min-w-0 min-h-0 flex flex-col h-full">
-              {activeView === 'editor' && selection === 'boundary' && (
+              <ScenarioDesk view={activeView} selection={selection} field={field} go={handleSelectDestination}/>
+              {activeView === 'editor' && selection === 'boundary'  && (
                 <section className="wb-page"><div className="wb-content">
-                  <small>Example parcel · Read only</small>
+                  <small>Editor preset · Read only</small>
+                  {field.current && !field.pending && <p>Selected field · {field.current.context.parcel_id} · {field.current.context.contract_hash?.slice(0,12) || 'Example'} · Reviewed exclusions and usable area unknown. The editor preset is independent.</p>}
                   <h1>{importedParcel.name}</h1>
                   <p>The parcel reference is separate from the editable scenario.</p>
                   <button className="wb-button" onClick={() => setSelection('')}>Back to source</button>
@@ -468,14 +501,23 @@ export const App: React.FC = () => {
                 </div></section>
               )}
               {activeView === 'editor' && !showSplitEditor && selection !== 'boundary' && editor}
-              {activeView === 'tests' && (
+              {activeView === 'tests' && selection!=='replay' && (
                 <section className="wb-page"><div className="wb-content">
                   <small>{activeFile}</small>
                   <h1>Scenario checks</h1>
                   <p>Checks the editor draft with the farm API. No hardware tests or benchmarks run here.</p>
+                  <button className="wb-button" onClick={()=>handleSelectDestination('explorer')}>Back to draft</button>
                   {selection && <button className="wb-button" onClick={() => setSelection('')}>Show all findings</button>}
                   <ScenarioChecks report={report} filter={selection} onLine={openLine} />
-                  {selectedFarmId && <ModelResults key={selectedFarmId} farmId={selectedFarmId} />}
+                  {!field.pending && (field.current?.context.mode==='example' || field.current?.seed) && <details className="fv-models" key={scenarioId}>
+                    <summary>Model evidence · {field.current.context.parcel_id}</summary>
+                    <details>
+                      <summary>Field validation unavailable</summary>
+                      <p>This example has no paired field observations. Simulated decisions do not count as validation.</p>
+                      <button className="wb-button" onClick={()=>handleSelectDestination('knowledge')}>View historical regional evaluation</button>
+                    </details>
+                  </details>}
+                  {field.current?.context.mode==='authorized' && !field.current.seed && !field.pending && <ModelResults key={field.current.context.scenario_id} farmId={field.current.target.id} />}
                 </div></section>
               )}
 
@@ -484,13 +526,14 @@ export const App: React.FC = () => {
                   farmId={selectedFarmId}
                   onBack={(at) => {
                     farmBookmark.current = null;
+                    void field.select(null);
                     setMapFocus(at ?? null);
                     setActiveDestination('operations');
                     setActiveView('farm-map');
                   }}
                 />
               )}
-              {activeView === 'agronomy' && <AgronomyView />}
+              {activeView === 'agronomy' && selection==='tools' && <AgronomyView />}
               {activeView === 'paddy-settings' && <PaddySettingsView onBack={() => returnToOperations()} />}
               {(showSplitEditor || ['farm-map','spatial','presets'].includes(activeView)) && (
                 <Suspense fallback={<div className="aq-root aq-farmmap-loading" role="status">Loading the farm map</div>}>
@@ -516,10 +559,11 @@ export const App: React.FC = () => {
                 </Suspense>
               )}
 
-              {activeView === 'workflow' && (
-                <WorkflowDAG
+              {activeView === 'workflow' && ['calendar','equipment'].includes(selection) && (
+                <WorkflowDAG key={scenarioId}
+                  fieldLabel={field.current?.context.parcel_id}
                   activePreset={activePreset}
-                  reference={importedParcel.name}
+                  reference={importedParcel.name + ' (preset wind only)'}
                   gate={sluiceGateHeight} valve={mcpValveOpen} drone={droneSimulated} wind={windSpeedMs}
                   calendar={selection === 'calendar'} onToggleControls={toggleSidebar}
                   currentDay={currentDay}
@@ -527,7 +571,7 @@ export const App: React.FC = () => {
                 />
               )}
 
-              {activeView === 'vault' && (
+              {activeView === 'vault' && !!selection && selection!=='lots' && (
                 <BrainVault activePreset={activePreset} selection={selection} onReview={openTests} />
               )}
 
@@ -535,13 +579,13 @@ export const App: React.FC = () => {
                 <GitLedger commits={commits} />
               )}
 
-              {(activeView === 'agents' || activeView === 'mcp') && (
-                <AgentStudio key={selectedFarmId} farmId={selectedFarmId} script={codeText} selection={selection} />
+              {(activeView === 'agents' || activeView === 'mcp') && selection!=='monitor' && !!selection && !field.pending && field.current?.context.mode==='authorized' && (
+                <AgentStudio key={field.current.context.scenario_id} farmId={field.current.target.id} script={codeText} selection={selection} />
               )}
             </div>
           </div>
 
-          {(activeView === 'workflow' || (activeView === 'editor' && selection !== 'boundary')) && (
+          {((activeView === 'workflow' && ['equipment','calendar'].includes(selection)) || (activeView === 'editor' && selection !== 'boundary')) && (
             <SimulationTimeline
               currentDay={currentDay}
               onSelectDay={setCurrentDay}
@@ -595,6 +639,8 @@ export const App: React.FC = () => {
 
       {/* 9. STATUS BAR */}
       <StatusBar
+        mode={activeView==='farm-map'||field.pending?undefined:field.current?.seed?'example':field.current?.context.mode}
+        lastCheck={activeView==='farm-map'||field.pending?undefined:field.current?.checked}
         scenarioLabel={activePreset.standard}
         report={report}
         drawerOpen={outputDrawerOpen && outputDrawerTab === 'problems'}

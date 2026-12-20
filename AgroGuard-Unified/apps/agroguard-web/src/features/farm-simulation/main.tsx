@@ -19,6 +19,13 @@ const Root: React.FC = () => {
   const refresh = () => void checkSession().then(setSession);
 
   useEffect(refresh, []);
+  useEffect(() => {
+    const changed = (event: StorageEvent) => {
+      if (!event.key || ['agriquill.reporter', 'agriquill.accessCode', 'agroguard_token'].includes(event.key)) window.location.reload();
+    };
+    window.addEventListener('storage', changed);
+    return () => window.removeEventListener('storage', changed);
+  }, []);
 
   if (!fieldFarm && params.has('story')) return <StoryApp />;
   if (session === undefined) return null;

@@ -53,7 +53,7 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
     {
       id: 'agronomy',
       label: 'Agronomy',
-      description: 'Crop suggestion and leaf disease detection from AgroGuard',
+      description: 'Conditions, irrigation scenarios and crop tools',
     },
     {
       id: 'explorer',
@@ -64,22 +64,22 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
     {
       id: 'workflows',
       label: 'Workflows',
-      description: 'Equipment preview and season calendar',
+      description: 'Hybrid farming, water rehearsal, fleet and calendar',
     },
     {
       id: 'agents',
       label: 'Agents',
-      description: 'Crew, farm tools and proposals',
+      description: 'Water alerts, field evidence and farm proposals',
     },
     {
       id: 'tests',
       label: 'Tests',
-      description: 'Scenario checks and findings',
+      description: 'Draft diagnostics, model evidence and replay',
     },
     {
       id: 'knowledge',
       label: 'Knowledge',
-      description: 'Crop profile, standards and harvest notes',
+      description: 'Regional records, historical models and harvest lots',
     }
   ];
 
@@ -102,7 +102,15 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
       }`}
       aria-label="Activity Bar"
     >
-      <div className="flex flex-col space-y-1 w-full" role="tablist" aria-orientation="vertical">
+      <div className="flex flex-col space-y-1 w-full" role="tablist" aria-orientation="vertical" onKeyDown={event=>{
+        const tabs=Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]'));
+        const index=tabs.indexOf(document.activeElement as HTMLButtonElement);
+        if(index<0)return;
+        const next=({ArrowDown:index+1,ArrowUp:index-1,Home:0,End:tabs.length-1} as Record<string,number>)[event.key];
+        if(next===undefined)return;
+        event.preventDefault();
+        tabs[(next+tabs.length)%tabs.length].focus();
+      }}>
         {destinations.map((dest) => {
           const isSelected = activeDestination === dest.id;
           return (

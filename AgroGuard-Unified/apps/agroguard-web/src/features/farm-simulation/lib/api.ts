@@ -271,6 +271,7 @@ export interface ContractListing {
   herds: number;
   valid: boolean;
   seed: boolean;
+  scenario_access?: boolean;
 }
 
 export async function listContracts(signal?: AbortSignal) {

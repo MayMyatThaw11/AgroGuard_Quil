@@ -12,12 +12,13 @@ interface WorkflowDAGProps {
   reference: string;
   wind: number;
   drone: boolean;
+  fieldLabel?: string;
   calendar: boolean;
   onToggleControls: () => void;
 }
 
 export function WorkflowDAG({ activePreset, currentDay, onSelectDay, gate, valve, reference, wind, drone,
-  calendar, onToggleControls }: WorkflowDAGProps) {
+  calendar, fieldLabel, onToggleControls }: WorkflowDAGProps) {
   const [snapshot, setSnapshot] = useState<string>();
   const key = JSON.stringify([activePreset.id, reference, gate, valve, wind, drone]);
   const reviewed = snapshot === key;
@@ -33,6 +34,7 @@ export function WorkflowDAG({ activePreset, currentDay, onSelectDay, gate, valve
   return (
     <section key={String(calendar)} className="wb-page">
       <div className="wb-content">
+        {fieldLabel && <strong>{fieldLabel} · Scenario day {currentDay}</strong>}
         {calendar ? <SeasonCalendar currentDay={currentDay} onSelectDay={onSelectDay} presetCountry={activePreset.country} /> : <>
           <small>Preset · {activePreset.country} · Day {currentDay} · Simulation only</small>
           <h1>Equipment preview</h1>

@@ -1,0 +1,46 @@
+.aq-conditions {
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  padding: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.aq-conditions details {
+  padding-block: 10px;
+  border-top: 1px solid var(--border, #4a6458);
+}
+.aq-conditions summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.aq-conditions details > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr));
+  gap: 12px;
+  padding-block: 12px;
+}
+.aq-conditions label {
+  display: grid;
+  align-content: end;
+  min-width: 0;
+  gap: 6px;
+}
+.aq-conditions input {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  padding: 8px;
+  color: var(--text-primary);
+  background: var(--surface-sunken, #101c18);
+  border: 1px solid var(--border, #4a6458);
+  border-radius: 6px;
+}
+.aq-conditions output {
+  font-weight: 600;
+}
+.aq-conditions .wb-button {
+  justify-self: start;
+  white-space: normal;
+}

@@ -1,0 +1,208 @@
+import React, { useEffect, useState } from 'react';
+import { request } from '../lib/api';
+import { useLang } from '../lib/i18n';
+import { localFrame } from '../lib/fieldsim/localFrame';
+import type { FarmTarget } from '../lib/farmview/farmTarget';
+import { irrigationVolume, pointReading, waterPreview, type PointWeather } from '../lib/conditions';
+import type { ScenarioContext } from '../lib/scenario';
+import './Conditions.css';
+
+export function Conditions({
+  target,
+  context,
+  active,
+}: {
+  active: boolean;
+  target: FarmTarget;
+  context: ScenarioContext;
+}) {
+  const field = target.fields.find((f) => f.id === context.parcel_id);
+  const origin = field && localFrame(field.ring)?.origin;
+  const my = useLang() === 'my';
+  if (
+    !origin ||
+    target.id !== context.farm_id ||
+    (target.kind === 'own') !== (context.mode === 'authorized') ||
+    (target.contract ?? null) !== context.contract_hash ||
+    !Number.isFinite(origin.lat + origin.lon) ||
+    Math.abs(origin.lat) > 90 ||
+    Math.abs(origin.lon) > 180
+  ) {
+    return <p>{my ? 'လယ်ကွက်တည်နေရာ ပြန်ရွေးပါ။' : 'Select a field with a verified location.'}</p>;
+  }
+  return (
+    <Point
+      active={active}
+      key={JSON.stringify([context, origin])}
+      {...origin}
+      context={context}
+      my={my}
+    />
+  );
+}
+
+function Point({
+  lat,
+  lon,
+  context,
+  my,
+  active,
+}: {
+  active: boolean;
+  lat: number;
+  lon: number;
+  context: ScenarioContext;
+  my: boolean;
+}) {
+  const t = (en: string, mm: string) => (my ? mm : en);
+  const [report, setReport] = useState<PointWeather | null>();
+  const [attempt, setAttempt] = useState(0);
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [manual, setManual] = useState('');
+  useEffect(() => {
+    if (!active) return;
+    setReport(undefined);
+    const controller = new AbortController();
+    let timer: number | undefined;
+    request<PointWeather>(
+      `/api/v1/agriquill/weather/now?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`,
+      { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]) },
+    )
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        const reading = pointReading(data, lat, lon, Date.now());
+        setReport(reading ? data : null);
+        if (reading) {
+          setManual('');
+          timer = window.setTimeout(
+            () => setReport(null),
+            Math.max(0, reading.timestamp + 3600000 - Date.now()),
+          );
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setReport(null);
+      });
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [active, attempt, lat, lon]);
+  const reading = report && pointReading(report, lat, lon, Date.now());
+  const volume = irrigationVolume(values.area ?? '', values.target ?? '', values.rain ?? '');
+  const depth = waterPreview(values.depth ?? '', values.change ?? '');
+  const input = (id: string, label: string) => (
+    <label>
+      {label}
+      <input
+        type="number"
+        step="any"
+        min={id === 'change' ? undefined : 0}
+        value={values[id] ?? ''}
+        onChange={(e) => setValues({ ...values, [id]: e.currentTarget.value })}
+      />
+    </label>
+  );
+  return (
+    <section className="aq-conditions">
+      <h3>
+        {t('Conditions', 'ရာသီဥတု')} · {context.parcel_id} · {context.crop_id}
+      </h3>
+      <small>
+        {t('Approximate grid query', 'ခန့်မှန်းတည်နေရာ')} · {lat.toFixed(2)}, {lon.toFixed(2)}
+      </small>
+      <div role="status">
+        {reading && report ? (
+          <>
+            <strong>{reading.temp} °C</strong> · {t('Wind', 'လေ')} {reading.wind ?? '—'} m/s ·{' '}
+            {t('Rain', 'မိုး')} {reading.rain ?? '—'} mm
+            {reading.rain != null && ' / ' + Number(report.interval_s) / 60 + ' min'}
+            <p>
+              {report.provider} ·{' '}
+              {new Date(reading.timestamp).toLocaleString('en-GB', { timeZone: 'Asia/Yangon' })} MMT
+            </p>
+            <small>
+              {t(
+                'Area estimate. Recheck field conditions before planning irrigation.',
+                'ဒေသအတွက် ခန့်မှန်းချက်။ ရေမသွင်းမီ လယ်ကွက် ပြန်စစ်ပါ။',
+              )}
+            </small>
+          </>
+        ) : report === undefined ? (
+          t('Checking weather…', 'ရာသီဥတု စစ်ဆေးနေသည်…')
+        ) : (
+          t(
+            'No verified area report under one hour old.',
+            'တစ်နာရီအတွင်း စစ်ဆေးထားသော အချက်အလက် မရှိပါ။',
+          )
+        )}
+      </div>
+      {report !== undefined && (
+        <button
+          className="wb-button"
+          type="button"
+          onClick={() => {
+            setReport(undefined);
+            setAttempt((a) => a + 1);
+          }}
+        >
+          {t('Refresh weather', 'ပြန်စစ်ရန်')}
+        </button>
+      )}
+      <details open>
+        <summary>{t('Irrigation volume · simulation', 'သွင်းရေပမာဏ · သရုပ်ပြ')}</summary>
+        {report === null && (
+          <label>
+            {t('Manual scenario temperature (°C)', 'ကိုယ်တိုင်ထည့် အပူချိန် (°C)')}
+            <input
+              type="number"
+              step="any"
+              value={manual}
+              onChange={(e) => setManual(e.currentTarget.value)}
+            />
+            {manual && (
+              <button type="button" className="wb-button" onClick={() => setManual('')}>
+                {t('Remove', 'ဖယ်ရန်')}
+              </button>
+            )}
+          </label>
+        )}
+        <p>
+          {t(
+            'Use the same interval for both depths. Grid rain and temperature do not determine retained water. Excludes delivery losses.',
+            'ရေအနက်နှစ်ခုအတွက် တူညီသောကာလ သုံးပါ။ ရေပို့စဉ် ဆုံးရှုံးမှု မပါဝင်ပါ။',
+          )}
+        </p>
+        <div>
+          {input('area', t('Simulated area', 'ယူဆဧရိယာ') + ' (ha)')}
+          {input('target', t('Required water', 'လိုအပ်ရေ') + ' (mm)')}
+          {input('rain', t('Assumed retained rain', 'ယူဆထားသော ကျန်မိုးရေ') + ' (mm)')}
+        </div>
+        <output>
+          {volume == null
+            ? t('Enter area and both depths', 'ဧရိယာနှင့် ရေအနက်နှစ်ခု ထည့်ပါ။')
+            : volume.toLocaleString() + ' m³'}
+        </output>
+      </details>
+      <details>
+        <summary>{t('Flood depth · simulation', 'ရေလွှမ်းအနက် · သရုပ်ပြ')}</summary>
+        <p>
+          {t('Grid elevation', 'ခန့်မှန်းမြေအမြင့်')} · {reading?.elevation ?? '—'} m ·{' '}
+          {t(
+            'Local terrain uncertainty unknown. Use a field reference. No flood warning.',
+            'မြေမျက်နှာပြင် မသေချာပါ။ လယ်မြေမှ အနက်ကို သုံးပါ။ ရေဘေးသတိပေးချက် မဟုတ်ပါ။',
+          )}
+        </p>
+        <div>
+          {input('depth', t('Assumed standing depth', 'ယူဆရေအနက်') + ' (cm)')}
+          {input('change', t('Rise (+) or fall (−)', 'တက် (+) သို့မဟုတ် ကျ (−)') + ' (cm)')}
+        </div>
+        <output>
+          {depth == null
+            ? t('Enter depth and change', 'အနက်နှင့် ပြောင်းလဲမှု ထည့်ပါ။')
+            : depth.toLocaleString() + ' cm'}
+        </output>
+      </details>
+    </section>
+  );
+}

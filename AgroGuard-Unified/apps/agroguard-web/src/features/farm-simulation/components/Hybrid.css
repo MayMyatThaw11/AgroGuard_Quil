@@ -1,0 +1,54 @@
+.aq-hybrid {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.aq-hybrid fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 156px), 1fr));
+  gap: 10px 16px;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+}
+.aq-hybrid label {
+  display: grid;
+  align-content: end;
+  gap: 5px;
+  color: var(--text-secondary);
+}
+.aq-hybrid input {
+  min-width: 0;
+  width: 100%;
+  padding: 8px 10px;
+  background: var(--surface-sunken, #10201a);
+  border-radius: 6px;
+  border: 1px solid var(--border, #50675f);
+  color: var(--text-primary);
+}
+.aq-hybrid section {
+  background: var(--surface-sunken, #10201a);
+  padding: 14px;
+  border-radius: 8px;
+  border-inline-start: 3px solid #5cacbd;
+}
+.aq-hybrid .wb-button {
+  justify-self: start;
+  margin: 2px;
+  white-space: normal;
+}
+.aq-hybrid .wb-button[aria-pressed='true'],
+.aq-hybrid button[type='submit'] {
+  background: #195740;
+  color: #fff;
+  border-color: #78ccab;
+}
+.aq-hybrid a {
+  text-decoration: underline;
+}
+.aq-hybrid [role='alert'] {
+  color: #f0b576;
+}

@@ -44,7 +44,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
           <button className="wb-button" title="Replace this input with AzollaBioCompost"
             onClick={onFixLint}
           >
-            Apply example fix
+            Preview example fix
           </button>
         </div>
       )}
@@ -86,7 +86,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
         />
       </div>
       <div className="wb-editor-info">
-        {lineCount} lines · In memory only <span>Ctrl + ] to indent</span>
+        {lineCount} lines · Independent draft · In memory only <span>Ctrl + ] to indent</span>
       </div>
     </section>
   );
