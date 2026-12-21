@@ -4,6 +4,7 @@ import { ApiError } from '../lib/apiError';
 import { useLang } from '../lib/i18n';
 import type { ScenarioContext } from '../lib/scenario';
 import {
+  followUpComparison,
   initialReplay,
   projection,
   ready,
@@ -36,6 +37,7 @@ function Episode({ context, view, onWater, onRegion }: Props) {
   };
   const [state, send] = useReducer(replay, initialReplay);
   const { revision, decision, fault, result, busy, error } = state;
+  const comparison = followUpComparison(state);
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
   const run = async () => {
@@ -65,6 +67,17 @@ function Episode({ context, view, onWater, onRegion }: Props) {
         response.simulated !== true ||
         response.actuated !== false ||
         !Number.isFinite(response.water_m3) ||
+        !response.next_day_forecasts ||
+        !(['hold', 'act'] as const).every((choice) => {
+          const forecast = response.next_day_forecasts?.[choice];
+          return (
+            forecast?.date === projection[1].date &&
+            forecast.sequence === 2 &&
+            forecast.source === 'replay-preset-v1' &&
+            Number.isFinite(forecast.p50_cm) &&
+            forecast.p50_cm === response.branches[choice].p50[1]
+          );
+        }) ||
         ![response.branches.hold, response.branches.act, response.branches.dry].every(
           (branch) => branch.p50.length === projection.length && branch.p50.every(Number.isFinite),
         )
@@ -258,13 +271,52 @@ function Episode({ context, view, onWater, onRegion }: Props) {
         <>
           <p>
             {t('Local operator', 'အသုံးပြုသူ')} · #{state.reading} · v{revision} ·{' '}
-            {decision === 'hold' ? hold : act} · {state.area} ha · {state.target} cm
+            {decision === 'hold' ? hold : act} · {state.area} ha
+            {decision === 'act' && (
+              <>
+                {' '}
+                · {t('Target', 'ရည်မှန်းချက်')} {state.target} cm
+              </>
+            )}
           </p>
           {state.followUp ? (
-            <p>
-              {t('Next day · Preset reading, no causal inference', 'နောက်တစ်နေ့ · နမူနာသာ ဖြစ်သည်')}{' '}
-              · 08:00 MMT · −14 cm
-            </p>
+            <section className="aq-follow-up" role="status">
+              <strong>{t('Next day · Preset reading', 'နောက်တစ်နေ့ · နမူနာသာ ဖြစ်သည်')}</strong>
+              {comparison ? (
+                <>
+                  <p>
+                    {comparison.date} · 08:00 MMT · {comparison.source} · #{comparison.sequence}
+                  </p>
+                  <dl className="aq-measures">
+                    <div>
+                      <dt>
+                        {t('Forecast', 'ခန့်မှန်းချက်')} · {decision === 'hold' ? hold : act}
+                      </dt>
+                      <dd>{comparison.p50_cm} cm</dd>
+                    </div>
+                    <div>
+                      <dt>{t('Preset reading', 'နမူနာ တိုင်းတာချက်')}</dt>
+                      <dd>{comparison.reading_cm} cm</dd>
+                    </div>
+                    <div>
+                      <dt>{t('Preset minus forecast', 'နမူနာ အနုတ် ခန့်မှန်းချက်')}</dt>
+                      <dd>
+                        {comparison.difference_cm > 0 ? '+' : ''}
+                        {comparison.difference_cm} cm
+                      </dd>
+                    </div>
+                  </dl>
+                </>
+              ) : (
+                <p>{t('Matching follow-up unavailable', 'ကိုက်ညီသော နောက်ဆက်တွဲ မရှိပါ')}</p>
+              )}
+              <p>
+                {t(
+                  'Simulated readings cannot establish forecast accuracy or the effect of an action.',
+                  'သရုပ်ပြသာ ဖြစ်သည်။ တိုင်းတာအတည်ပြု တိကျမှု၊ အကျိုးသက်ရောက်မှု သို့မဟုတ် စက်လုပ်ဆောင်မှု မဟုတ်ပါ။',
+                )}
+              </p>
+            </section>
           ) : (
             view !== 'tests' && (
               <button className="wb-primary" onClick={() => send({ type: 'advance' })}>

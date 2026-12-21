@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { CircleAlert, Clock, Info } from 'lucide-react';
 import { decide, decisionKeys, decisionVars, type Decision } from '../../lib/farmmap/farmDecisions.ts';
 import { useFarmWeather } from '../../lib/farmmap/farmLive.ts';
 import { CROPS } from '../../lib/farmmap/farmMapTheme.ts';
@@ -87,7 +88,11 @@ export const TodayCard: React.FC<{ farm: Farm | null; onSell: () => void }> = ({
       {farm && !current ? <p className="aq-fm-today-text" role="status">{t('farmMap.today.allGood')}</p> : null}
       {current ? (
         <div key={current.key} className={`aq-fm-today-item is-${current.level}`}>
-          <p className="aq-fm-today-text" role="status">{sentence(current)}</p>
+          <p className="aq-fm-today-text" role="status">
+            {current.level === 'act' ? <CircleAlert size={18} aria-hidden /> :
+              current.level === 'watch' ? <Clock size={18} aria-hidden /> : <Info size={18} aria-hidden />}
+            {sentence(current)}
+          </p>
           <EpiTag kind={epistemicOf(current)} />
           <div className="aq-fm-mk-offer-actions">
             {current.source !== 'decision' ? <AqButton variant="primary" large onClick={onSell}>{t('farmMap.today.openMarket')}</AqButton> : null}

@@ -65,9 +65,9 @@
   cursor: pointer;
   font-weight: 650;
 }
-.aq-watch [data-flagged] {
-  border-inline-start: 3px solid #d79538;
-  padding-inline-start: 9px;
+.aq-watch [data-flagged] summary {
+  padding-block: 5px;
+  font-weight: 700;
 }
 .aq-watch li {
   list-style: disc inside;
@@ -80,11 +80,13 @@
 .aq-watch-mode button {
   color: var(--aq-text-muted);
   min-height: 36px;
-  border-bottom: 2px solid transparent;
+  padding-inline: 8px;
+  border-radius: 6px;
 }
 .aq-watch-mode button[aria-pressed=true] {
   color: var(--aq-text-body);
-  border-color: var(--aq-accent-ink);
+  background: var(--aq-surface-tile);
+  font-weight: 700;
 }
 .aq-watch a {
   display: inline-flex;

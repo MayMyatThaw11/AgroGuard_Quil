@@ -131,18 +131,12 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
               onClick={() => handleItemClick(dest.id)}
               className={`relative w-full h-10 flex items-center justify-center transition-colors group focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent)] ${
                 isSelected
-                  ? 'text-[var(--accent)] bg-[var(--surface-raised)]'
+                  ? 'text-[var(--accent)] bg-[var(--surface-hover)] rounded-lg ring-1 ring-inset ring-[var(--border-strong)]'
                   : 'text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-base)]'
               }`}
               title={my ? labels[dest.id] : dest.label + " — " + dest.description}
               aria-label={my ? labels[dest.id] : dest.label}
             >
-              {isSelected && (
-                <div
-                  className="absolute left-0 top-2 bottom-2 w-0.5 bg-[var(--accent)] rounded-r"
-                  aria-hidden="true"
-                />
-              )}
               <FarmMark name={dest.id} />
               {dest.badgeCount !== undefined && dest.badgeCount > 0 && (
                 <span

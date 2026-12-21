@@ -40,9 +40,10 @@
   color: var(--aq-text-strong);
 }
 
-.aq-fm-today-item.is-act { border-left: 4px solid var(--aq-clay-500); padding-left: var(--aq-space-3); }
-.aq-fm-today-item.is-watch { border-left: 4px solid var(--aq-grain-500); padding-left: var(--aq-space-3); }
-.aq-fm-today-item.is-info { border-left: 4px solid var(--aq-leaf-600); padding-left: var(--aq-space-3); }
+.aq-fm-today-item .aq-fm-today-text { display: flex; align-items: baseline; gap: var(--aq-space-2); }
+.aq-fm-today-item svg { flex: none; align-self: flex-start; margin-top: 0.2em; }
+.aq-fm-today-item.is-act .aq-fm-today-text svg { color: var(--aq-clay-500); }
+.aq-fm-today-item.is-watch .aq-fm-today-text svg { color: var(--aq-grain-500); }
 
 :lang(my) .aq-fm-today-text,
 :lang(km) .aq-fm-today-text { line-height: 1.6; }

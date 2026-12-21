@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Check } from 'lucide-react';
 import { useLang } from '../lib/i18n';
 import type { FarmTarget } from '../lib/farmview/farmTarget';
 import {
@@ -15,7 +16,9 @@ type Props = { target: FarmTarget; active: boolean };
 
 export function FleetReplay(props: Props) {
   const { kind, id, selectedId, contract } = props.target;
-  return <Run key={JSON.stringify([kind, id, selectedId, contract])} {...props} />;
+  return (
+    <Run key={JSON.stringify([kind, id, selectedId, contract, props.target.fields])} {...props} />
+  );
 }
 
 function Run({ target, active }: Props) {
@@ -24,6 +27,13 @@ function Run({ target, active }: Props) {
   const [count, setCount] = useState(1);
   const [capacity, setCapacity] = useState<8 | 20>(8);
   const [scope, setScope] = useState<'one' | 'all'>('one');
+  const [transfer, setTransfer] = useState('');
+  const [appliedSettings, setAppliedSettings] = useState('');
+  const transferSeconds = scope === 'one' || transfer.trim() === '' ? null : Number(transfer);
+  const settings = JSON.stringify([count, capacity, scope, transferSeconds]);
+  const validTransfer =
+    transferSeconds === null ||
+    (Number.isFinite(transferSeconds) && transferSeconds >= 0 && transferSeconds <= 3600);
   const [units, setUnits] = useState<Unit[]>([]);
   const [blocked, setBlocked] = useState(false);
   const [index, setIndex] = useState(0);
@@ -64,10 +74,11 @@ function Run({ target, active }: Props) {
       )
     )
       return;
-    const plan = schedule(target, count, capacity, scope);
+    const plan = validTransfer ? schedule(target, count, capacity, scope, transferSeconds) : null;
     setBlocked(!plan);
     if (!plan) return;
     setUnits(plan);
+    setAppliedSettings(settings);
     setIndex(0);
     setSeek(null);
   }
@@ -79,6 +90,7 @@ function Run({ target, active }: Props) {
     if (!l.online) return t('Sensor offline', 'အာရုံခံကိရိယာ ပြတ်တောက်');
     if (!l.tank) return t('Refill needed', 'ရေပြန်ဖြည့်ရန်');
     if (!l.running) return t('Paused', 'ခေတ္တရပ်');
+    if (unit.transferRemaining > 0) return t('Inter-field transfer', 'အကွက်ကြား ရွှေ့ပြောင်းနေ');
     return l.flow > 0 ? t('Applying water', 'ရေဖျန်းနေ') : t('In transit', 'ရွေ့လျားနေ');
   }
   const marker = lab && seek !== null ? previewPosition(lab, seek / 100) : lab;
@@ -91,11 +103,11 @@ function Run({ target, active }: Props) {
       <h2>{t('Virtual fleet · Water only', 'ဒရုန်း သရုပ်ပြ · ရေသာ')}</h2>
       <p>
         {t(
-          'One drone queues all fields. Multiple drones divide fields. No travel time between fields or physical dispatch.',
-          'တစ်စင်းလျှင် အကွက်စဉ်အလိုက်လုပ်သည်။ အများရှိပါက အကွက်ခွဲလုပ်သည်။ အကွက်ကြား ခရီးချိန်မပါ။ တကယ်မပျံသန်းပါ။',
+          'One drone works through its queue in order. Multiple drones split the fields. Travel time is a user estimate. No equipment commands.',
+          'တစ်စင်းလျှင် အကွက်စဉ်အလိုက်လုပ်သည်။ အများရှိပါက အကွက်ခွဲလုပ်သည်။ အကွက်ကြား ရွှေ့ချိန်သည် သင်သတ်မှတ်သော ယူဆချက်သာဖြစ်ပြီး တကယ့်ခရီးပုံစံ မဟုတ်ပါ။ စက်ပစ္စည်းသို့ အမိန့်မပို့ပါ။',
         )}
       </p>
-      <div className="wb-tools">
+      <div className="wb-tools aq-fleet-settings">
         <label>
           {t('Pending scope', 'သတ်မှတ်ရန် နယ်ပယ်')}
           <select
@@ -133,10 +145,42 @@ function Run({ target, active }: Props) {
             <option value="20">20 L</option>
           </select>
         </label>
-        <button className="wb-primary" disabled={!active} onClick={start}>
+        {scope === 'all' && (
+          <label>
+            {t('Transfer per move (s)', 'အကွက်ကြားရွှေ့ချိန် (စက္ကန့်)')}
+            <input
+              type="number"
+              min="0"
+              max="3600"
+              step="any"
+              value={transfer}
+              placeholder={t('Excluded', 'မပါဝင်ပါ')}
+              aria-describedby="aq-transfer-help"
+              aria-invalid={!validTransfer}
+              onChange={(e) => setTransfer(e.target.value)}
+            />
+          </label>
+        )}
+        <button className="wb-primary" disabled={!active || !validTransfer} onClick={start}>
           {t('Apply and replay', 'သတ်မှတ်ပြီး စတင်ပါ')}
         </button>
       </div>
+      {scope === 'all' && (
+        <p id="aq-transfer-help" role={validTransfer ? undefined : 'alert'}>
+          {t(
+            'Enter 0–3600 seconds between fields or leave blank to exclude travel.',
+            'အကွက်ကြားရွှေ့ချိန် 0–3600 စက္ကန့် ထည့်ပါ။ ခရီးချိန်မထည့်ရန် ကွက်လပ်ထားပါ။',
+          )}
+        </p>
+      )}
+      {units.length > 0 && settings !== appliedSettings && (
+        <p role="status">
+          {t(
+            'Pending settings changed. Replay still uses the applied settings below.',
+            'သတ်မှတ်ချက်အသစ်များ မသုံးရသေးပါ။ အောက်ပါ ပြသမှုသည် ယခင်သတ်မှတ်ချက်များကို သုံးနေသည်။',
+          )}
+        </p>
+      )}
       {blocked && (
         <p role="alert">
           {t(
@@ -156,6 +200,7 @@ function Run({ target, active }: Props) {
               setSeek(null);
             }}
           >
+            {index === i && <Check size={16} aria-hidden />}
             {t('Drone', 'ဒရုန်း')} {i + 1} · {status(u)}
           </button>
         ))}
@@ -165,6 +210,28 @@ function Run({ target, active }: Props) {
           <strong>
             {job.id} · {selected.index + 1}/{selected.jobs.length} · {status(selected)}
           </strong>
+          <p>
+            {selected.transferSeconds === null
+              ? t(
+                  'Applied scenario: inter-field travel excluded',
+                  'အသုံးပြုထားသော သရုပ်ပြမှု - အကွက်ကြား ခရီးချိန်မပါ',
+                )
+              : `${t('User-assumed transfer per move', 'တစ်ကြိမ်ရွှေ့ရန် သင်ယူဆသောအချိန်')}: ${selected.transferSeconds} ${t('seconds', 'စက္ကန့်')}`}
+          </p>
+          {selected.jobs.length > 1 && selected.transferSeconds !== null && (
+            <p>
+              {t('Transfer remaining', 'ရွှေ့ချိန်လက်ကျန်')} {selected.transferRemaining.toFixed(2)}{' '}
+              {t('seconds', 'စက္ကန့်')} · {t('Transfer elapsed', 'ရွှေ့ချိန်ကုန်ဆုံးပြီး')}{' '}
+              {selected.travelElapsed.toFixed(2)} {t('seconds', 'စက္ကန့်')}
+            </p>
+          )}
+          <p>
+            {t('Simulated active time', 'သရုပ်ပြ လှုပ်ရှားချိန်')}{' '}
+            {(
+              selected.travelElapsed + selected.jobs.reduce((sum, j) => sum + j.lab.elapsed, 0)
+            ).toFixed(2)}{' '}
+            {t('seconds', 'စက္ကန့်')}
+          </p>
           <p>
             {t('Water left', 'ရေလက်ကျန်')} {lab.tank.toFixed(2)} / {lab.capacity} L ·{' '}
             {lab.flow.toFixed(2)} L/min
@@ -190,7 +257,9 @@ function Run({ target, active }: Props) {
                 strokeWidth={span * 0.009}
               />
             ))}
-            <circle cx={marker.x} cy={marker.z} r={span * 0.03} fill="currentColor" />
+            {selected.transferRemaining === 0 && (
+              <circle cx={marker.x} cy={marker.z} r={span * 0.03} fill="currentColor" />
+            )}
           </svg>
           {!lab.done && !selected.cancelled && (
             <div className="wb-actions">
@@ -219,7 +288,7 @@ function Run({ target, active }: Props) {
               </button>
             </div>
           )}
-          {!lab.running && (
+          {!lab.running && selected.transferRemaining === 0 && (
             <label>
               {t('Preview position only', 'နေရာကြိုကြည့်ရန်သာ')}
               <input

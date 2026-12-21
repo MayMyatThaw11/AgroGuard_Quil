@@ -69,6 +69,17 @@ def build(caller_dep) -> APIRouter:
         )
         return {
             **result,
+            "next_day_forecasts": {
+                choice: {
+                    "date": body.days[1].date.isoformat(),
+                    "sequence": 2,
+                    "p50_cm": result["branches"][choice]["p50"][1],
+                    "source": "replay-preset-v1",
+                }
+                for choice in ("hold", "act")
+            }
+            if len(body.days) > 1
+            else None,
             "revision": body.revision,
             "simulated": True,
             "actuated": False,

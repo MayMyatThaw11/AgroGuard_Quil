@@ -60,3 +60,47 @@ def test_reviewed_release():
     assert row["source_page"] == 106
     assert row["yield_tonnes_per_ha"] == pytest.approx(9953729 * 1.016 / (5124596 * 0.4047))
     assert len(api.snapshot()["rows"]) == 3143
+
+
+def test_nearest_earlier_scoped_signed_and_gaps(release, monkeypatch):
+    data = json.loads(api.SNAPSHOT.read_text())
+    current = data["rows"]["sample"]
+    for name, overrides in {
+        "earlier": dict(reporting_period="2021-2022", yield_tonnes_per_ha=4),
+        "older": dict(reporting_period="2017-2018", yield_tonnes_per_ha=1),
+        "future": dict(reporting_period="2025-2026", yield_tonnes_per_ha=9),
+        "other_crop": dict(crop_id="maize", reporting_period="2023-2024"),
+        "other_region": dict(region_id="B", reporting_period="2023-2024"),
+        "other_season": dict(season="winter", reporting_period="2023-2024"),
+    }.items():
+        data["rows"][name] = dict(current, **dict(overrides, benchmark_id=name))
+    api.SNAPSHOT.write_text(json.dumps(data))
+    monkeypatch.setattr(api, "VERSION", hashlib.sha256(api.SNAPSHOT.read_bytes()).hexdigest())
+    response = release.get("/regional/benchmarks?benchmark_id=sample").json()
+    comparison = response["comparisons"]["sample"]
+    assert comparison["previous"]["benchmark_id"] == "earlier"
+    assert comparison["previous"]["version"] == response["version"]
+    assert comparison["change_tonnes_per_ha"] == -1
+    assert comparison["reason"] is None
+    data["rows"]["duplicate"] = dict(data["rows"]["earlier"], benchmark_id="duplicate")
+    ambiguous = api.historical_change(current, list(data["rows"].values()))
+    assert ambiguous["change_tonnes_per_ha"] is None
+    assert ambiguous["reason"] == "ambiguous_earlier_records"
+
+
+def test_missing_earlier_record_is_not_zero(release):
+    comparison = release.get("/regional/benchmarks").json()["comparisons"]["sample"]
+    assert comparison == dict(previous=None, change_tonnes_per_ha=None, reason="no_earlier_record")
+
+
+@pytest.mark.parametrize("value, expected", [(2, 1), (3, 0), (4, -1)])
+def test_historical_change_direction(value, expected):
+    current = dict(
+        region_id="A",
+        crop_id="paddy",
+        season="unspecified",
+        reporting_period="2024-2025",
+        yield_tonnes_per_ha=3,
+    )
+    previous = dict(current, reporting_period="2020-2021", yield_tonnes_per_ha=value)
+    assert api.historical_change(current, [previous, current])["change_tonnes_per_ha"] == expected

@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
+import { Check } from 'lucide-react';
 import { getContract, listContracts } from '../lib/api';
 import { getFarmMap } from '../lib/farmmap/farmMapData';
 import { fromExample, fromOwn, type FarmTarget } from '../lib/farmview/farmTarget';
@@ -331,6 +332,7 @@ export function ScenarioDesk({ view, selection, go, field }: Props) {
                 aria-pressed={key === selection}
                 onClick={() => go(destinations[view as keyof typeof destinations], key)}
               >
+                {key === selection && <Check size={15} strokeWidth={2.4} aria-hidden />}
                 {t(en, mm)}
               </button>
             ))}

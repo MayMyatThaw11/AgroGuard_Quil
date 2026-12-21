@@ -724,12 +724,12 @@
   background: linear-gradient(90deg, var(--aq-leaf-600), var(--aq-leaf-400));
 }
 
-.aq-fm-ss-farmer { padding-left: var(--aq-space-3); border-left: 2px solid var(--aq-leaf-400); }
+.aq-fm-ss-farmer + .aq-fm-ss-farmer { padding-top: var(--aq-space-3); border-top: 1px solid var(--aq-border-subtle); }
 
 .aq-fm-mk-hint {
   margin: 0;
   padding: var(--aq-space-2) var(--aq-space-3);
-  border-left: 3px solid var(--aq-grain-500);
+  border-radius: var(--aq-radius-md);
   font: 500 13px/1.5 var(--aq-font-sans);
   background: var(--aq-surface-tile);
 }

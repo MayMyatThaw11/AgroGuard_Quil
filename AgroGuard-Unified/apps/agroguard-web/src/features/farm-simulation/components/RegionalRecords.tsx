@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ArrowRight, Check } from 'lucide-react';
 import { request } from '../lib/api';
 import { useLang } from '../lib/i18n';
 import { CropArt } from './CropArt';
@@ -36,6 +37,14 @@ type Release = {
   periods: string[];
   crops: Record<string, string>;
   coverage: number;
+  comparisons?: Record<
+    string,
+    {
+      previous: Benchmark | null;
+      change_tonnes_per_ha: number | null;
+      reason: string | null;
+    }
+  >;
   floods: Record<
     string,
     {
@@ -205,39 +214,105 @@ export function RegionalRecords({
           )}
           {data.rows
             .filter((r) => r.region_id === region)
-            .map((r) => (
-              <article key={r.benchmark_id}>
-                <strong>{r.yield_tonnes_per_ha.toFixed(2)} t/ha</strong> · {season(r.season)}
-                <p>
-                  {r.production_tonnes.toLocaleString()} t ÷ {r.harvested_area_ha.toLocaleString()}{' '}
-                  ha
-                </p>
-                <details>
-                  <summary>
-                    {t('Source', 'ရင်းမြစ်')} · {r.source_id} · {r.source_table} · PDF{' '}
-                    {r.source_page}
-                  </summary>
-                  <p>
-                    {r.publisher} · {r.publication} · {r.region_name}
-                  </p>
-                  <p>
-                    {t('Catalogue entry', 'စာရင်းသွင်းရက်')} {r.available_on} ·{' '}
-                    {r.revised ? t('Revised', 'ပြင်ဆင်ထားသည်') : t('Reported', 'ဖော်ပြထားသည်')}
-                  </p>
-                  <p>
-                    {r.raw_harvested_acres} ac × {r.area_factor} ha/ac
-                    <br />
-                    {r.raw_production_ton} long tons × {r.mass_factor} t/long ton
-                  </p>
-                  <p>SHA-256 · {r.sha256}</p>
-                </details>
-                {crop === 'paddy' && r.season === 'unspecified' && (
-                  <button className="wb-button" onClick={() => onCompare(r)}>
-                    {t('Preview rice assumption', 'စပါးအထွက်နှုန်း ယူဆချက်ကို ကြည့်ရန်')}
-                  </button>
-                )}
-              </article>
-            ))}
+            .map((r) => {
+              const comparison = data.comparisons?.[r.benchmark_id];
+              const previous = comparison?.previous;
+              const change = comparison?.change_tonnes_per_ha;
+              const paired =
+                previous &&
+                change != null &&
+                previous.version === r.version &&
+                previous.region_id === r.region_id &&
+                previous.crop_id === r.crop_id &&
+                previous.season === r.season &&
+                previous.reporting_period < r.reporting_period;
+              return (
+                <article key={r.benchmark_id} className="aq-yield">
+                  <dl className="aq-measures">
+                    <div>
+                      <dt>{t('Harvested yield', 'ရိတ်သိမ်း အထွက်နှုန်း')}</dt>
+                      <dd>{r.yield_tonnes_per_ha.toFixed(2)} t/ha</dd>
+                      <dd>{season(r.season)}</dd>
+                    </div>
+                    {paired ? (
+                      <div>
+                        <dt>
+                          {t('Change since', 'နှိုင်းယှဉ်သည့်ကာလ')} <span>{previous.reporting_period}</span>
+                        </dt>
+                        <dd>
+                          {change.toLocaleString('en-US', {
+                            signDisplay: 'exceptZero',
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}{' '}
+                          t/ha
+                        </dd>
+                        <dd>
+                          {t('Earlier yield', 'ယခင်အထွက်နှုန်း')} ·{' '}
+                          <span>{previous.yield_tonnes_per_ha.toFixed(2)} t/ha</span>
+                        </dd>
+                      </div>
+                    ) : (
+                      <div>
+                        <dt>{t('Earlier yield', 'ယခင်အထွက်နှုန်း')}</dt>
+                        <dd className="aq-unavailable">
+                          {comparison?.reason === 'no_earlier_record'
+                            ? t(
+                                'No earlier record for this season',
+                                'ဤရာသီအတွက် အစောပိုင်းမှတ်တမ်း မရှိပါ',
+                              )
+                            : t('Comparison unavailable', 'နှိုင်းယှဉ်၍ မရပါ')}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                  <details>
+                    <summary>
+                      {t('Source', 'ရင်းမြစ်')} · {r.source_id} · {r.source_table} · PDF{' '}
+                      {r.source_page}
+                    </summary>
+                    <p>
+                      {r.production_tonnes.toLocaleString()} t ÷{' '}
+                      {r.harvested_area_ha.toLocaleString()} ha
+                    </p>
+                    {paired && (
+                      <p>
+                        {t(
+                          'Nearest earlier record for this crop, region and season',
+                          'သီးနှံ၊ ဒေသနှင့် ရာသီ တူညီသည့် အနီးဆုံး အစောပိုင်းမှတ်တမ်း',
+                        )}{' '}
+                        · {previous.reporting_period} → {r.reporting_period} · {previous.source_id}{' '}
+                        · {previous.source_table} · PDF {previous.source_page}
+                        <br />
+                        {t(
+                          'Change uses unrounded yields across these two periods.',
+                          'ကာလနှစ်ခု၏ မူရင်းတန်ဖိုးများဖြင့် တွက်ချက်ထားသည်။',
+                        )}
+                      </p>
+                    )}
+                    <p>
+                      {r.publisher} · {r.publication} · {r.region_name}
+                    </p>
+                    <p>
+                      {t('Catalogue entry', 'စာရင်းသွင်းရက်')} {r.available_on} ·{' '}
+                      {r.revised ? t('Revised', 'ပြင်ဆင်ထားသည်') : t('Reported', 'ဖော်ပြထားသည်')}
+                    </p>
+                    <p>
+                      {r.raw_harvested_acres} ac × {r.area_factor} ha/ac
+                      <br />
+                      {r.raw_production_ton} long tons × {r.mass_factor} t/long ton
+                    </p>
+                    <p>SHA-256 · {r.sha256}</p>
+                  </details>
+                  {crop === 'paddy' && r.season === 'unspecified' && (
+                    <button className="wb-button" onClick={() => onCompare(r)}>
+                      {t('Preview rice assumption', 'စပါးအထွက်နှုန်း ယူဆချက်ကို ကြည့်ရန်')}
+                      <ArrowRight size={15} aria-hidden />
+                    </button>
+                  )}
+                </article>
+              );
+            })}
           <details open>
             <summary>
               {t('Coverage', 'အကျုံးဝင်မှု')} · {data.coverage}/{data.regions.length}
@@ -256,6 +331,7 @@ export function RegionalRecords({
                     <tr key={id}>
                       <td>
                         <button aria-pressed={region === id} onClick={() => setRegion(id)}>
+                          {region === id && <Check size={15} aria-hidden />}
                           {id === 'Naypyidaw'
                             ? t('Nay Pyi Taw · Union territory', 'နေပြည်တော် ပြည်ထောင်စုနယ်မြေ')
                             : id}

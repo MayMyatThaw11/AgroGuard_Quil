@@ -1,7 +1,7 @@
 .aq-regional {
   min-width: 0;
   max-width: 60rem;
-  padding: clamp(12px, 2vw, 24px);
+  margin-inline: auto;
   font:
     0.95rem/1.65 system-ui,
     sans-serif;
@@ -17,7 +17,7 @@
   font-weight: 600;
 }
 .aq-regional p {
-  opacity: 0.85;
+  color: var(--text-secondary);
   margin-block: 0.45rem;
 }
 .aq-region-filters {
@@ -36,15 +36,56 @@
   border-radius: 6px;
 }
 .aq-regional article {
-  border-inline-start: 3px solid #649dc9;
-  padding-inline: 0.75rem;
-  margin-block: 1em;
+  margin-block: 0.75rem;
 }
-.aq-regional strong {
-  font-size: 1.35rem;
+.aq-yield {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  padding: 14px 16px;
+  background: var(--surface-base);
+}
+.aq-yield .aq-measures span {
+  white-space: nowrap;
+}
+.aq-yield details[open] {
+  grid-column: 1 / -1;
+}
+.aq-yield > button {
+  justify-self: start;
+}
+@media (max-width: 600px) {
+  .aq-yield {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .aq-region-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 10px;
+  }
+  .aq-region-filters label:last-child {
+    grid-column: 1 / -1;
+  }
+  .aq-regional select {
+    min-width: 0;
+  }
+  .aq-regional h3 {
+    margin-block: 0.65rem;
+  }
+}
+@media (min-width: 360px) and (max-width: 600px) {
+  .aq-yield .aq-measures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .aq-yield .aq-measures dt {
+    min-height: 3.3em;
+  }
 }
 .aq-regional details {
-  border-top: 1px solid #82998d50;
+  border-top: 1px solid var(--border-default);
   padding-block: 0.5rem;
 }
 .aq-regional summary {
@@ -70,8 +111,24 @@
   padding-inline: 0.45rem;
 }
 .aq-regional button[aria-pressed='true'] {
-  border-left: 3px solid #56be8a;
-  background: #56be8a25;
+  font-weight: 650;
+}
+.aq-regional tr:has([aria-pressed='true']) {
+  background: var(--surface-raised);
+}
+.aq-regional td svg {
+  display: inline;
+  margin-right: 6px;
+  color: var(--accent);
+}
+.aq-regional .aq-yield details {
+  padding: 0;
+  border: 0;
+}
+.aq-yield .aq-measures {
+  grid-column: 1 / -1;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-default);
 }
 .aq-regional :focus-visible {
   outline: 2px solid currentColor;

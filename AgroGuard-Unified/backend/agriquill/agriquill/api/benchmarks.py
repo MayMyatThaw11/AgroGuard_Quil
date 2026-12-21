@@ -1,5 +1,6 @@
 import hashlib
 import json
+from collections.abc import Iterable
 from functools import lru_cache
 from pathlib import Path
 
@@ -42,6 +43,29 @@ def resolve(benchmark_id: str, version: str) -> dict:
     return dict(row, version=VERSION)
 
 
+def historical_change(row: dict, records: Iterable[dict]) -> dict:
+    candidates = [
+        r
+        for r in records
+        if r["region_id"] == row["region_id"]
+        and r["crop_id"] == row["crop_id"]
+        and r["season"] == row["season"]
+        and r["reporting_period"] < row["reporting_period"]
+    ]
+    if not candidates:
+        return dict(previous=None, change_tonnes_per_ha=None, reason="no_earlier_record")
+    period = max(r["reporting_period"] for r in candidates)
+    nearest = [r for r in candidates if r["reporting_period"] == period]
+    if len(nearest) != 1:
+        return dict(previous=None, change_tonnes_per_ha=None, reason="ambiguous_earlier_records")
+    previous = nearest[0]
+    return dict(
+        previous=dict(previous, version=VERSION),
+        change_tonnes_per_ha=row["yield_tonnes_per_ha"] - previous["yield_tonnes_per_ha"],
+        reason=None,
+    )
+
+
 @router.get("/regional/benchmarks")
 def benchmarks(
     region_id: str | None = None,
@@ -79,6 +103,7 @@ def benchmarks(
         version=VERSION,
         schema=data["schema"],
         rows=rows,
+        comparisons={r["benchmark_id"]: historical_change(r, data["rows"].values()) for r in rows},
         metrics=metrics,
         runs=data["runs"],
         regions=data["regions"],

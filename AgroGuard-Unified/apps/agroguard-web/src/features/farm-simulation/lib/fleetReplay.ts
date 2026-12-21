@@ -4,7 +4,15 @@ import type { FarmTarget } from './farmview/farmTarget.ts';
 import { advance, flightPath, makeLab, pauseLab, seekLab, type Lab } from './farmview/fieldLab.ts';
 
 type Job = { id: string; lab: Lab };
-export type Unit = { jobs: Job[]; index: number; refills: number; cancelled: boolean };
+export type Unit = {
+  jobs: Job[];
+  index: number;
+  refills: number;
+  cancelled: boolean;
+  transferSeconds: number | null;
+  transferRemaining: number;
+  travelElapsed: number;
+};
 export type Command =
   'tick' | 'pause' | 'resume' | 'disconnect' | 'reconnect' | 'refill' | 'cancel';
 export const current = (u: Unit): Job | undefined => u.jobs[u.index];
@@ -15,11 +23,15 @@ export function schedule(
   count: number,
   capacity: 8 | 20,
   scope: 'one' | 'all',
+  transferSeconds: number | null = null,
 ): Unit[] | null {
   if (
     !Number.isInteger(count) ||
     count < 1 ||
     count > 4 ||
+    (transferSeconds !== null &&
+      (!Number.isFinite(transferSeconds) || transferSeconds < 0 || transferSeconds > 3600)) ||
+    !['one', 'all'].includes(scope) ||
     ![8, 20].includes(capacity) ||
     (target.kind === 'own' && !target.contract)
   )
@@ -29,6 +41,9 @@ export function schedule(
     index: 0,
     refills: 0,
     cancelled: false,
+    transferSeconds,
+    transferRemaining: 0,
+    travelElapsed: 0,
   }));
   const seen = new Set<string>();
   for (const field of target.fields) {
@@ -68,9 +83,17 @@ export function stepUnit(unit: Unit, command: Command): Unit {
   next.jobs[unit.index] = { ...job, lab };
   if (command === 'tick') {
     if (!lab.running || !lab.online || lab.tank <= 0) return unit;
+    if (unit.transferRemaining > 0) {
+      const dt = Math.min(0.05, unit.transferRemaining);
+      next.transferRemaining = Math.max(0, unit.transferRemaining - dt);
+      if (next.transferRemaining < 1e-9) next.transferRemaining = 0;
+      next.travelElapsed += dt;
+      return next;
+    }
     advance(lab, 0.05);
     if (lab.tank <= 0 || lab.done) pauseLab(lab);
     if (lab.done && next.jobs[unit.index + 1]) {
+      next.transferRemaining = unit.transferSeconds ?? 0;
       const waiting = next.jobs[++next.index];
       next.jobs[next.index] = {
         ...waiting,

@@ -40,11 +40,34 @@ try {
   await button('Compare three days').click();
   await button('Record simulation · Hold').click();
   await button('Advance to next day').click();
+  const followUp = page.locator('.aq-follow-up:visible');
+  assert.deepEqual(await followUp.locator('dd').allTextContents(), ['-17 cm', '-14 cm', '+3 cm']);
   await shot('water');
   await page.locator('.aq-case-body').getByRole('button', { name: 'Regional records' }).click();
   await button('Preview rice assumption').waitFor();
   assert.match(await page.locator('.aq-regional article').first().innerText(), /4\.88 t\/ha/);
+  const yieldPanel = page.locator('.aq-regional article').first();
+  assert.match(await yieldPanel.innerText(), /Change since 2023-2024/);
+  assert.match(await yieldPanel.innerText(), /\+0\.26 t\/ha/);
+  const regionalTab = page.locator('.aq-case nav [aria-pressed="true"]');
+  assert.equal(await regionalTab.evaluate(el => getComputedStyle(el).boxShadow), 'none');
+  assert(await yieldPanel.evaluate(el => {
+    const style = getComputedStyle(el);
+    return style.borderLeftWidth === style.borderRightWidth && style.borderLeftColor === style.borderRightColor;
+  }));
   await shot('records');
+  const sourceSummary = yieldPanel.locator('summary');
+  await sourceSummary.focus();
+  await page.keyboard.press('Enter');
+  assert.match(await yieldPanel.innerText(), /2023-2024 → 2024-2025/);
+  await page.keyboard.press('Enter');
+  await sourceSummary.blur();
+  for (const width of [1440, 375, 876]) {
+    await page.setViewportSize({width, height: width === 375 ? 812 : 768});
+    assert(await yieldPanel.evaluate(el => el.scrollWidth <= el.clientWidth));
+    if (width === 375) await yieldPanel.scrollIntoViewIfNeeded();
+    await shot('records-' + width);
+  }
   await button('Preview rice assumption').click();
   const form = page.locator('.aq-hybrid');
   const fill = (name, value) => form.getByLabel(name).fill(value);
@@ -82,6 +105,11 @@ try {
   await nav('Tests');
   await button('Replay evidence').click();
   await page.getByText(/Next day · Preset reading/).waitFor();
+  const cdp = await page.context().newCDPSession(page);
+  const retainedBytes = async () => {
+    await cdp.send('HeapProfiler.collectGarbage');
+    return (await cdp.send('Runtime.getHeapUsage')).usedSize;
+  };
   for (const width of [1440, 876, 375]) {
     await page.setViewportSize({ width, height: width === 375 ? 812 : 768 });
     for (const dest of ['Agronomy', 'Explorer', 'Agents', 'Tests', 'Knowledge', 'Workflows']) {
@@ -93,8 +121,17 @@ try {
       );
     }
     await shot('hybrid-' + width);
+    const before = await retainedBytes();
+    const observer = await page.evaluateHandle(() => {
+      const durations = [];
+      const watcher = new PerformanceObserver(list => {
+        for (const entry of list.getEntries()) durations.push(entry.duration);
+      });
+      watcher.observe({ type: 'longtask' });
+      return { durations, watcher };
+    });
     const times = [];
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 40; i++) {
       const start = performance.now();
       await nav(i % 2 ? 'Workflows' : 'Agents');
       await page
@@ -103,7 +140,20 @@ try {
         .waitFor();
       times.push(performance.now() - start);
     }
-    console.log('Warm switches', width, 'ms p95', Math.round(times.sort((a, b) => a - b)[18]));
+    const longTasks = await observer.evaluate(({ durations, watcher }) => {
+      const remaining = watcher.takeRecords().map(entry => entry.duration);
+      watcher.disconnect();
+      return durations.concat(remaining);
+    });
+    await observer.dispose();
+    const after = await retainedBytes();
+    console.log('Warm switches', width, {
+      switches: times.length,
+      p95Ms: Math.round(times.sort((a, b) => a - b)[Math.ceil(times.length * 0.95) - 1]),
+      longTasks: longTasks.length,
+      longestTaskMs: Math.max(0, ...longTasks),
+      heapChangeKiB: Math.round((after - before) / 1024),
+    });
   }
   await page.emulateMedia({reducedMotion:'reduce'});
   const workflows = page.getByRole('tab', { name: 'Workflows' });
@@ -157,9 +207,14 @@ try {
   const selectors = page.locator('.aq-case-body select:visible');
   await selectors.nth(0).selectOption('all');
   await selectors.nth(1).selectOption('3');
+  const transfer = page.getByLabel('Transfer per move (s)');
+  await transfer.fill('3601');
+  assert(await button('Apply and replay').isDisabled());
+  await transfer.fill('12');
   await button('Apply and replay').click();
   await page.getByRole('button', { name: /Drone 3 ·/ }).click();
   await page.getByRole('button',{name:/Drone 3 ·/,pressed:true}).waitFor();
+  await page.getByText(/User-assumed transfer per move.*12 seconds/).waitFor();
   await shot('three');
   await nav('Agents');
   await page.locator('.aq-case summary').click();
@@ -254,6 +309,13 @@ try {
   await page.getByRole('button', { name: 'ထွက်ရန်', exact: true }).waitFor();
   assert(await page.locator('.fv-global').evaluate((el) => el.scrollWidth <= el.clientWidth));
   await shot('burmese');
+  await nav('ဒေသနှင့် မှတ်တမ်းများ');
+  const burmeseYield = page.locator('.aq-yield:visible').first();
+  await burmeseYield.waitFor();
+  await burmeseYield.scrollIntoViewIfNeeded();
+  assert(await burmeseYield.evaluate(el => el.scrollWidth <= el.clientWidth));
+  await shot('records-my');
+  await nav('လုပ်ငန်းစဉ်များ');
   await button('ပြက္ခဒိန်').click();
   await page.getByRole('heading',{name:'စပါးရာသီ နမူနာပြက္ခဒိန်'}).waitFor();
   await page.setViewportSize({width:438,height:343});

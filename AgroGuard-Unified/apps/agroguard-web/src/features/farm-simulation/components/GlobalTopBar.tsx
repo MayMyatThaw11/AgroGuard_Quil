@@ -3,6 +3,7 @@ import { useLang } from '../lib/i18n';
 import { FarmMark } from './FarmMark';
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Check,
   Search,
   ChevronDown,
   Play,
@@ -185,6 +186,7 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
                 return (
                   <button
                     key={p.id}
+                    aria-pressed={isSelected}
                     type="button"
                     onClick={() => {
                       onSelectPreset(p);
@@ -192,12 +194,13 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
                     }}
                     className={`w-full text-left p-2 rounded-md transition flex items-start justify-between text-xs ${
                       isSelected
-                        ? 'bg-[var(--surface-raised)] border-l-2 border-l-[var(--accent)] text-[var(--text-primary)]'
+                        ? 'bg-[var(--surface-raised)] text-[var(--text-primary)]'
                         : 'hover:bg-[var(--surface-hover)] text-[var(--text-secondary)]'
                     }`}
                   >
                     <div className="space-y-0.5 min-w-0 pr-2">
                       <div className="flex items-center space-x-1.5 font-medium text-[var(--text-primary)]">
+                        {isSelected && <Check size={14} aria-hidden />}
                         <span>{p.flag}</span>
                         <span>{p.country}</span>
                         <span className="text-[10px] text-[var(--text-tertiary)] font-normal">({p.region})</span>

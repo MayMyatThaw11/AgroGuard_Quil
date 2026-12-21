@@ -7,7 +7,14 @@ export const projection = [-16, -17, -18].map((p50_cm, day) => ({
 }));
 
 type Branch = { p50: number[]; days_below_floor: number };
+export interface NextDayForecast {
+  date: string;
+  sequence: number;
+  p50_cm: number;
+  source: 'replay-preset-v1';
+}
 export interface Rehearsal {
+  next_day_forecasts: { hold: NextDayForecast; act: NextDayForecast } | null;
   revision: number;
   simulated: true;
   actuated: false;
@@ -29,6 +36,7 @@ interface State {
   error: 'denied' | 'offline' | null;
   decision: 'hold' | 'act' | null;
   followUp: boolean;
+  recordedForecast: NextDayForecast | null;
   area: string;
   target: string;
 }
@@ -52,6 +60,7 @@ export const initialReplay: State = {
   error: null,
   decision: null,
   followUp: false,
+  recordedForecast: null,
   area: '1',
   target: '0',
 };
@@ -74,7 +83,10 @@ export function ready(state: State) {
 export function replay(state: State, event: Event): State {
   const revision = state.revision + 1;
   if (event.type === 'reset') return { ...initialReplay, revision };
-  if (state.decision) return event.type === 'advance' ? { ...state, followUp: true } : state;
+  if (state.decision)
+    return event.type === 'advance' && state.recordedForecast
+      ? { ...state, followUp: true }
+      : state;
   switch (event.type) {
     case 'fault':
       return {
@@ -114,9 +126,30 @@ export function replay(state: State, event: Event): State {
         : state;
     case 'decide':
       return ready(state) && !state.error && state.result?.revision === state.revision
-        ? { ...state, decision: event.decision }
+        ? {
+            ...state,
+            decision: event.decision,
+            recordedForecast: state.result.next_day_forecasts?.[event.decision]
+              ? { ...state.result.next_day_forecasts[event.decision] }
+              : null,
+          }
         : state;
     case 'advance':
       return state;
   }
+}
+
+export function followUpComparison(state: State) {
+  const forecast = state.recordedForecast;
+  if (
+    !state.followUp ||
+    !forecast ||
+    forecast.date !== '2026-10-16' ||
+    forecast.sequence !== 2 ||
+    forecast.source !== 'replay-preset-v1' ||
+    !Number.isFinite(forecast.p50_cm)
+  )
+    return null;
+  const reading_cm = -14;
+  return { ...forecast, reading_cm, difference_cm: +(reading_cm - forecast.p50_cm).toFixed(2) };
 }

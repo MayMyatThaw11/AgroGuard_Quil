@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Check } from 'lucide-react';
 import { request } from '../lib/api';
 import { ApiError } from '../lib/apiError';
 import { useLang } from '../lib/i18n';
@@ -200,6 +201,18 @@ export function Hybrid({ context, benchmark, onBrowse }: Props) {
     }
   }
 
+  const missingLabels: Record<string, string> = {
+    ...Object.fromEntries(Object.entries(costs).map(([key, label]) => [key, label[my ? 1 : 0]])),
+    stock: t('Stock', 'မျိုးကောင်'),
+    feed: t('Feed', 'အစာ'),
+    extra: t('Other extra costs', 'အပိုစရိတ်'),
+    paddy_price: t('Paddy price', 'စပါးဈေး'),
+    enterprise_price: t('Sale price', 'ရောင်းဈေး'),
+    break_even_out_of_range: t(
+      'Break-even outside range',
+      'အရှုံးအမြတ်မျှဈေး သတ်မှတ်ဘောင်ကျော်နေသည်',
+    ),
+  };
   const kinds = {
     fish: t('Rice + fish', 'စပါးနှင့်ငါး'),
     shrimp: t('Rice + shrimp', 'စပါးနှင့်ပုစွန်'),
@@ -237,7 +250,7 @@ export function Hybrid({ context, benchmark, onBrowse }: Props) {
       <button type="button" className="wb-button" onClick={onBrowse}>
         {t('Browse regional yields', 'ဒေသထွက်နှုန်းများ')}
       </button>
-      {benchmark && (
+      {benchmark && (manual !== null || benchmark.benchmark_id !== applied?.benchmark_id) && (
         <section>
           <strong>
             {t('Preview assumption', 'ယူဆချက် အကြိုကြည့်')} · {benchmark.region_id} ·{' '}
@@ -272,6 +285,7 @@ export function Hybrid({ context, benchmark, onBrowse }: Props) {
       )}
       {applied && (
         <section>
+          <strong>{t('Applied benchmark', 'အသုံးပြုထားသည့် စံနှုန်း')} · {applied.region_name}</strong>
           {applied.source_id} · {applied.reporting_period} · {applied.source_table} · PDF{' '}
           {applied.source_page} · {format(applied.yield_tonnes_per_ha)} t/ha{' '}
           {manual !== null && t(' · edited', ' · ပြင်ဆင်ပြီး')}
@@ -301,6 +315,7 @@ export function Hybrid({ context, benchmark, onBrowse }: Props) {
               setKind(k);
             }}
           >
+            {kind === k && <Check size={15} aria-hidden />}
             {v}
           </button>
         ))}
@@ -377,7 +392,8 @@ export function Hybrid({ context, benchmark, onBrowse }: Props) {
               </p>
               {!!o.missing.length && (
                 <p>
-                  {t('Missing', 'လိုအပ်သည်')} · {o.missing.join(', ')}
+                  {t('Missing', 'လိုအပ်သည်')} ·{' '}
+                  {o.missing.map((key) => missingLabels[key] ?? key).join(', ')}
                 </p>
               )}
             </div>

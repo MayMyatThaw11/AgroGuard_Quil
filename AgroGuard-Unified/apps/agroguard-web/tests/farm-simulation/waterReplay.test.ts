@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  followUpComparison,
   initialReplay,
   ready,
   replay,
@@ -13,6 +14,10 @@ const acknowledged = replay(restored, { type: 'ack' });
 const started = replay(acknowledged, { type: 'start' });
 const branch = { p50: [0], days_below_floor: 0 };
 const result: Rehearsal = {
+  next_day_forecasts: {
+    hold: { date: '2026-10-16', sequence: 2, p50_cm: -17, source: 'replay-preset-v1' },
+    act: { date: '2026-10-16', sequence: 2, p50_cm: -1, source: 'replay-preset-v1' },
+  },
   revision: started.revision,
   simulated: true,
   actuated: false,
@@ -63,4 +68,29 @@ test('follow up is separate and the decision cannot be overwritten', () => {
   assert.equal(replay(decided, { type: 'decide', decision: 'hold' }).decision, 'act');
   assert.equal(replay(decided, { type: 'advance' }).followUp, true);
   assert.equal(replay(decided, { type: 'reset' }).result, null);
+});
+
+test('follow-up pairs the frozen choice forecast and waits for advance', () => {
+  for (const decision of ['hold', 'act'] as const) {
+    const decided = replay(calculated, { type: 'decide', decision });
+    assert.equal(followUpComparison(decided), null);
+    const advanced = replay(decided, { type: 'advance' });
+    assert.equal(followUpComparison(advanced)?.difference_cm, decision === 'hold' ? 3 : -13);
+    assert.equal(followUpComparison(advanced)?.sequence, 2);
+    assert.equal(followUpComparison(replay(advanced, { type: 'reset' })), null);
+    assert.equal(
+      followUpComparison({
+        ...advanced,
+        recordedForecast: { ...advanced.recordedForecast!, date: '2026-10-17' },
+      }),
+      null,
+    );
+    assert.equal(
+      followUpComparison({
+        ...advanced,
+        recordedForecast: { ...advanced.recordedForecast!, sequence: 3 },
+      }),
+      null,
+    );
+  }
 });

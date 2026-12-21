@@ -113,35 +113,37 @@ export const GoogleEarthImportModal: React.FC<GoogleEarthImportModalProps> = ({
         </div>
 
         {/* Tab Switcher */}
-        <div className="flex items-center px-6 pt-3 border-b border-white/5 bg-[#090A0F]">
+        <div className="flex flex-wrap items-center gap-1 px-6 py-2 border-b border-white/5 bg-[#090A0F]">
           <button
             type="button"
             onClick={() => setActiveTab('farm')}
-            className="pb-2.5 px-3 text-xs font-medium border-b-2 transition flex items-center space-x-2 border-transparent text-slate-400 hover:text-slate-200"
+            className="py-2 px-3 text-xs rounded-md transition flex items-center space-x-2 text-slate-400 hover:text-slate-200"
           >
             <FolderUp className="w-3.5 h-3.5" />
             <span>Your farm files</span>
           </button>
-          <span className="pb-2.5 pl-3 pr-1 text-[10px] uppercase tracking-wider text-slate-500">Demo presets</span>
+          <span className="pl-3 pr-1 text-[10px] uppercase tracking-wider text-slate-500">Demo presets</span>
           <button
             type="button"
+            aria-pressed={activeTab === 'presets'}
             onClick={() => setActiveTab('presets')}
-            className={`pb-2.5 px-3 text-xs font-medium border-b-2 transition flex items-center space-x-2 ${
+            className={`py-2 px-3 text-xs rounded-md transition flex items-center space-x-2 ${
               activeTab === 'presets'
-                ? 'border-cyan-400 text-cyan-400'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'bg-[var(--surface-hover)] text-[var(--text-primary)] font-semibold'
+                : 'text-slate-400 hover:text-slate-200'
             }`}
           >
             <Compass className="w-3.5 h-3.5" />
-            <span>Curated Agricultural Basins (6 Verified)</span>
+            <span>Example basins</span>
           </button>
           <button
             type="button"
+            aria-pressed={activeTab === 'custom'}
             onClick={() => setActiveTab('custom')}
-            className={`pb-2.5 px-3 text-xs font-medium border-b-2 transition flex items-center space-x-2 ${
+            className={`py-2 px-3 text-xs rounded-md transition flex items-center space-x-2 ${
               activeTab === 'custom'
-                ? 'border-cyan-400 text-cyan-400'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'bg-[var(--surface-hover)] text-[var(--text-primary)] font-semibold'
+                : 'text-slate-400 hover:text-slate-200'
             }`}
           >
             <MapPin className="w-3.5 h-3.5" />
@@ -149,11 +151,12 @@ export const GoogleEarthImportModal: React.FC<GoogleEarthImportModalProps> = ({
           </button>
           <button
             type="button"
+            aria-pressed={activeTab === 'geojson'}
             onClick={() => setActiveTab('geojson')}
-            className={`pb-2.5 px-3 text-xs font-medium border-b-2 transition flex items-center space-x-2 ${
+            className={`py-2 px-3 text-xs rounded-md transition flex items-center space-x-2 ${
               activeTab === 'geojson'
-                ? 'border-cyan-400 text-cyan-400'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'bg-[var(--surface-hover)] text-[var(--text-primary)] font-semibold'
+                : 'text-slate-400 hover:text-slate-200'
             }`}
           >
             <UploadCloud className="w-3.5 h-3.5" />

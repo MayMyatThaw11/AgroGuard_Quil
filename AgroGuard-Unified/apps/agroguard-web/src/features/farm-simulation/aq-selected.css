@@ -20,7 +20,8 @@
 .aq-tw-option.is-on {
   background: var(--aq-sel-bg);
   color: var(--aq-sel-ink);
-  box-shadow: inset 3px 0 0 var(--aq-sel-edge);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--aq-sel-edge);
 }
 
 .aq-fm-glyph.is-on {

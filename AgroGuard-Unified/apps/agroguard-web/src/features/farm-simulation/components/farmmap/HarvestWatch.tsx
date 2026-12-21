@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CloudRain, LocateFixed } from 'lucide-react';
+import { CloudRain, LocateFixed, TriangleAlert } from 'lucide-react';
 import { getLots } from '../../lib/api.ts';
 import { ApiError } from '../../lib/apiError.ts';
 import { useT } from '../../lib/i18n.ts';
@@ -154,7 +154,7 @@ function Report({ farms, engine, error, loaded, incomplete, reload }: Omit<Props
       <article key={area.name} data-harvest-region={area.name} data-flagged={flags || undefined}>
         <button type="button" disabled={!engine}
           onClick={() => engine?.fly({ center:[area.lon,area.lat], zoom:7, duration:700 })}>
-          <strong><LocateFixed size={13} aria-hidden /> {area.name}</strong>
+          <strong>{flags > 0 ? <TriangleAlert size={15} aria-hidden /> : <LocateFixed size={13} aria-hidden />} {area.name}</strong>
           <span><CloudRain size={14} aria-hidden />{mm === undefined ? '…' : mm === null ? '—' : mm + ' mm'}</span>
         </button>
         {error ? <p>{unavailable}</p> : !loaded || !results ? <p>…</p> : !size ? <p>{t('watch.none')}</p> :

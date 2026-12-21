@@ -138,3 +138,18 @@ def test_water_replay_rejects_maize(client):
         farm_id="AQ-MM-0086", parcel_id="AQ-MM-0086-F02", region_id="Mandalay", crop_id="maize"
     )
     assert client.post("/simulations/water", json=body).status_code == 422
+
+
+def test_next_day_forecasts_match_each_branch_without_future_reading(client):
+    data = client.post("/simulations/water", json=BODY).json()
+    for choice in ("hold", "act"):
+        assert data["next_day_forecasts"][choice] == {
+            "date": "2026-10-16",
+            "sequence": 2,
+            "p50_cm": data["branches"][choice]["p50"][1],
+            "source": "replay-preset-v1",
+        }
+    assert "reading_cm" not in str(data)
+    one_day = deepcopy(BODY)
+    one_day["days"] = one_day["days"][:1]
+    assert client.post("/simulations/water", json=one_day).json()["next_day_forecasts"] is None

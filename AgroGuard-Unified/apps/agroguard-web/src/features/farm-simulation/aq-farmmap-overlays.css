@@ -97,20 +97,11 @@
   gap: var(--aq-space-5);
   max-width: 100%;
   pointer-events: auto;
-  padding: var(--aq-space-5) var(--aq-space-4) var(--aq-space-5) var(--aq-space-6);
+  padding: var(--aq-space-5) var(--aq-space-4);
   border: 1px solid var(--aq-border-subtle);
-  border-left: 3px solid var(--aq-water-500);
   border-radius: var(--aq-radius-lg);
   background: var(--aq-surface-card);
   box-shadow: var(--aq-shadow-lg);
-}
-
-.aq-fm-toast.is-success {
-  border-left-color: var(--aq-accent);
-}
-
-.aq-fm-toast.is-warning {
-  border-left-color: var(--aq-grain-500);
 }
 
 .aq-fm-toast-icon {
