@@ -1,3 +1,5 @@
+import { activeSession } from '../lib/session';
+import { useLang } from '../lib/i18n';
 import { FarmMark } from './FarmMark';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -29,6 +31,8 @@ export interface GlobalTopBarProps {
   activePreset: AseanPreset;
   onSelectPreset: (preset: AseanPreset) => void;
   isSimulating: boolean;
+  runPending: boolean;
+  confirmFarmSwitch: () => boolean;
   onRunScenario: () => void;
   activeAgentCount: number;
   onOpenAgents: () => void;
@@ -57,7 +61,9 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
   onSelectPreset,
   isSimulating,
   onRunScenario,
-  activeAgentCount = 7,
+  activeAgentCount,
+  runPending,
+  confirmFarmSwitch,
   onOpenAgents,
   onOpenCommandPalette,
   onExportSnapshot,
@@ -75,6 +81,9 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
   onOpenGoogleEarth,
   onOpenPerformance
 }) => {
+  const my = useLang() === 'my';
+  const operator = activeSession()?.name?.trim();
+  const initials = operator?.split(/\s+/).slice(0, 2).map(part => Array.from(part)[0]).join('').toUpperCase();
   const [envDropdownOpen, setEnvDropdownOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [overflowMenuOpen, setOverflowMenuOpen] = useState(false);
@@ -219,6 +228,7 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
               onOpenGoogleEarth?.();
               return;
             }
+            if (!confirmFarmSwitch()) return;
             const { pathname, search, hash } = window.location;
             window.location.assign(`${pathname}${farmHref(search, e.target.value)}${hash}`);
           }}
@@ -240,32 +250,34 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
           type="button"
           onClick={onOpenAgents}
           className="flex items-center space-x-1.5 px-2 py-1 rounded-md bg-[var(--surface-sunken)] hover:bg-[var(--surface-raised)] border border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition text-[11px]"
-          title="Autonomous Multi-Agent Swarm Status"
+          title={my ? 'စိုက်ခင်းတာဝန်များ' : 'Farm crew roles and alerts'}
         >
           <FarmMark name="agents" size={18} />
-          <span className="font-mono">Agents · {activeAgentCount}</span>
+          <span className="font-mono">{my ? 'တာဝန်များ' : 'Roles'} · {activeAgentCount}</span>
         </button>
 
         {/* The ONLY Prominent Filled Accent Button: "Run Scenario" / "Stop Run" */}
         <button
           type="button"
           onClick={onRunScenario}
+          disabled={runPending}
+          aria-busy={runPending}
           className={`flex items-center space-x-1.5 px-3 py-1 rounded-md font-semibold text-[11px] shadow-sm transition active:scale-95 ${
             isSimulating
               ? 'bg-[var(--status-warning)] text-slate-950 hover:opacity-90'
               : 'bg-[var(--accent-strong)] text-white hover:bg-[var(--accent)]'
           }`}
-          title={isSimulating ? 'Stop active scenario execution' : 'Execute complete 120-day physiological crop scenario'}
+          title={isSimulating ? (my ? 'ခေတ္တရပ်ရန်' : 'Pause replay') : (my ? 'နမူနာ ရက် ၁၂၀ ဖွင့်ရန်' : 'Run the 120-day preset simulation')}
         >
           {isSimulating ? (
             <>
               <Square className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
-              <span>Stop Run</span>
+              <span>{my ? 'ခေတ္တရပ်' : 'Pause replay'}</span>
             </>
           ) : (
             <>
               <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
-              <span>Run Scenario</span>
+              <span>{runPending ? (my ? 'စောင့်ပါ' : 'Starting…') : (my ? 'နမူနာဖွင့်ရန်' : 'Run example')}</span>
             </>
           )}
         </button>
@@ -458,10 +470,10 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
         {/* User Avatar */}
         <div
           className="w-6 h-6 rounded-full bg-[var(--surface-raised)] border border-[var(--border-default)] flex items-center justify-center font-mono text-[10px] font-semibold text-[var(--text-primary)] shadow-2xs"
-          title="Operator: Linn Htet Aung (Agricultural Lead)"
-          aria-label="User profile: Linn Htet Aung"
+          title={operator || (my ? 'အကောင့်' : 'Account')}
+          aria-label={operator || (my ? 'အကောင့်' : 'Account')}
         >
-          LH
+          {initials || '–'}
         </div>
       </div>
     </header>

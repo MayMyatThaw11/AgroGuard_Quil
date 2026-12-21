@@ -25,6 +25,12 @@ try {
   await page.locator('#si-name').fill(process.env.AQ_USER);
   await page.locator('#si-code').fill(process.env.AQ_PASS);
   await page.locator('.si-submit').click();
+  await button('Account').click();
+  const account = page.getByRole('dialog',{name:'Account'});
+  await account.waitFor();
+  assert.equal((await account.locator('strong').innerText()).toLowerCase(),process.env.AQ_USER.trim().toLowerCase());
+  await page.keyboard.press('Escape');
+  await account.waitFor({state:'hidden'});
   await nav('Agents');
   await button('Try Maubin paddy').click();
   await button('Inspect sensor').click();
@@ -99,14 +105,50 @@ try {
     }
     console.log('Warm switches', width, 'ms p95', Math.round(times.sort((a, b) => a - b)[18]));
   }
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const workflows = page.getByRole('tab', { name: 'Workflows' });
+  await workflows.focus();
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await page.locator(':focus').getAttribute('aria-label'),'Agents');
+  await page.keyboard.press('ArrowUp');
+  assert.equal(await page.locator(':focus').getAttribute('aria-label'),'Workflows');
+  const sources = button('Data sources');
+  await sources.focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('region', {name:'Data sources'}).waitFor();
+  await page.keyboard.press('Escape');
+  assert(await sources.evaluate(el=>document.activeElement===el));
+  await button('Calendar').click();
+  const scrubber = page.getByLabel('Simulation day scrubber');
+  await scrubber.focus();
+  await page.keyboard.press('End');
+  await page.locator('.season-calendar-selected-day[data-date="2026-09-28"]').waitFor();
+  await page.keyboard.press('Home');
+  await page.locator('.season-calendar-selected-day[data-date="2026-06-01"]').waitFor();
   await button('Fleet').click();
   await shot('fleet');
+  await button('Calendar').click();
+  let finishRun;
+  const heldRun = new Promise(resolve=>{finishRun=resolve});
+  const runUrl = '**/agriquill/sim/run';
+  await page.route(runUrl, async r=>{
+    await heldRun;
+    await r.fulfill({json:{task_id:'old-field',status:'accepted'}});
+  });
+  const started = page.waitForRequest(runUrl);
+  await button('Play timeline').click();
+  const run = await started;
+  const cancelled = page.waitForEvent('requestfailed', req=>req===run);
   await nav('Agents');
   await page.getByText(/Next day · Preset reading/).waitFor();
   await page.locator('.aq-case summary').click();
   page.once('dialog', (dialog) => dialog.accept());
   await button('Try Shwebo · Field 2').click();
   await button('Inspect sensor').waitFor();
+  finishRun();
+  await cancelled;
+  await page.unroute(runUrl);
+  assert(run.failure(), 'Field switch should abort the old playback request');
   assert.equal(await page.getByText(/Next day · Preset reading/).count(), 0);
   await nav('Workflows');
   assert.equal(await form.getByLabel('Aggregate paddy').inputValue(), '');
@@ -206,17 +248,26 @@ try {
   assert.equal(await source.inputValue(),original.replace('synthetic_urea','AzollaBioCompost'));
   await page.evaluate(() => localStorage.setItem('agriquill.lang', 'my'));
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await nav('Workflows');
+  await nav('လုပ်ငန်းစဉ်များ');
   await page.locator('.aq-case > button').first().click();
   await form.waitFor();
   await page.getByRole('button', { name: 'ထွက်ရန်', exact: true }).waitFor();
   assert(await page.locator('.fv-global').evaluate((el) => el.scrollWidth <= el.clientWidth));
   await shot('burmese');
+  await button('ပြက္ခဒိန်').click();
+  await page.getByRole('heading',{name:'စပါးရာသီ နမူနာပြက္ခဒိန်'}).waitFor();
+  await page.setViewportSize({width:438,height:343});
+  await page.locator('.aq-case nav').getByRole('button',{name:'စက်ပစ္စည်း'}).click();
+  await page.getByRole('heading',{name:'စက်ပစ္စည်း အကြိုကြည့်ရန်'}).waitFor();
+  await button('အကြိုကြည့်ရန်').click();
+  await button('ပြင်ဆင်ပြီး').waitFor();
+  await page.setViewportSize({width:375,height:812});
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await button('ထွက်ရန်').click();
   await page.locator('#si-name').waitFor();
   assert.equal(await form.count(),0);
   assert.deepEqual(errors, []);
+  assert.equal(writes.filter(p=>p.endsWith('/sim/run')).length,1);
   assert(
     !writes.some((p) =>
       /actuat|decision|decide|ingest|watch|telemetry|harvest|lots|dispatch/.test(p),

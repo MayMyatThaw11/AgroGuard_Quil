@@ -134,3 +134,31 @@
 body:has(.fv-workspace:not(.is-mini)) .aq-status.aq-footer {
   display: none;
 }
+
+.aq-account {
+  width: min(340px, 90vw);
+  margin: auto;
+  padding: 22px;
+  border-radius: 12px;
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.aq-account strong {
+  font-size: 19px;
+}
+.aq-account form {
+  text-align: right;
+  margin-top: 18px;
+}
+.aq-account::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .aq-case *, .aq-case-body *, .wb-timeline *, .wb-page *, aside:has([role='tablist']) {
+    transition: none !important;
+    animation: none !important;
+  }
+}

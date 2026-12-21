@@ -1,11 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import interactionPlugin from '@fullcalendar/interaction';
 import type { DateClickArg } from '@fullcalendar/interaction';
 import type { EventClickArg, EventInput } from '@fullcalendar/core';
 import { DateTime } from 'luxon';
-import { getGrowthStage, SEASON_DAYS } from '../lib/metrics';
+import { SEASON_DAYS } from '../lib/metrics';
+import { useLang } from '../lib/i18n';
 
 interface SeasonCalendarProps {
   readonly currentDay: number;
@@ -63,6 +64,25 @@ export const SeasonCalendar: React.FC<SeasonCalendarProps> = ({
 }) => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
+  const my = useLang() === 'my';
+  const calendar = useRef<FullCalendar>(null);
+  const date = dayToDate(currentDay);
+  const month = date.slice(0, 7);
+  useEffect(() => {
+    calendar.current?.getApi().gotoDate(month + '-01');
+  }, [month]);
+  const tasksForLocale = useMemo(() => {
+    if (!my) return TASK_TEMPLATES;
+    const copy = [
+      ['ပျိုးပြောင်းချိန်', 'ပျိုးခင်းနှင့် လုပ်သားမှတ်တမ်း မရှိပါ။'],
+      ['ရေသွင်းအဆို့ရှင် စစ်ဆေးရန်', 'စက်နှင့် ချိတ်ဆက်ထားခြင်း မရှိပါ။'],
+      ['အာရုံခံကိရိယာ စစ်ဆေးရန်', 'ပြုပြင်ထိန်းသိမ်းမှု မှတ်တမ်းမရှိပါ။'],
+      ['နှံထွက်ချိန် ကွင်းဆင်းကြည့်ရန်', 'ကွင်းဆင်းမှတ်တမ်း မရှိပါ။'],
+      ['ရေထုတ်ရန်နှင့် ရိတ်သိမ်းရန်', 'ရိတ်သိမ်းမှု၊ ဝယ်သူနှင့် ဈေးနှုန်း မှတ်တမ်းမရှိပါ။'],
+    ];
+    return TASK_TEMPLATES.map((task, i) => ({ ...task, title: copy[i][0], detail: copy[i][1] }));
+  }, [my]);
+
   const events: EventInput[] = useMemo(() => {
     const bands: EventInput[] = STAGE_BANDS.map((band, index) => ({
       id: `stage-${index}`,
@@ -71,7 +91,7 @@ export const SeasonCalendar: React.FC<SeasonCalendarProps> = ({
       display: 'background',
       extendedProps: { kind: 'stage' }
     }));
-    const tasks: EventInput[] = TASK_TEMPLATES.map((task, index) => ({
+    const tasks: EventInput[] = tasksForLocale.map((task, index) => ({
       id: `task-${index}`,
       title: task.title,
       start: dayToDate(task.startDay),
@@ -80,11 +100,11 @@ export const SeasonCalendar: React.FC<SeasonCalendarProps> = ({
       extendedProps: { kind: 'example-task', detail: task.detail }
     }));
     return [...bands, ...tasks];
-  }, []);
+  }, [tasksForLocale]);
 
   const selected = useMemo(
-    () => TASK_TEMPLATES.find((_, index) => `task-${index}` === selectedId) ?? null,
-    [selectedId]
+    () => tasksForLocale.find((_, index) => `task-${index}` === selectedId) ?? null,
+    [selectedId, tasksForLocale]
   );
 
   const handleDateClick = (arg: DateClickArg) => {
@@ -98,29 +118,29 @@ export const SeasonCalendar: React.FC<SeasonCalendarProps> = ({
     setSelectedId(arg.event.id);
   };
 
-  const anchorLabel = ILLUSTRATIVE_SEASON_START.toFormat('dd LLL yyyy');
+  const anchorLabel = ILLUSTRATIVE_SEASON_START.setLocale(my ? 'my' : 'en').toFormat('dd LLL yyyy');
   const selectedRange = selected
     ? `${DateTime.fromISO(dayToDate(selected.startDay)).toFormat('dd LLL')} – ${DateTime.fromISO(dayToDate(selected.endDayExclusive - 1)).toFormat('dd LLL yyyy')}`
     : null;
 
   return (
-    <section className="season-calendar" aria-label="Season task calendar">
+    <section className="season-calendar" aria-label={my ? 'ရာသီပြက္ခဒိန်' : 'Season task calendar'}>
       <div className="season-calendar-head">
         <div>
-          <h3>Season task calendar</h3>
-          <p>
-            Local preview over an illustrative 120-day season starting {anchorLabel}.
-            Day 1 has no verified planting date; tasks are unsaved templates for {presetCountry}.
-            Dates shown in browser-local time — the farm timezone is unverified.
+          <h3>{my ? 'စပါးရာသီ နမူနာပြက္ခဒိန်' : 'Example rice season'}</h3>
+          <p>{my
+            ? anchorLabel + ' မှ ရက် ၁၂၀ သရုပ်ပြပါသည်။ စက်၏အချိန်ကို အသုံးပြုသည်။ အမှန်တကယ် စိုက်ရက် မသိရပါ။ လုပ်ငန်းများကို သိမ်းမထားပါ။'
+            : '120 days from ' + anchorLabel + ' in browser time. The planting date is unverified. These tasks are unsaved examples.'}
+            {' · '}{presetCountry}
           </p>
         </div>
         <span className="season-calendar-day">
-          Replay day {currentDay}/{SEASON_DAYS} · {getGrowthStage(currentDay)}
+          {my ? 'သရုပ်ပြရက်' : 'Replay day'} {currentDay}/{SEASON_DAYS} · {date}
         </span>
       </div>
 
-      <ul className="season-calendar-tasks" aria-label="Example tasks">
-        {TASK_TEMPLATES.map((task, index) => {
+      <ul className="season-calendar-tasks" aria-label={my ? 'နမူနာလုပ်ငန်းများ' : 'Example tasks'}>
+        {tasksForLocale.map((task, index) => {
           const id = `task-${index}`;
           const range = `${DateTime.fromISO(dayToDate(task.startDay)).toFormat('dd LLL')}–${DateTime.fromISO(dayToDate(task.endDayExclusive - 1)).toFormat('dd LLL')}`;
           return (
@@ -140,6 +160,9 @@ export const SeasonCalendar: React.FC<SeasonCalendarProps> = ({
       </ul>
 
       <FullCalendar
+        ref={calendar}
+        locale={my ? 'my' : 'en'}
+        buttonHints={my ? { prev: 'ယခင်လ', next: 'နောက်လ' } : { prev: 'Previous month', next: 'Next month' }}
         plugins={[dayGridPlugin, interactionPlugin]}
         initialView="dayGridMonth"
         initialDate={dayToDate(currentDay)}
@@ -164,11 +187,11 @@ export const SeasonCalendar: React.FC<SeasonCalendarProps> = ({
         {selected && selectedRange ? (
           <>
             <strong>{selected.title}</strong>
-            <span>{selectedRange} · status: unscheduled template · source: local preview, not saved</span>
+            <span>{selectedRange} · {my ? 'နမူနာသာဖြစ်သည်။ မသိမ်းရသေးပါ။' : 'Local example · Unscheduled and unsaved'}</span>
             <span>{selected.detail}</span>
           </>
         ) : (
-          <span>Select an example task to inspect its timing, status and source. Selecting a day moves the shared replay day.</span>
+          <span>{my ? 'အချိန်နှင့် အရင်းအမြစ်ကိုကြည့်ရန် လုပ်ငန်းရွေးပါ။ ရက်ရွေးပါက သရုပ်ပြရက် ပြောင်းမည်။' : 'Select a task to inspect its timing and source. Select a date to change the replay day.'}</span>
         )}
       </div>
     </section>

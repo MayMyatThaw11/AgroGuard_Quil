@@ -15,6 +15,7 @@ import { ContextInspector } from './components/ContextInspector';
 import { ContextToolbar, WorkPanel, useCompactLayout } from './components/ContextToolbar';
 import { ModelResults } from './components/fieldsim/ModelResults';
 import { ScenarioChecks } from './components/ScenarioChecks';
+import { useLang } from './lib/i18n';
 import { useContractLint } from './lib/useContractLint';
 import { exampleInputLine } from './lib/scenarioReport';
 import './components/workbench.css';
@@ -81,6 +82,16 @@ export const App: React.FC = () => {
   // Initial code template
   const [codeText, setCodeText] = useState<string>(generateAgriCode(ASEAN_PRESETS[0], true));
   const report = useContractLint(codeText);
+  const my = useLang() === 'my';
+  const initialDraft = React.useRef(codeText);
+  const replaceDraft = (draft: string) => {
+    if (codeText !== initialDraft.current && draft !== codeText &&
+      !window.confirm(my ? 'မသိမ်းရသေးသော မူကြမ်းကို အစားထိုးမလား။' : 'Replace the unsaved editor draft?')) return false;
+    initialDraft.current = draft;
+    setCodeText(draft);
+    setJump(null);
+    return true;
+  };
   const [dataFreshness, setDataFreshness] = useState<string | null>(null);
 
   useEffect(() => {
@@ -168,10 +179,10 @@ export const App: React.FC = () => {
   const replay = deriveReplayMetrics(currentDay, mcpValveOpen);
 
   const handleSelectPreset = (preset: AseanPreset) => {
-    setActivePreset(preset);
-    setCodeText(generateAgriCode(preset, exampleInputLine(codeText) > 0));
+    if (replaceDraft(generateAgriCode(preset, exampleInputLine(codeText) > 0))) setActivePreset(preset);
   };
   const handleSelectEarthParcel = (parcel: GoogleEarthLandParcel) => {
+    if (!replaceDraft(generateAgriCodeForEarth(parcel, exampleInputLine(codeText) > 0))) return;
     setImportedParcel(parcel);
     const matchingPreset = ASEAN_PRESETS.find(p => p.country.toLowerCase() === parcel.country.toLowerCase());
     if (matchingPreset) {
@@ -182,7 +193,6 @@ export const App: React.FC = () => {
         region: parcel.region
       });
     }
-    setCodeText(generateAgriCodeForEarth(parcel, exampleInputLine(codeText) > 0));
   };
 
   const handleFixLint = () => {
@@ -198,19 +208,30 @@ export const App: React.FC = () => {
     });
   };
 
+  const runRequest = React.useRef<AbortController | null>(null);
+  const cancelPlayback = () => {
+    runRequest.current?.abort();
+    runRequest.current = null;
+    setRunPending(false);
+    setIsSimulating(false);
+  };
   const handleToggleSimulate = async () => {
     if (isSimulating) {
       setIsSimulating(false);
       return;
     }
-    if (runPending) return;
+    if (runPending || runRequest.current) return;
+    const request = new AbortController();
+    runRequest.current = request;
     setRunPending(true);
     try {
-      const job = await runSim(importedParcel ? importedParcel.id : activePreset.id, SEASON_DAYS);
+      const job = await runSim(importedParcel ? importedParcel.id : activePreset.id, SEASON_DAYS, request.signal);
+      if (request.signal.aborted) return;
       setDataFreshness(`sim ${job.task_id} ${job.status} · analytic fixture model, not AquaCrop`);
       setIsSimulating(true);
       notifyParent('aq:run-complete');
     } catch (err) {
+      if (request.signal.aborted) return;
       const block = runBlock(err, planToken() !== '');
       if (block) {
         setRunBlock(block);
@@ -220,14 +241,17 @@ export const App: React.FC = () => {
         setIsSimulating(true);
       }
     } finally {
-      setRunPending(false);
+      if (runRequest.current === request) {
+        runRequest.current = null;
+        setRunPending(false);
+      }
     }
   };
 
   // Stop is distinct from pause: pause preserves the replay position, stop
   // pauses and rewinds to day 1. The two are never used interchangeably.
   const handleStopReplay = () => {
-    setIsSimulating(false);
+    cancelPlayback();
     setCurrentDay(1);
   };
 
@@ -256,11 +280,14 @@ export const App: React.FC = () => {
 
   const field=useCaseSelection();
   const scenarioId=field.current?.context.scenario_id;
+  React.useLayoutEffect(() => {
+    cancelPlayback();
+    return () => runRequest.current?.abort();
+  }, [scenarioId, importedParcel.id, activePreset.id]);
   useEffect(()=>{
     setMcpValveOpen(false);
     setDroneSimulated(false);
     setSluiceGateHeight(0);
-    setIsSimulating(false);
     setCurrentDay(1);
   },[scenarioId]);
   const handleSelectDestination = (destination: ActivityDestination,part='') => {
@@ -269,11 +296,11 @@ export const App: React.FC = () => {
         const mark=farmBookmark.current;
         const previous=field.current?.context;
         if(field.dirty.current && previous && (previous.farm_id!==mark.id || previous.parcel_id!==mark.field || previous.contract_hash!==(mark.contract??null))
-          && !window.confirm('Switch fields and discard the previous scenario inputs?'))return;
+          && !window.confirm(my ? 'လယ်ကွက်ပြောင်းပြီး ယခင်အချက်အလက်များ ဖျက်မလား။' : 'Switch fields and discard the previous scenario inputs?'))return;
         void field.select(mark);
       }
       else if(activeView==='ops'||(activeView==='farm-map'&&field.current?.fromMap)){
-        if(field.dirty.current&&!window.confirm('Clear unsaved inputs and choose a field?'))return;
+        if(field.dirty.current&&!window.confirm(my ? 'မသိမ်းရသေးသော အချက်အလက်များ ဖျက်ပြီး လယ်ကွက်ရွေးမလား။' : 'Clear unsaved inputs and choose a field?'))return;
         void field.select(null);
       }
       else if(field.current?.target.kind==='own'){
@@ -366,7 +393,9 @@ export const App: React.FC = () => {
   };
 
   const pageNames: Record<string, string> = {
-    editor: 'Explorer', workflow: 'Workflows', agents: 'Agents', tests: 'Tests', vault: 'Knowledge',
+    editor: my ? 'မူကြမ်း' : 'Explorer', workflow: my ? 'လုပ်ငန်းစဉ်များ' : 'Workflows',
+    agents: my ? 'သတိပေးချက်များ' : 'Agents', tests: my ? 'စစ်ဆေးချက်များ' : 'Tests',
+    vault: my ? 'ဒေသနှင့် မှတ်တမ်းများ' : 'Knowledge',
   };
   const openTests = () => handleSelectDestination('tests');
   const toggleSidebar = () => setSidebarOpen(open => !open);
@@ -383,6 +412,9 @@ export const App: React.FC = () => {
         onSelectPreset={handleSelectPreset}
         isSimulating={isSimulating}
         onRunScenario={handleToggleSimulate}
+        runPending={runPending}
+        confirmFarmSwitch={() => (!field.dirty.current && codeText === initialDraft.current) ||
+          window.confirm(my ? 'လယ်ယာပြောင်းပြီး မူကြမ်းများ ဖျက်မလား။' : 'Switch farms and discard unsaved drafts?')}
         activeAgentCount={INITIAL_AI_AGENTS.length}
         onOpenAgents={() => handleSelectDestination('agents')}
         onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
@@ -432,10 +464,6 @@ export const App: React.FC = () => {
           onToggleSidebar={toggleSidebar}
           activityBarOpen={activityBarOpen}
           onToggleActivityBar={() => setActivityBarOpen(false)}
-          onOpenAccount={() => {
-            setOutputDrawerOpen(true);
-            setOutputDrawerTab('logs');
-          }}
           onOpenHelp={() => setIsTourOpen(true)}
           onOpenSettings={openPaddySettings}
           settingsActive={activeView === 'paddy-settings'}
@@ -504,10 +532,10 @@ export const App: React.FC = () => {
               {activeView === 'tests' && selection!=='replay' && (
                 <section className="wb-page"><div className="wb-content">
                   <small>{activeFile}</small>
-                  <h1>Scenario checks</h1>
-                  <p>Checks the editor draft with the farm API. No hardware tests or benchmarks run here.</p>
-                  <button className="wb-button" onClick={()=>handleSelectDestination('explorer')}>Back to draft</button>
-                  {selection && <button className="wb-button" onClick={() => setSelection('')}>Show all findings</button>}
+                  <h1>{my ? 'မူကြမ်းစစ်ဆေးချက်များ' : 'Scenario checks'}</h1>
+                  <p>{my ? 'စိုက်ခင်း API ဖြင့် မူကြမ်းကိုသာ စစ်ဆေးသည်။ စက်ပစ္စည်းနှင့် မော်ဒယ်ကို မစစ်ဆေးပါ။' : 'Checks the editor draft with the farm API. No hardware tests or benchmarks run here.'}</p>
+                  <button className="wb-button" onClick={()=>handleSelectDestination('explorer')}>{my ? 'မူကြမ်းသို့' : 'Back to draft'}</button>
+                  {selection && <button className="wb-button" onClick={() => setSelection('')}>{my ? 'အားလုံးပြရန်' : 'Show all findings'}</button>}
                   <ScenarioChecks report={report} filter={selection} onLine={openLine} />
                   {!field.pending && (field.current?.context.mode==='example' || field.current?.seed) && <details className="fv-models" key={scenarioId}>
                     <summary>Model evidence · {field.current.context.parcel_id}</summary>
@@ -561,9 +589,9 @@ export const App: React.FC = () => {
 
               {activeView === 'workflow' && ['calendar','equipment'].includes(selection) && (
                 <WorkflowDAG key={scenarioId}
-                  fieldLabel={field.current?.context.parcel_id}
+                  fieldLabel={field.pending ? undefined : field.current?.context.parcel_id}
                   activePreset={activePreset}
-                  reference={importedParcel.name + ' (preset wind only)'}
+                  reference={importedParcel.name}
                   gate={sluiceGateHeight} valve={mcpValveOpen} drone={droneSimulated} wind={windSpeedMs}
                   calendar={selection === 'calendar'} onToggleControls={toggleSidebar}
                   currentDay={currentDay}
@@ -593,10 +621,7 @@ export const App: React.FC = () => {
               onToggleSimulate={handleToggleSimulate}
               speed={timelineSpeed}
               onChangeSpeed={setTimelineSpeed}
-              onRestart={() => {
-                setCurrentDay(1);
-                setIsSimulating(false);
-              }}
+              onRestart={handleStopReplay}
               breakpoints={[35, 68, 92]}
             />
           )}

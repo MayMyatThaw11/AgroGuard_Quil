@@ -122,10 +122,10 @@ export async function getTerritoryProfile(lat: number, lon: number) {
   }>(`/api/v1/agriquill/territory-profile?lat=${lat}&lon=${lon}`);
 }
 
-export async function runSim(parcelId: string, days = 120) {
+export async function runSim(parcelId: string, days = 120, signal?: AbortSignal) {
   return request<{ task_id: string; status: string; check_status_url: string }>(
     '/api/v1/agriquill/sim/run',
-    { method: 'POST', body: JSON.stringify({ parcel_id: parcelId, simulation_days: days }) }
+    { method: 'POST', signal, body: JSON.stringify({ parcel_id: parcelId, simulation_days: days }) }
   );
 }
 

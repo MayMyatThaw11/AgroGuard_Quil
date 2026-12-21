@@ -1,3 +1,4 @@
+import { useLang } from '../lib/i18n';
 import React from 'react';
 import {
   RotateCcw,
@@ -34,8 +35,10 @@ export const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
   onRestart,
   breakpoints = [35, 68, 92]
 }) => {
+  const my = useLang() === 'my';
+  const t = (en: string, mm: string) => my ? mm : en;
   const stage = getGrowthStage(currentDay);
-  const strategy = currentDay < 45 ? 'AWD Deficit Regime' : currentDay < 85 ? 'Canopy Inundation' : 'Pre-Harvest Drain';
+  const strategy = currentDay < 45 ? t('AWD Deficit Regime', 'ရေသွင်းရေထုတ်') : currentDay < 85 ? t('Canopy Inundation', 'ရေတင်ထားခြင်း') : t('Pre-Harvest Drain', 'မရိတ်မီ ရေထုတ်ခြင်း');
 
   const handlePrevDay = () => {
     onSelectDay(Math.max(1, currentDay - 1));
@@ -49,7 +52,7 @@ export const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
     <div
       className="wb-timeline"
       role="region"
-      aria-label="Example simulation timeline"
+      aria-label={t('Example simulation timeline', 'သရုပ်ပြအချိန်ဇယား')}
     >
       {/* 1. Left Controls: Restart, Prev, Play/Pause, Next, Speed */}
       <div className="flex items-center space-x-1.5 shrink-0">
@@ -57,8 +60,8 @@ export const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
           type="button"
           onClick={onRestart}
           className="p-1.5 rounded hover:bg-[var(--surface-hover)] text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition"
-          title="Restart simulation to Day 1"
-          aria-label="Restart simulation"
+          title={t('Restart simulation to Day 1', 'ပထမရက်မှ ပြန်စရန်')}
+          aria-label={t('Restart simulation', 'ပြန်စရန်')}
         >
           <RotateCcw className="w-3.5 h-3.5" />
         </button>
@@ -68,8 +71,8 @@ export const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
           onClick={handlePrevDay}
           disabled={currentDay <= 1}
           className="p-1.5 rounded hover:bg-[var(--surface-hover)] text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition disabled:opacity-40"
-          title="Step to previous day"
-          aria-label="Previous day"
+          title={t('Step to previous day', 'ယခင်ရက်သို့')}
+          aria-label={t('Previous day', 'ယခင်ရက်')}
         >
           <SkipBack className="w-3.5 h-3.5" />
         </button>
@@ -82,8 +85,8 @@ export const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
               ? 'bg-[var(--status-warning)] text-slate-950'
               : 'bg-[var(--surface-raised)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] border border-[var(--border-default)]'
           }`}
-          title={isSimulating ? 'Pause timeline playback' : 'Play 120-day timeline'}
-          aria-label={isSimulating ? 'Pause timeline' : 'Play timeline'}
+          title={isSimulating ? t('Pause timeline playback', 'ခေတ္တရပ်ရန်') : t('Play 120-day timeline', 'ရက် ၁၂၀ ဖွင့်ရန်')}
+          aria-label={isSimulating ? t('Pause timeline', 'ခေတ္တရပ်ရန်') : t('Play timeline', 'ဖွင့်ရန်')}
         >
           {isSimulating ? <Pause className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current" />}
         </button>
@@ -93,8 +96,8 @@ export const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
           onClick={handleNextDay}
           disabled={currentDay >= SEASON_DAYS}
           className="p-1.5 rounded hover:bg-[var(--surface-hover)] text-[var(--text-tertiary)] hover:text-[var(--text-primary)] transition disabled:opacity-40"
-          title="Step to next day"
-          aria-label="Next day"
+          title={t('Step to next day', 'နောက်ရက်သို့')}
+          aria-label={t('Next day', 'နောက်ရက်')}
         >
           <SkipForward className="w-3.5 h-3.5" />
         </button>
@@ -124,7 +127,7 @@ export const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
         <div className="wb-stage">
           <div className="flex items-center space-x-2">
             <span className="font-bold text-[var(--text-primary)]">
-              Day {currentDay} <span className="text-[var(--text-tertiary)] font-normal">/ {SEASON_DAYS}</span>
+              {t('Example day', 'နမူနာရက်')} {currentDay} <span className="text-[var(--text-tertiary)] font-normal">/ {SEASON_DAYS}</span>
             </span>
             <span>
               {stage}
@@ -148,7 +151,7 @@ export const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
             value={currentDay}
             onChange={(e) => onSelectDay(Number(e.target.value))}
             className="w-full accent-[var(--accent)] cursor-pointer h-1.5 bg-[var(--surface-sunken)] rounded-full"
-            aria-label="Simulation day scrubber"
+            aria-label={t('Simulation day scrubber', 'သရုပ်ပြရက်ရွေးရန်')}
           />
 
           {/* Breakpoint markers */}

@@ -1,5 +1,7 @@
 import React from 'react';
 import {User, HelpCircle, PanelLeftClose} from 'lucide-react';
+import { activeSession } from '../lib/session';
+import { useLang } from '../lib/i18n';
 import { FarmMark } from './FarmMark';
 
 export type ActivityDestination =
@@ -20,7 +22,6 @@ export interface ActivityBarProps {
   errorCount?: number;
   activityBarOpen?: boolean;
   onToggleActivityBar?: () => void;
-  onOpenAccount?: () => void;
   onOpenHelp?: () => void;
   onOpenSettings?: () => void;
   settingsActive?: boolean;
@@ -34,11 +35,17 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
   errorCount = 0,
   activityBarOpen = true,
   onToggleActivityBar,
-  onOpenAccount,
   onOpenHelp,
   onOpenSettings,
   settingsActive = false
 }) => {
+  const account = React.useRef<HTMLDialogElement>(null);
+  const session = activeSession();
+  const my = useLang() === 'my';
+  const labels = {
+    operations: 'စိုက်ခင်းမြေပုံ', agronomy: 'စိုက်ပျိုးရေး', explorer: 'မူကြမ်း',
+    workflows: 'လုပ်ငန်းစဉ်များ', agents: 'သတိပေးချက်များ', tests: 'စစ်ဆေးချက်များ', knowledge: 'ဒေသနှင့် မှတ်တမ်းများ',
+  };
   const destinations: ReadonlyArray<{
     id: Exclude<ActivityDestination, 'spatial'>;
     label: string;
@@ -100,7 +107,8 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
           ? 'w-12 opacity-100 border-r border-[var(--border-default)]'
           : 'w-0 opacity-0 pointer-events-none border-none p-0'
       }`}
-      aria-label="Activity Bar"
+      aria-label={my ? 'လုပ်ငန်းရွေးရန်' : 'Activity Bar'}
+      inert={!activityBarOpen}
     >
       <div className="flex flex-col space-y-1 w-full" role="tablist" aria-orientation="vertical" onKeyDown={event=>{
         const tabs=Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]'));
@@ -118,6 +126,7 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
               key={dest.id}
               type="button"
               role="tab"
+              tabIndex={isSelected ? 0 : -1}
               aria-selected={isSelected}
               onClick={() => handleItemClick(dest.id)}
               className={`relative w-full h-10 flex items-center justify-center transition-colors group focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent)] ${
@@ -125,8 +134,8 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
                   ? 'text-[var(--accent)] bg-[var(--surface-raised)]'
                   : 'text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-base)]'
               }`}
-              title={`${dest.label} — ${dest.description}`}
-              aria-label={dest.label}
+              title={my ? labels[dest.id] : dest.label + " — " + dest.description}
+              aria-label={my ? labels[dest.id] : dest.label}
             >
               {isSelected && (
                 <div
@@ -150,20 +159,29 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
       <div className="flex flex-col space-y-1 w-full items-center pt-2 border-t border-[var(--border-subtle)]">
         <button
           type="button"
-          onClick={onOpenAccount}
+          onClick={() => account.current?.showModal()}
+          aria-haspopup="dialog"
           className="w-8 h-8 flex items-center justify-center rounded text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-base)] transition focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent)]"
-          title="Account & Operator Profile (Linn Htet Aung)"
-          aria-label="Account"
+          title={my ? 'အကောင့်' : 'Account and operator profile'}
+          aria-label={my ? 'အကောင့်' : 'Account'}
         >
           <User className="w-4 h-4" aria-hidden="true" />
         </button>
 
+        <dialog ref={account} className="aq-account" aria-labelledby="aq-session-title">
+          <h2 id="aq-session-title">{my ? 'အကောင့်' : 'Account'}</h2>
+          <strong>{session?.name || (my ? 'အမည်မရှိပါ' : 'No named session')}</strong>
+          {session?.roles.length ? <p>{session.roles.join(' · ')}</p> : null}
+          <form method="dialog">
+            <button className="wb-button">{my ? 'ပိတ်ပါ' : 'Close'}</button>
+          </form>
+        </dialog>
         <button
           type="button"
           onClick={onOpenHelp}
           className="w-8 h-8 flex items-center justify-center rounded text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-base)] transition focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent)]"
           title="Help & Architecture Tour"
-          aria-label="Help"
+          aria-label={my ? 'အကူအညီ' : 'Help'}
         >
           <HelpCircle className="w-4 h-4" aria-hidden="true" />
         </button>
@@ -173,7 +191,7 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
           onClick={onOpenSettings}
           className={`w-8 h-8 flex items-center justify-center rounded hover:text-[var(--text-primary)] hover:bg-[var(--surface-base)] transition focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent)] ${settingsActive ? 'text-[var(--accent)] bg-[var(--accent-subtle)]' : 'text-[var(--text-tertiary)]'}`}
           title="Paddy settings"
-          aria-label="Settings"
+          aria-label={my ? 'ဆက်တင်များ' : 'Settings'}
           aria-pressed={settingsActive}
         >
           <FarmMark name="settings" size={21} />
@@ -185,7 +203,7 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
             onClick={onToggleActivityBar}
             className="w-8 h-8 flex items-center justify-center rounded text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-base)] transition focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent)]"
             title="Collapse Activity Bar (Hide Rail)"
-            aria-label="Collapse Activity Bar"
+            aria-label={my ? 'မီနူးပိတ်ရန်' : 'Collapse Activity Bar'}
           >
             <PanelLeftClose className="w-4 h-4" aria-hidden="true" />
           </button>
