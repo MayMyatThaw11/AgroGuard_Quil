@@ -2,7 +2,23 @@
 
 Tested on the local Windows workstation with Ryzen 5 3550H, Python 3.12.14, Node 24.19.0, Vite 8.1.5 and headless Chrome 159 via Playwright. [Implementation and data boundaries](IMPLEMENTATION.md).
 
-## Commands and results
+## Regional and replay follow-up · baseline 1638353 to ca19624
+
+The reviewed release digest in [the implementation notes](IMPLEMENTATION.md) is unchanged. An independent chronological grouping check compared the API output against all 3,143 regional observations. It found 2,678 matched earlier records and 465 with no comparison. The API requires the same crop, region and season, skips gaps and withholds ambiguous pairs. It subtracts unrounded tonnes per harvested hectare. These differences describe historical periods only. ML Referee reported zero available credits. No external dataset upload, hosted evaluation or model promotion took place.
+
+The backend suite passed 988 tests with two existing XML deprecation warnings. Ruff, farm typecheck, the web production build, 868 offline tests, nine integration tests and one network test passed. The optimized Chrome walkthrough passed including the new water difference, regional comparison, keyboard disclosure, phone layouts in both languages, invalid transfer time and three-unit replay. Harvest scope, revocation and outage checks passed. The draft diagnostic visible in the screenshots comes from the intentional synthetic input. No physical device was connected.
+
+On this workstation, the preview used port 4175. Substitute this port for 4174 in the commands below. Each sample alternated Agents and Workflows for 20 round trips. The p95 includes browser automation time to click and find the visible destination. Heap changes compare CDP JavaScript heap usage after forced collection at both ends. The observer covered main-thread long tasks during the switch loop only.
+
+| Viewport | p95 | Long tasks | Heap change |
+|---|---:|---:|---:|
+| 1440 × 768 | 158 ms | 0 | +232 KiB |
+| 876 × 768 | 119 ms | 0 | +35 KiB |
+| 375 × 812 | 100 ms | 0 | +46 KiB |
+
+The full backend suite was running concurrently. Differences from the earlier 20-switch samples do not establish a performance trend. The short sample cannot establish long-session stability. The connected script writes additional local screenshots named `aq-connected-records-375.png`, `aq-connected-records-my.png` and `aq-connected-records-1440.png`. Independent correctness, UX and test reviews returned no actionable findings. The original map renderer and map status row remain unchanged.
+
+## Earlier commands and results
 
 The umbrella `npm.cmd run verify:farm-map` could not use pytest and Ruff from the default `.venv`. Its checks were run individually with the available `.venv312`. From `AgroGuard-Unified` use the following PowerShell commands.
 
