@@ -1,6 +1,6 @@
 # AgriQill · From farm alerts to verified outcomes
 
-> **Planning only** · Recorded against `feature/unified-workspace` at `5223466`. This publication adds documentation only. The proposed features, APIs and acceptance checks are future work.
+> See the [implementation handoff](IMPLEMENTATION.md) and [verification record](VERIFICATION.md) for current behavior. This design brief records the original scope against `5223466`.
 
 [Start with the handoff](HANDOFF.md) · [Sidebar and UX](01-sidebar-and-ux.md) · [API, simulation and ML](02-api-simulation-and-ml.md) · [Build, test and demo](03-build-test-and-demo.md) · [Data guide](04-data-guide.md)
 

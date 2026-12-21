@@ -1,6 +1,6 @@
 # AgriQill handoff for the next engineering session
 
-**Status — documentation only.** The merged code baseline is `5223466` on `feature/unified-workspace` (PR #4). No implementation of the next plan was requested for this publication. Wait for an explicit request before editing the app or running the research pipeline. The earlier branch and push instructions in historical notes are not current authorization.
+**Current handoff** · The implementation branch is `codex/agriqill-workflows`, based on `399c0b7`. Read [implementation and demo](IMPLEMENTATION.md) and [verification and open checks](VERIFICATION.md) first. The original planning checklist below describes the starting point. Do not repeat it or use historical publication instructions.
 
 ## Product goal
 
@@ -17,7 +17,7 @@ The competition has no farm-specific records or hardware. Keep the demonstration
 5. [Build and verification checklist](03-build-test-and-demo.md) for development order, commands, test cases and the three-minute demo.
 6. [Previous checkpoint](../Memory.md), [methods](../skills.md) and [earlier seven-task plan](../../../../docs/superpowers/plans/2026-12-15-agriqill-handoff.md) for regression history. Do not restart the previous plan or reuse its publication commands.
 
-## Where the next change belongs
+## Original scope at planning time
 
 Paths below are relative to `AgroGuard-Unified`. Preserve the default map, its controls, the 3D renderer, the map status row and all unrelated AgroGuard functionality.
 
@@ -31,7 +31,7 @@ Paths below are relative to `AgroGuard-Unified`. Preserve the default map, its c
 | [Water rehearsal](../../../backend/agriquill/agriquill/rehearse.py) and [mixed farming](../../../backend/agriquill/agriquill/mixfarm.py) | Design assumptions require field validation. Existing margins are partial. | Validate units, costs, time windows and missing inputs before calculating a scenario. |
 | [Offline research](../../../backend/agriquill/research/myanmar/README.md) | Existing experiments compare regional yield models. The latest available yield baseline led the recorded temporal comparisons on MAE. | Audit a small read-only export and keep model candidates isolated. Avoid inferring farm failure or GDP from yield. |
 
-## First session after implementation is authorized
+## Original acceptance checklist
 
 - [ ] Fetch and inspect the current target branch and local edits. Work from a fresh `codex/` branch. Capture baseline checks and identify changes since `5223466`.
 - [ ] Confirm a local development setup. The app route is `http://localhost:5173/farmsim/`. Check `http://127.0.0.1:8010/health` and `http://localhost:5173/api/v1/agriquill/health` separately. A successful health check alone does not prove access to a farm.
