@@ -2,7 +2,23 @@ import hashlib
 import json
 from pathlib import Path
 
+import pytest
+
 from agriquill.ledger import Ledger, _canon
+
+
+def test_interrupted_tail_is_never_joined_to_a_later_receipt(tmp_path: Path):
+    path = tmp_path / "ledger.jsonl"
+    ledger = Ledger(path)
+    ledger.append("first", {"event": "one"})
+    with path.open("ab") as fh:
+        fh.write(b'{"seq":1,"payload":')
+    original = path.read_bytes()
+    assert not ledger.verify()
+    with pytest.raises(OSError, match="ledger"):
+        ledger.append("second", {"event": "two"}, once=True)
+    assert path.read_bytes() == original
+    assert len(Ledger(path).entries()) == 1
 
 
 def test_two_writers_on_one_file_extend_one_chain(tmp_path: Path):

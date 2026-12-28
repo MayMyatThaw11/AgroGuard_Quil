@@ -6,11 +6,7 @@ import {
   Play,
   Pause,
   SkipForward,
-  Flag,
-  AlertTriangle,
-  Droplets,
-  Bug,
-  Calendar
+  Droplets
 } from 'lucide-react';
 import { SEASON_DAYS, getGrowthStage } from '../lib/metrics';
 
@@ -80,9 +76,9 @@ export const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
         <button
           type="button"
           onClick={onToggleSimulate}
-          className={`p-1.5 rounded font-semibold transition ${
+          className={`p-1.5 rounded font-semibold transition-colors ${
             isSimulating
-              ? 'bg-[var(--status-warning)] text-slate-950'
+              ? 'bg-[var(--accent)] text-[var(--accent-text)]'
               : 'bg-[var(--surface-raised)] hover:bg-[var(--surface-hover)] text-[var(--text-primary)] border border-[var(--border-default)]'
           }`}
           title={isSimulating ? t('Pause timeline playback', 'ခေတ္တရပ်ရန်') : t('Play 120-day timeline', 'ရက် ၁၂၀ ဖွင့်ရန်')}
@@ -126,7 +122,7 @@ export const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
       <div className="wb-track">
         <div className="wb-stage">
           <div className="flex items-center space-x-2">
-            <span className="font-bold text-[var(--text-primary)]">
+            <span className="font-bold text-[var(--text-primary)] tabular-nums">
               {t('Example day', 'နမူနာရက်')} {currentDay} <span className="text-[var(--text-tertiary)] font-normal">/ {SEASON_DAYS}</span>
             </span>
             <span>
@@ -136,7 +132,7 @@ export const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
 
           <div className="wb-strategy">
             <span className="flex items-center space-x-1">
-              <Droplets className="w-3 h-3 text-cyan-500" />
+              <Droplets className="w-3 h-3 text-[var(--accent)]" />
               <span>{strategy}</span>
             </span>
           </div>
@@ -161,7 +157,7 @@ export const SimulationTimeline: React.FC<SimulationTimelineProps> = ({
               <div
                 key={bp}
                 style={{ left: `${pct}%` }}
-                className="absolute -top-1 w-1.5 h-3 bg-amber-500/80 rounded-2xs pointer-events-none"
+                className="absolute -top-1 w-1.5 h-3 bg-[var(--status-warning)] opacity-80 rounded-2xs pointer-events-none"
                 title={`Breakpoint at Day ${bp}`}
               />
             );

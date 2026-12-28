@@ -298,6 +298,23 @@ def _kc(stage: str | None) -> float:
     return RICE_KC[STAGE_KC.get(stage or "", "mid")]
 
 
+def capture_plots(farm_id: str) -> dict[str, Any]:
+    loaded = load(farm_id)
+    if loaded is None:
+        raise KeyError(farm_id)
+    verdict = loaded[1]
+    if not verdict["is_valid"] or not verdict["contract"]:
+        raise ContractRejected(verdict)
+    spec = verdict["contract"]
+    plots = []
+    for parcel in spec["parcels"]:
+        terms = contract.terms_for(spec, parcel["id"])
+        device = terms.get("sensors", {}).get("water_depth")
+        if device:
+            plots.append({"id": parcel["id"], "device_id": device})
+    return {"farm_id": farm_id, "plots": plots}
+
+
 def _paddy_depth(
     parcel: dict[str, Any],
     terms: dict[str, Any],

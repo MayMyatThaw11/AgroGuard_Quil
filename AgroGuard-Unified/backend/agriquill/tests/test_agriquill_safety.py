@@ -99,6 +99,8 @@ def test_auth_me_reports_who_the_code_belongs_to():
         right = client.get(url, headers={"X-AgriQuill-Write-Token": "abc123"})
         assert right.status_code == 200
         assert right.json() == {
+            "account": "code:TestUser",
+            "workspace": "unassigned",
             "name": "TestUser",
             "roles": ["buyer", "crew", "manager"],
             "farms": None,

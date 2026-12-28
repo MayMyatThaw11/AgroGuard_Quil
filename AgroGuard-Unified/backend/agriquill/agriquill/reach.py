@@ -20,6 +20,8 @@ def processors(
     today = today or date.today()
     rows = []
     for p in market.preorders():
+        if not p["available_kg"]:
+            continue
         if (
             p["status"] != "open"
             or p.get("target_listing_ids")
@@ -39,7 +41,7 @@ def processors(
                     "town": p["town"],
                     "road_km": km,
                     "wants": {
-                        "kg": p["qty_kg"],
+                        "kg": p["available_kg"],
                         "grade": None,
                         "months": [date.fromisoformat(p["needed_by"]).month],
                     },

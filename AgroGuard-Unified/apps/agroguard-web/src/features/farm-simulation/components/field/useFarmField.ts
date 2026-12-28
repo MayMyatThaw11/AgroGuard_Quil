@@ -3,6 +3,7 @@ import type { Proposal } from '../../data/ops/types.ts';
 import { getProposals, runWatch } from '../../lib/api.ts';
 import { writeErrorText } from '../../lib/apiError.ts';
 import { useFieldQueue, useReporter } from '../../lib/useFieldQueue.ts';
+import { activeSession } from '../../lib/session.ts';
 
 export interface FarmField {
   readOnly: boolean;
@@ -11,9 +12,13 @@ export interface FarmField {
   proposals: Proposal[];
   pendingIds: Set<string>;
   queued: number;
+  held: number;
+  pendingPhotos: number;
   online: boolean;
   lastError: string | null;
   conflicts: string[];
+  rejected: ReturnType<typeof useFieldQueue>['rejected'];
+  correct: ReturnType<typeof useFieldQueue>['correct'];
   watching: boolean;
   watchError: string | null;
   add: ReturnType<typeof useFieldQueue>['add'];
@@ -22,26 +27,32 @@ export interface FarmField {
   refresh: () => Promise<void>;
 }
 
-export function useFarmField(farmId: string, onChange?: () => void, readOnly = false): FarmField {
+export function useFarmField(farmId: string, onChange?: () => void, readOnly = false, restricted = false): FarmField {
   const [reporter, setReporter] = useReporter();
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [watching, setWatching] = useState(false);
   const [watchError, setWatchError] = useState<string | null>(null);
 
+  const canManage = !restricted || Boolean(activeSession()?.roles.includes('manager'));
+
   const refresh = useCallback(async () => {
+    if (!canManage) {
+      setProposals([]);
+      return;
+    }
     try {
       setProposals((await getProposals(farmId)).proposals);
     } catch {
       return;
     }
-  }, [farmId]);
+  }, [canManage, farmId]);
 
   const sent = useCallback(() => {
     void refresh();
     onChange?.();
   }, [refresh, onChange]);
 
-  const queue = useFieldQueue(sent);
+  const queue = useFieldQueue(sent, farmId);
 
   const watch = useCallback(async () => {
     setWatching(true);
@@ -67,14 +78,18 @@ export function useFarmField(farmId: string, onChange?: () => void, readOnly = f
 
   return {
     readOnly,
-    reporter,
+    reporter: activeSession()?.workspace === 'farmer' ? activeSession()!.name : reporter,
     setReporter,
     proposals,
     pendingIds,
     queued: queue.items.length,
+    held: queue.held,
+    pendingPhotos:queue.items.filter(item=> item.kind==='photo').length,
     online: queue.online,
     lastError: queue.report?.lastError ?? null,
     conflicts: queue.report?.conflicts.map((c) => c.message) ?? [],
+    rejected: queue.rejected,
+    correct: queue.correct,
     watching,
     watchError,
     add: queue.add,

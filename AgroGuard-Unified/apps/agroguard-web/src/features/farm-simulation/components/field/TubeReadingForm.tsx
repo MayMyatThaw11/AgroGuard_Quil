@@ -3,18 +3,27 @@ import { Droplets } from 'lucide-react';
 import type { QueuedItem } from '../../lib/fieldQueue.ts';
 import { newId } from '../../lib/useFieldQueue.ts';
 import { photoToBase64 } from '../../lib/photo.ts';
-import { useT } from '../../lib/i18n.ts';
+import { useLang, useT } from '../../lib/i18n.ts';
 
 interface TubeReadingFormProps {
   deviceId: string;
   label: string;
   reporter: string;
-  onQueue: (item: QueuedItem) => void;
+  onQueue: (item: QueuedItem) => Promise<boolean>;
   readOnly?: boolean;
 }
 
-export const TubeReadingForm: React.FC<TubeReadingFormProps> = ({ deviceId, label, reporter, onQueue, readOnly = false }) => {
+export const TubeReadingForm: React.FC<TubeReadingFormProps> = ({
+  deviceId,
+  label,
+  reporter,
+  onQueue,
+  readOnly = false,
+}) => {
   const t = useT();
+  const my = useLang() === 'my';
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [depth, setDepth] = useState('');
   const [wind, setWind] = useState('');
   const [note, setNote] = useState<string | null>(null);
@@ -24,26 +33,32 @@ export const TubeReadingForm: React.FC<TubeReadingFormProps> = ({ deviceId, labe
   const pickPhoto = async (file: File | undefined) => {
     setPhotoError(null);
     if (!file) return setPhoto(null);
+    setBusy(true);
     try {
       setPhoto(await photoToBase64(file));
     } catch {
       setPhoto(null);
       setPhotoError(t('tube.photoError'));
+    } finally {
+      setBusy(false);
     }
   };
   const depthValue = Number(depth);
   const windValue = Number(wind);
   const depthOk = depth.trim() !== '' && Number.isFinite(depthValue) && depthValue >= -40 && depthValue <= 30;
   const windOk = wind.trim() === '' || (Number.isFinite(windValue) && windValue >= 0 && windValue <= 60);
-  const ready = depthOk && windOk && reporter.trim().length > 0 && !readOnly;
+  const ready = depthOk && windOk && reporter.trim().length > 0 && !readOnly && !busy && !photoError;
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!ready) return;
     const values: Record<string, number> = { water_depth_cm: depthValue };
     if (wind.trim() !== '') values.wind_ms = windValue;
     const observedAt = new Date().toISOString();
-    onQueue({
+    const form = event.currentTarget;
+    setBusy(true);
+    setNote(null);
+    const saved = await onQueue({
       id: newId(),
       kind: 'reading',
       queuedAt: observedAt,
@@ -55,7 +70,20 @@ export const TubeReadingForm: React.FC<TubeReadingFormProps> = ({ deviceId, labe
         ...(photo ? { photo_base64: photo } : {}),
       },
     });
-    setNote(t(photo ? 'tube.savedPhoto' : 'tube.saved', { cm: depthValue, time: new Date(observedAt).toLocaleTimeString() }));
+    setBusy(false);
+    setFailed(!saved);
+    if (!saved) return;
+    form.reset();
+    setNote(
+      t(photo ? 'tube.savedPhoto' : 'tube.saved', { cm: depthValue, time: new Date(observedAt).toLocaleTimeString() }) +
+        (photo
+          ? my
+            ? ' · ဖုန်းတွင် (ဓာတ်ပုံပို့ရန်ကျန်)'
+            : ' · on this device (photo pending upload)'
+          : my
+            ? ' · ဖုန်းတွင်'
+            : ' · on this device')
+    );
     setDepth('');
     setWind('');
     setPhoto(null);
@@ -63,61 +91,87 @@ export const TubeReadingForm: React.FC<TubeReadingFormProps> = ({ deviceId, labe
 
   return (
     <form className="space-y-2" onSubmit={submit} aria-label={t('tube.form', { label })}>
-      <div className="grid grid-cols-2 gap-2">
+      <fieldset disabled={busy} className="min-w-0 space-y-2">
+        <div className="grid grid-cols-2 gap-2">
+          <label className="block text-[11px] text-(--ops-ink-2)">
+            {t('tube.depth')}
+            <input
+              className="ops-input mt-1 tabular-nums"
+              type="number"
+              inputMode="decimal"
+              step="0.5"
+              min={-40}
+              max={30}
+              required
+              value={depth}
+              aria-invalid={depth !== '' && !depthOk}
+              onChange={(e) => setDepth(e.target.value)}
+            />
+          </label>
+          <label className="block text-[11px] text-(--ops-ink-2)">
+            {t('tube.wind')}
+            <input
+              className="ops-input mt-1 tabular-nums"
+              type="number"
+              inputMode="decimal"
+              step="0.1"
+              min={0}
+              max={60}
+              value={wind}
+              aria-invalid={!windOk}
+              onChange={(e) => setWind(e.target.value)}
+            />
+          </label>
+        </div>
         <label className="block text-[11px] text-(--ops-ink-2)">
-          {t('tube.depth')}
+          {t('tube.photo')}
           <input
             className="ops-input mt-1"
-            type="number"
-            inputMode="decimal"
-            step="0.5"
-            min={-40}
-            max={30}
-            required
-            value={depth}
-            aria-invalid={depth !== '' && !depthOk}
-            onChange={(e) => setDepth(e.target.value)}
+            type="file"
+            accept="image/jpeg,image/png"
+            capture="environment"
+            onChange={(e) => void pickPhoto(e.target.files?.[0])}
           />
         </label>
-        <label className="block text-[11px] text-(--ops-ink-2)">
-          {t('tube.wind')}
-          <input
-            className="ops-input mt-1"
-            type="number"
-            inputMode="decimal"
-            step="0.1"
-            min={0}
-            max={60}
-            value={wind}
-            aria-invalid={!windOk}
-            onChange={(e) => setWind(e.target.value)}
-          />
-        </label>
-      </div>
-      <label className="block text-[11px] text-(--ops-ink-2)">
-        {t('tube.photo')}
-        <input
-          className="ops-input mt-1"
-          type="file"
-          accept="image/jpeg,image/png"
-          capture="environment"
-          onChange={(e) => void pickPhoto(e.target.files?.[0])}
-        />
-      </label>
-      {photoError && (
-        <p className="text-[11px] text-(--ops-red)" role="alert">
-          {photoError}
+        {(photo || photoError) && (
+          <button
+            type="button"
+            className="ops-btn"
+            onClick={(e) => {
+              const input = e.currentTarget.form?.querySelector<HTMLInputElement>('input[type=file]');
+              if (input) input.value = '';
+              setPhoto(null);
+              setPhotoError(null);
+            }}
+          >
+            {my ? 'ဓာတ်ပုံဖယ်ရန်' : 'Remove photo'}
+          </button>
+        )}
+        {photoError && (
+          <p className="text-[11px] text-(--ops-red)" role="alert">
+            {photoError}
+          </p>
+        )}
+        <p className="text-[11px] text-(--ops-ink-3) tabular-nums">
+          {t('tube.hint', { device: deviceId })}{' '}
+          {my
+            ? '0 cm = မြေမျက်နှာပြင်၊ + ကွင်းပြင်ပေါ်ရေ၊ − မြေအောက်ရေနက်။'
+            : '0 cm = soil surface; + standing surface water, − subsurface depth below soil.'}
+          {reporter.trim() ? '' : ` ${t('tube.nameFirst')}`}
+        </p>
+        <button type="submit" className="ops-btn is-primary w-full" disabled={!ready}>
+          <Droplets className="w-3.5 h-3.5" /> {readOnly ? t('prop.signIn') : t('tube.log')}
+        </button>
+      </fieldset>
+      {failed && (
+        <p role="alert" className="text-sm text-(--ops-red)">
+          {my
+            ? 'မသိမ်းရသေးပါ။ နေရာလွတ် စစ်ပြီး ထပ်ကြိုးစားပါ။'
+            : 'Not saved. Your entry is still here. Check storage and retry.'}
         </p>
       )}
-      <p className="text-[11px] text-(--ops-ink-3)">
-        {t('tube.hint', { device: deviceId })}
-        {reporter.trim() ? '' : ` ${t('tube.nameFirst')}`}
-      </p>
-      <button type="submit" className="ops-btn is-primary w-full" disabled={!ready}>
-        <Droplets className="w-3.5 h-3.5" /> {readOnly ? t('prop.signIn') : t('tube.log')}
-      </button>
       {note && (
-        <p className="text-[11px] text-(--ops-green-deep)" role="status">
+        <p className="text-[11px] text-(--ops-green-deep) tabular-nums" role="status">
           {note}
         </p>
       )}

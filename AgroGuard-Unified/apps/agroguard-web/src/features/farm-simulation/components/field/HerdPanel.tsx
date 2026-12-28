@@ -40,7 +40,7 @@ type MetricId = (typeof METRICS)[number]['id'];
 const metricLabel = (t: Translate, id: MetricId) => t(`herd.metric.${id}`);
 const unitLabel = (t: Translate, unit: string) => (unit === 'head' ? t('herd.head') : unit);
 
-function HerdLog({ herd, reporter, onQueue }: { herd: Herd; reporter: string; onQueue: (item: QueuedItem) => void }) {
+function HerdLog({ herd, reporter, onQueue }: { herd: Herd; reporter: string; onQueue: (item: QueuedItem) => Promise<boolean> }) {
   const t = useT();
   const aquatic = herd.kind === 'fish' || herd.kind === 'shrimp';
   const options = METRICS.filter((m) => !('aquatic' in m) || aquatic);
@@ -51,16 +51,18 @@ function HerdLog({ herd, reporter, onQueue }: { herd: Herd; reporter: string; on
   const number = Number(value);
   const ok = value.trim() !== '' && Number.isFinite(number) && number >= 0 && number <= spec.max && reporter.trim() !== '';
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!ok) return;
     const observedAt = new Date().toISOString();
-    onQueue({
+    setNote(null);
+    const saved = await onQueue({
       id: newId(),
       kind: 'reading',
       queuedAt: observedAt,
       body: { device_id: `herd:${herd.id}`, observed_at: observedAt, values: { [metric]: number }, reporter: reporter.trim() },
     });
+    if (!saved) return;
     setNote(t('herd.saved', { metric: metricLabel(t, spec.id), value: number, unit: unitLabel(t, spec.unit) }));
     setValue('');
   };
@@ -229,7 +231,7 @@ export const HerdPanel: React.FC<{
   paddyIds: string[];
   reporter: string;
   canAdd: boolean;
-  onQueue: (item: QueuedItem) => void;
+  onQueue: (item: QueuedItem) => Promise<boolean>;
   onChanged: () => void;
   readOnly?: boolean;
 }> = ({ farmId, herds, paddyIds, reporter, canAdd, onQueue, onChanged, readOnly = false }) => {

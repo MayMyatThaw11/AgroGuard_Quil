@@ -8,7 +8,7 @@ from typing import Any
 
 from . import haul, market, producers
 from .data import prices
-from .store import RecordCache, now_iso
+from .store import RecordCache, RecordTransaction, now_iso
 
 _STORE = RecordCache("contracts.sqlite")
 ORDER, RESERVE = "season_order", "season_reserve"
@@ -217,10 +217,7 @@ def matches(actor: str, producer_id: str, today: date | None = None) -> list[dic
 
 def reserve(actor: str, producer_id: str, order_id: str, kg: Any) -> dict[str, Any]:
     producers.require_act(actor, producer_id)
-    order = _order(order_id)
     amount = market._kg({"qty_kg": kg})
-    if order["status"] != "open" or amount > order["total_kg"] - reserved_kg(order_id):
-        raise ValueError("that is more than this season order still needs")
     record = {
         "id": f"res-{uuid.uuid4().hex[:12]}",
         "order_id": order_id,
@@ -230,15 +227,26 @@ def reserve(actor: str, producer_id: str, order_id: str, kg: Any) -> dict[str, A
         "status": "intent",
         "created_at": now_iso(),
     }
-    return market._save(RESERVE, record)
+    with _STORE.transaction() as tx:
+        order = tx.get(ORDER, order_id)
+        if not order:
+            raise KeyError("unknown season order")
+        if amount > order["total_kg"]:
+            raise ValueError("quantity exceeds the season order")
+        used = sum(r["kg"] for r in tx.items(RESERVE) if r["order_id"] == order_id)
+        if order["status"] != "open" or amount > order["total_kg"] - used:
+            raise market.AllocationConflict("that is more than this season order still needs")
+        tx.put(RESERVE, record["id"], record, market.URL)
+    market.clear_cache()
+    return record
 
 
-def _month_preorder(order: dict[str, Any], today: date) -> dict[str, Any]:
+def _month_preorder(tx: RecordTransaction, order: dict[str, Any], today: date) -> dict[str, Any]:
     tag = f"{today.year}-{today.month:02d}"
     found = next(
         (
             p
-            for p in market.preorders()
+            for p in tx.items(market.PREORDER)
             if p.get("season_order_id") == order["id"] and p.get("month") == tag
         ),
         None,
@@ -246,7 +254,7 @@ def _month_preorder(order: dict[str, Any], today: date) -> dict[str, Any]:
     if found:
         return found
     last = calendar.monthrange(today.year, today.month)[1]
-    pre = market.post_preorder(
+    pre = market._preorder_record(
         order["buyer"],
         order["buyer_kind"],
         {
@@ -260,13 +268,14 @@ def _month_preorder(order: dict[str, Any], today: date) -> dict[str, Any]:
             "price_offer_mmk_kg": order["price"].get("mmk_kg"),
         },
     )
-    return market._save(market.PREORDER, {**pre, "season_order_id": order["id"], "month": tag})
+    pre.update(season_order_id=order["id"], month=tag)
+    tx.put(market.PREORDER, pre["id"], pre, market.URL)
+    return pre
 
 
-def _activate_one(row: dict[str, Any], order: dict[str, Any], today: date) -> None:
+def _activate_one(row: dict[str, Any], order: dict[str, Any], today: date) -> bool:
     record = producers.get(row["producer_id"])
-    pre = _month_preorder(order, today)
-    listing = market.post_listing(
+    listing = market._listing_record(
         row["farmer"],
         {
             "produce": order["produce"],
@@ -279,10 +288,22 @@ def _activate_one(row: dict[str, Any], order: dict[str, Any], today: date) -> No
             "farmer_name": record["name"],
         },
     )
-    offer = market.apply(
-        row["farmer"], pre["id"], {"listing_id": listing["id"], "qty_kg": row["kg"]}
-    )
-    market._save(RESERVE, {**row, "status": "offered", "offer_id": offer["id"]})
+    with _STORE.transaction() as tx:
+        current = tx.get(RESERVE, row["id"])
+        if not current or current["status"] != "intent":
+            return False
+        active = tx.get(ORDER, order["id"])
+        if not active or active["status"] != "open" or today.month not in active["delivery_months"]:
+            return False
+        pre = _month_preorder(tx, active, today)
+        lot = market._write_listing(tx, listing, reuse=True)
+        offer = market._write_offer(tx, row["farmer"], pre, lot, row["kg"])
+        tx.put(
+            RESERVE, row["id"], {**row, "status": "offered", "offer_id": offer["id"]}, market.URL
+        )
+    market.clear_cache()
+    producers.log_listing(record["id"], row["farmer"], lot["id"])
+    return True
 
 
 def activate(today: date | None = None) -> int:
@@ -292,8 +313,9 @@ def activate(today: date | None = None) -> int:
         order = _order(row["order_id"])
         if row["status"] == "intent" and today.month in order["delivery_months"]:
             try:
-                _activate_one(row, order, today)
-            except PermissionError:
+                if not _activate_one(row, order, today):
+                    continue
+            except (PermissionError, market.AllocationConflict):
                 continue
             done += 1
     return done

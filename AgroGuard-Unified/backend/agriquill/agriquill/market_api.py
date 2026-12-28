@@ -37,7 +37,7 @@ def _farmer(caller: Any) -> str:
 def _buyer(caller: Any) -> tuple[str, str]:
     if "buyer" not in caller.roles:
         raise HTTPException(status_code=403, detail="only buyer accounts can do this")
-    return account_of(caller), caller.buyer_kind or "cooperative"
+    return account_of(caller), caller.buyer_kind or "bulk"
 
 
 def _run(fn: Callable[..., Any], *args: Any) -> Any:
@@ -45,7 +45,7 @@ def _run(fn: Callable[..., Any], *args: Any) -> Any:
         return fn(*args)
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
-    except haul.NotSelected as exc:
+    except (haul.NotSelected, market.AllocationConflict) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except producers.PlanLimit as exc:
         raise HTTPException(status_code=402, detail=str(exc)) from exc
@@ -84,14 +84,9 @@ def _mine(farmer: str) -> list[dict[str, Any]]:
 
 
 def _candidates(buyer: str, preorder_id: str) -> list[dict[str, Any]]:
-    order = market.get_preorder(preorder_id)
-    if order["buyer"] != buyer:
-        raise PermissionError("only the buyer who posted this pre-order can see its offers")
+    order, candidates = market.candidate_snapshot(buyer, preorder_id)
     rows = []
-    for offer in market.offers():
-        if offer["preorder_id"] != preorder_id:
-            continue
-        listing = next((x for x in market.listings() if x["id"] == offer["listing_id"]), None)
+    for offer, listing in candidates:
         row = {
             **{k: v for k, v in offer.items() if k != "farmer"},
             "farmer_name": listing.get("farmer_name") if listing else None,

@@ -48,44 +48,23 @@ body,
 }
 
 /* ------------------------------------------------------------------ *
- * Smooth Full-Page Theme Transition (Light / Dark Mode)
+ * Theme Transitions (scoped to structural surfaces & controls)
  * ------------------------------------------------------------------ */
-html,
-body,
-#root,
-#root *,
-header,
-aside,
-main,
-footer,
-section,
-nav,
-div,
-button,
-input,
-select,
-textarea,
-p,
-span,
-h1,
-h2,
-h3,
-h4,
-label,
-dl,
-dt,
-dd,
-svg,
+.panel,
+.panel-header,
 .scene-panel,
 .dock-bar,
 .workspace-strip,
 .status-bar,
 .scene-toolbar,
 .advisor-column,
-.action-rail {
-  transition-property: background-color, border-color, color, fill, stroke, box-shadow;
-  transition-duration: 0.3s;
-  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+.action-rail,
+.transport-pill,
+.dock-slim,
+.season-calendar {
+  transition-property: background-color, border-color, color;
+  transition-duration: var(--duration-base);
+  transition-timing-function: var(--ease-standard);
 }
 
 /* Exempt WebGL canvas and elements with [data-no-transition] */
@@ -96,28 +75,17 @@ canvas *,
 }
 
 /* ------------------------------------------------------------------ *
- * Selected Element 1: Left ActivityBar Aside (with hideable rail styling)
+ * ActionRail Floating Toolbar in FieldScene Viewport
  * ------------------------------------------------------------------ */
-div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(3) > aside:nth-of-type(1) {
-  transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-              transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-              opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-              background-color 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-  backdrop-filter: blur(16px);
-  will-change: transform, width, background-color, opacity;
-}
-
-/* ------------------------------------------------------------------ *
- * Selected Element 2: ActionRail Floating Toolbar in FieldScene Viewport
- * ------------------------------------------------------------------ */
-div#root:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(3) > main:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(1) > section:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(3),
 .action-rail {
   backdrop-filter: blur(20px);
   background-color: var(--surface-overlay);
   border: 1px solid var(--border-default);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25), inset 0 0 15px rgba(6, 182, 212, 0.05);
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: var(--shadow-md);
+  transition:
+    background-color var(--duration-base) var(--ease-standard),
+    border-color var(--duration-base) var(--ease-standard),
+    opacity var(--duration-base) var(--ease-standard);
 }
 
 body {
@@ -164,7 +132,6 @@ input,
 textarea {
   background: transparent;
   border: none;
-  outline: none;
 }
 
 input::placeholder,
@@ -299,9 +266,10 @@ textarea::placeholder {
   transition: border-color var(--duration-fast) var(--ease-standard);
 }
 
-.field:focus {
+.field:focus-visible {
   border-color: var(--accent);
-  outline: none;
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .field-invalid {
@@ -356,7 +324,7 @@ textarea::placeholder {
 }
 
 .pulse-dot {
-  animation: agq-pulse 2s var(--ease-standard) infinite;
+  opacity: 0.9;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -716,7 +684,10 @@ textarea::placeholder {
   border: 1px solid var(--border-default);
   box-shadow: var(--shadow-md);
   user-select: none;
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    background-color var(--duration-base) var(--ease-standard),
+    border-color var(--duration-base) var(--ease-standard),
+    opacity var(--duration-base) var(--ease-standard);
 }
 
 .action-rail-collapsed {

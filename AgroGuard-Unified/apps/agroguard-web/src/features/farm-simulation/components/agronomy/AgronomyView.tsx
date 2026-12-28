@@ -1,6 +1,6 @@
 import { CropArt } from '../CropArt';
 import React, { useRef, useState } from 'react';
-import { Sprout, ScanLine, LocateFixed, Upload, Sparkles, Loader2, AlertTriangle } from 'lucide-react';
+import { Sprout, ScanLine, LocateFixed, Upload, MessageSquareText, Loader2, AlertTriangle } from 'lucide-react';
 import {
   detectDisease, explainCrop, locationWeather, suggestCrops,
   type CropConditions, type CropSuggestion, type DiseaseResult, type Lang,
@@ -11,10 +11,10 @@ import { PLANT_GROUPS } from '../../lib/plantGroups';
 type Tab = 'crop' | 'disease';
 
 const card = 'rounded-md border border-[var(--border-default)] bg-[var(--surface-raised)] p-4';
-const label = 'block text-[11px] uppercase tracking-wide text-[var(--text-tertiary)] mb-1';
-const input = 'w-full rounded border border-[var(--border-default)] bg-[var(--surface-base)] px-2 py-1.5 text-sm text-[var(--text-primary)]';
-const primaryBtn = 'inline-flex items-center gap-1.5 rounded bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-black disabled:opacity-50';
-const ghostBtn = 'inline-flex items-center gap-1.5 rounded border border-[var(--border-default)] px-3 py-1.5 text-sm text-[var(--text-primary)] hover:bg-[var(--surface-base)] disabled:opacity-50';
+const label = 'block text-xs font-medium text-[var(--text-secondary)] mb-1';
+const input = 'w-full min-h-[40px] rounded border border-[var(--border-default)] bg-[var(--surface-base)] px-2.5 py-1.5 text-sm text-[var(--text-primary)]';
+const primaryBtn = 'inline-flex min-h-[40px] items-center gap-1.5 rounded bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-[var(--accent-text)] disabled:opacity-50';
+const ghostBtn = 'inline-flex min-h-[40px] items-center gap-1.5 rounded border border-[var(--border-default)] px-3 py-1.5 text-sm text-[var(--text-primary)] hover:bg-[var(--surface-base)] disabled:opacity-50';
 
 const ErrorLine: React.FC<{ text: string }> = ({ text }) => (
   <p role="alert" className="mt-3 flex items-center gap-1.5 text-sm text-[var(--status-error)]">
@@ -89,12 +89,15 @@ const CropPanel: React.FC<{ lang: Lang }> = ({ lang }) => {
     <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
       <form onSubmit={suggest} className={card} aria-label="Crop conditions">
         <div className="space-y-3">
-          <div><label className={label} htmlFor="ag-ph">Soil pH</label>
-            <input id="ag-ph" className={input} type="number" step="0.1" min={0} max={14} value={numValue(cond.soilPh)} onChange={set('soilPh')} /></div>
+          <div>
+            <label className={label} htmlFor="ag-ph">Soil pH</label>
+            <input id="ag-ph" className={`${input} tabular-nums`} type="number" step="0.1" min={0} max={14} value={numValue(cond.soilPh)} onChange={set('soilPh')} />
+            <p className="mt-1 text-xs text-[var(--text-tertiary)]">Flooded mineral paddy soils typically equilibrate near pH 5.5–7.0 after submergence.</p>
+          </div>
           <div><label className={label} htmlFor="ag-rain">Rainfall (mm)</label>
-            <input id="ag-rain" className={input} type="number" step="1" min={0} value={numValue(cond.rainfallMm)} onChange={set('rainfallMm')} /></div>
+            <input id="ag-rain" className={`${input} tabular-nums`} type="number" step="1" min={0} value={numValue(cond.rainfallMm)} onChange={set('rainfallMm')} /></div>
           <div><label className={label} htmlFor="ag-temp">Temperature (°C)</label>
-            <input id="ag-temp" className={input} type="number" step="0.5" min={-50} max={70} value={numValue(cond.temperatureC)} onChange={set('temperatureC')} /></div>
+            <input id="ag-temp" className={`${input} tabular-nums`} type="number" step="0.5" min={-50} max={70} value={numValue(cond.temperatureC)} onChange={set('temperatureC')} /></div>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="submit" className={primaryBtn} disabled={busy !== ''}>
@@ -117,7 +120,7 @@ const CropPanel: React.FC<{ lang: Lang }> = ({ lang }) => {
               {result!.recommendations.map((r, i) => (
                 <button key={r.cropKey} type="button" role="tab" aria-selected={i === picked}
                   onClick={() => { setPicked(i); setExplanation(''); }}
-                  className={`rounded border px-3 py-1 text-sm ${i === picked ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-[var(--border-default)] text-[var(--text-secondary)]'}`}>
+                  className={`min-h-[40px] rounded border px-3 py-1 text-sm tabular-nums ${i === picked ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-[var(--border-default)] text-[var(--text-secondary)]'}`}>
                   <CropArt crop={r.crop} /> {r.crop} · match {Math.round(r.suitabilityPercent)}
                 </button>
               ))}
@@ -125,10 +128,10 @@ const CropPanel: React.FC<{ lang: Lang }> = ({ lang }) => {
             <h3 className="mt-3 text-lg font-semibold text-[var(--text-primary)]">{chosen.crop}</h3>
             <p className="mt-1 text-sm text-[var(--text-secondary)]">{chosen.description}</p>
             <dl className="mt-3 grid grid-cols-2 gap-3 text-sm text-[var(--text-primary)] sm:grid-cols-4">
-              <div><dt className={label}>Price</dt><dd>{money(chosen.marketPriceMmkPerKg)} MMK/kg</dd></div>
-              <div><dt className={label}>Per viss</dt><dd>{money(chosen.priceMmkPerViss)} MMK</dd></div>
-              <div><dt className={label}>Yield</dt><dd>{money(chosen.yieldPerAcreKg)} kg/acre</dd></div>
-              <div><dt className={label}>Revenue</dt><dd>{chosen.estGrossRevenueUsdPerHa > 0 ? `$${money(chosen.estGrossRevenueUsdPerHa)}/ha` : '—'}</dd></div>
+              <div><dt className={label}>Price</dt><dd className="tabular-nums">{money(chosen.marketPriceMmkPerKg)} MMK/kg</dd></div>
+              <div><dt className={label}>Per viss</dt><dd className="tabular-nums">{money(chosen.priceMmkPerViss)} MMK</dd></div>
+              <div><dt className={label}>Yield</dt><dd className="tabular-nums">{money(chosen.yieldPerAcreKg)} kg/acre</dd></div>
+              <div><dt className={label}>Revenue</dt><dd className="tabular-nums">{chosen.estGrossRevenueUsdPerHa > 0 ? `$${money(chosen.estGrossRevenueUsdPerHa)}/ha` : '—'}</dd></div>
             </dl>
             {result?.modelInfo && !result.modelInfo.validatedOnFieldData && (
               <p className="mt-2 text-xs text-[var(--text-tertiary)]">
@@ -144,8 +147,11 @@ const CropPanel: React.FC<{ lang: Lang }> = ({ lang }) => {
             )}
             <div className="mt-4">
               <button type="button" className={ghostBtn} onClick={explain} disabled={busy !== ''}>
-                {busy === 'explain' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}Explain with AI
+                {busy === 'explain' ? <Loader2 className="w-4 h-4 animate-spin" /> : <MessageSquareText className="w-4 h-4" />}Explain with AI
               </button>
+              <p className="mt-1.5 text-xs text-[var(--text-tertiary)]">
+                Generated LLM commentary; not a substitute for local soil testing or field agronomy.
+              </p>
               {explanation && <p className="mt-3 whitespace-pre-wrap text-sm text-[var(--text-primary)]">{explanation}</p>}
             </div>
           </>
@@ -237,10 +243,10 @@ const DiseasePanel: React.FC<{ lang: Lang }> = ({ lang }) => {
             </div>
             {result.scientificName && <p className="text-xs italic text-[var(--text-tertiary)]">{result.scientificName}</p>}
             <dl className="mt-3 grid grid-cols-2 gap-3 text-sm text-[var(--text-primary)] sm:grid-cols-4">
-              <div><dt className={label}>Health</dt><dd>{result.healthScore}/100</dd></div>
-              <div><dt className={label}>Confidence</dt><dd>{Math.round(result.confidenceScore)}%</dd></div>
+              <div><dt className={label}>Health</dt><dd className="tabular-nums">{result.healthScore}/100</dd></div>
+              <div><dt className={label}>Confidence</dt><dd className="tabular-nums">{Math.round(result.confidenceScore)}%</dd></div>
               <div><dt className={label}>Severity</dt><dd>{result.diseaseSeverity || '—'}</dd></div>
-              <div><dt className={label}>Affected area</dt><dd>{result.estimatedAffectedArea || '—'}</dd></div>
+              <div><dt className={label}>Affected area</dt><dd className="tabular-nums">{result.estimatedAffectedArea || '—'}</dd></div>
             </dl>
             {result.confidenceScore < 60 && (
               <p className="mt-2 text-sm text-[var(--status-warning,var(--text-secondary))]">
@@ -278,7 +284,7 @@ export const AgronomyView: React.FC = () => {
             <div role="tablist" aria-label="Agronomy tools" className="flex gap-1">
               {tabs.map((t) => (
                 <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
-                  className={`rounded px-3 py-1.5 text-sm ${tab === t.id ? 'bg-[var(--accent-subtle)] text-[var(--accent)]' : 'text-[var(--text-secondary)] hover:bg-[var(--surface-raised)]'}`}>
+                  className={`min-h-[40px] rounded px-3 py-1.5 text-sm ${tab === t.id ? 'bg-[var(--accent-subtle)] text-[var(--accent)]' : 'text-[var(--text-secondary)] hover:bg-[var(--surface-raised)]'}`}>
                   {t.text}
                 </button>
               ))}

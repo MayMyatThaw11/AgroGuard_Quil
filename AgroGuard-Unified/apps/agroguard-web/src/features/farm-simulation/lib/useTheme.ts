@@ -3,14 +3,14 @@ import { useCallback, useEffect, useState } from 'react';
 /**
  * Theme controller.
  *
- * Dark is the default because the workspace is a monitoring surface. The
- * choice is persisted to localStorage and mirrored onto <html data-theme>,
- * which is what the token layer keys off. Because tokens are CSS custom
- * properties, switching is a single attribute write: no re-render, no flash,
- * no duplicated stylesheet.
+ * Light is the daylight-first default for field and farm work. The choice is
+ * persisted to localStorage and mirrored onto <html data-theme>, which is what
+ * the token layer keys off. Because tokens are CSS custom properties,
+ * switching is a single attribute write: no re-render, no flash, no
+ * duplicated stylesheet.
  *
  * The initial value is applied by an inline script in index.html before paint,
- * so a returning user with a light preference never sees a dark flash.
+ * so a returning user with a dark preference never sees a light flash.
  */
 
 export type Theme = 'dark' | 'light';
@@ -22,9 +22,9 @@ function readStoredTheme(): Theme {
     const stored = window.localStorage.getItem(STORAGE_KEY);
     if (stored === 'light' || stored === 'dark') return stored;
   } catch {
-    return 'dark';
+    return 'light';
   }
-  return 'dark';
+  return 'light';
 }
 
 function applyTheme(theme: Theme): void {
@@ -36,7 +36,7 @@ function applyTheme(theme: Theme): void {
 }
 
 export function useTheme(): { theme: Theme; toggle: () => void } {
-  const [theme, setTheme] = useState<Theme>('dark');
+  const [theme, setTheme] = useState<Theme>(readStoredTheme);
 
   useEffect(() => {
     const resolved = readStoredTheme();
@@ -61,4 +61,4 @@ export function useTheme(): { theme: Theme; toggle: () => void } {
 }
 
 /** Inline no-flash bootstrap. Kept in sync with STORAGE_KEY above. */
-export const THEME_BOOTSTRAP = `(function(){try{var k='${STORAGE_KEY}';var s=localStorage.getItem(k);if(s!=='light'&&s!=='dark'){s='dark';}document.documentElement.dataset.theme=s;}catch(e){document.documentElement.dataset.theme='dark';}})();`;
+export const THEME_BOOTSTRAP = `(function(){try{var k='${STORAGE_KEY}';var s=localStorage.getItem(k);if(s!=='light'&&s!=='dark'){s='light';}document.documentElement.dataset.theme=s;}catch(e){document.documentElement.dataset.theme='light';}})();`;

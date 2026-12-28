@@ -39,7 +39,9 @@ def _row(
     kg: int | None,
     budget: float | None,
 ) -> dict[str, Any] | None:
-    qty = listing["counted_kg"]
+    qty = min(listing["counted_kg"], listing["available_kg"])
+    if not qty:
+        return None
     price, basis = _price(listing, reference)
     options = haul.estimate_km(
         km * haul.ROAD_FACTOR,

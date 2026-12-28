@@ -298,9 +298,10 @@ export function RegionalRecords({
                       {r.revised ? t('Revised', 'ပြင်ဆင်ထားသည်') : t('Reported', 'ဖော်ပြထားသည်')}
                     </p>
                     <p>
-                      {r.raw_harvested_acres} ac × {r.area_factor} ha/ac
+                      {r.raw_harvested_acres} ac × {r.area_factor} ha/ac (1 ac = 0.404686 ha)
                       <br />
-                      {r.raw_production_ton} long tons × {r.mass_factor} t/long ton
+                      {r.raw_production_ton} long tons × {r.mass_factor} t/long ton (1 long ton =
+                      1.01605 t; 1 basket paddy ≈ 20.865 kg)
                     </p>
                     <p>SHA-256 · {r.sha256}</p>
                   </details>
@@ -381,8 +382,8 @@ export function RegionalRecords({
             </summary>
             <p>
               {t(
-                'Two reporting labels of lag. Catalogue dates approximate availability. Fixed holdout regions Mandalay and Shan. Neural and hybrid errors varied on rerun. No live model.',
-                'နှစ်ကာလ နှစ်ခု နောက်ကျသော အချက်အလက်ကို သုံးသည်။ စာရင်းသွင်းရက်ကို ခန့်မှန်းသုံးသည်။ မန္တလေးနှင့် ရှမ်းကို ခွဲစမ်းသည်။ ထပ်စမ်းရာတွင် ရလဒ်ကွာသည်။ လက်ရှိခန့်မှန်းချက် မဟုတ်ပါ။',
+                'Two reporting labels of lag. Catalogue dates approximate availability. Fixed holdout regions Mandalay and Shan. Neural and hybrid errors varied on rerun. WAPE % = Weighted Absolute Percentage Error (Σ|y − ŷ| / Σ|y| × 100). No live model.',
+                'နှစ်ကာလ နှစ်ခု နောက်ကျသော အချက်အလက်ကို သုံးသည်။ စာရင်းသွင်းရက်ကို ခန့်မှန်းသုံးသည်။ မန္တလေးနှင့် ရှမ်းကို ခွဲစမ်းသည်။ WAPE % = Weighted Absolute Percentage Error (Σ|y − ŷ| / Σ|y| × 100)။ လက်ရှိခန့်မှန်းချက် မဟုတ်ပါ။',
               )}
             </p>
             <label>

@@ -57,7 +57,8 @@ def parse(xlsx: bytes) -> dict[str, Any]:
             out[_column(cell.get("r", ""))] = text.strip()
         return out
 
-    rows = [cells(r) for r in sheet.find("m:sheetData", NS) or []]
+    sheet_data = sheet.find("m:sheetData", NS)
+    rows = [cells(r) for r in sheet_data] if sheet_data is not None else []
     header = next(i for i, r in enumerate(rows) if "Coffee, Robusta" in r.values())
     names, units = rows[header], rows[header + 1]
     updated = next((v for r in rows[:header] for v in r.values() if v.startswith("Updated")), None)

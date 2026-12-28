@@ -1,9 +1,8 @@
 import type { ProducerDraft } from './farmmap/producers.ts';
 
 export type QueuedItem =
-  | {
+  | ({
       id: string;
-      kind: 'reading';
       queuedAt: string;
       body: {
         device_id: string;
@@ -12,7 +11,7 @@ export type QueuedItem =
         reporter: string;
         photo_base64?: string;
       };
-    }
+    } & ({ kind: 'reading' } | { kind: 'photo' }))
   | {
       id: string;
       kind: 'decision';
@@ -21,7 +20,10 @@ export type QueuedItem =
     }
   | { id: string; kind: 'producer'; queuedAt: string; body: ProducerDraft };
 
-export type SendOutcome = { result: 'done' } | { result: 'conflict'; message: string } | { result: 'retry'; message: string };
+export type SendOutcome =
+  | { result: 'done'; photoPending?: boolean }
+  | { result: 'conflict'; message: string; remaining?: QueuedItem; photoPending?: boolean }
+  | { result: 'retry'; message: string };
 
 export interface FlushReport {
   sent: number;
@@ -53,16 +55,18 @@ export function loadQueue(store: KeyValueStore | null = storage()): QueuedItem[]
   }
 }
 
-export function saveQueue(items: QueuedItem[], store: KeyValueStore | null = storage()): void {
-  if (!store) return;
+export function saveQueue(items: QueuedItem[], store: KeyValueStore | null = storage()): boolean {
+  if (!store) return false;
   try {
     store.setItem(KEY, JSON.stringify(items));
+    return true;
   } catch {
-    return;
+    return false;
   }
 }
 
 export function itemKey(item: QueuedItem): string {
+  if (item.kind === 'photo') return `photo:${item.id}`;
   if (item.kind === 'reading') return `reading:${item.body.device_id}:${item.body.observed_at}`;
   if (item.kind === 'producer') return `producer:${item.body.name}:${item.body.lat}:${item.body.lon}`;
   return `decision:${item.body.proposal_id}`;

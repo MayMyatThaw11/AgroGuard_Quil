@@ -30,6 +30,7 @@ import { createProducer, loadActiveProducer, myProducers, saveActiveProducer, ty
 import { loadOutlook as loadKept, saveOutlook, savedAgo } from '../../lib/farmmap/outlookCache.ts';
 import { sellSteps } from '../../lib/farmmap/steps.ts';
 import { activeLocale, useLang, useT, type Key } from '../../lib/i18n.ts';
+import { MYANMAR_DIVISIONS } from '../../lib/myanmarLocations.ts';
 import { newId, useFieldQueue } from '../../lib/useFieldQueue.ts';
 import { browserStorage } from '../../lib/paddySettingsBoot.ts';
 import { AqTabs } from '../aq/aqLayout.tsx';
@@ -44,6 +45,14 @@ import { TownOutlook, useWeight } from './TownOutlook.tsx';
 import { MoreRows, StepsStrip } from './uxParts.tsx';
 
 const READY_IN_DAYS = 21;
+const inDaysIso = (days: number) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+const HARVEST_KG_PRESETS = [100, 500, 1000, 5000] as const;
+const HARVEST_DAY_PRESETS = [
+  { days: 0, en: 'Today', my: 'ယနေ့' },
+  { days: 1, en: 'Tomorrow', my: 'မနက်ဖြန်' },
+  { days: 3, en: '+3 days', my: '၃ ရက်အတွင်း' },
+  { days: 7, en: '+7 days', my: '၇ ရက်အတွင်း' },
+] as const;
 const kindKey = (kind: string) => `farmMap.market.kind.${kind}` as Key;
 const produceKey = (p: Produce) => `farmMap.produce.${p}` as Key;
 const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(activeLocale(), { day: 'numeric', month: 'short' });
@@ -237,9 +246,23 @@ export const MarketPanel: React.FC<{ farm: Farm; onClose: () => void; onDirectio
 
       <ProducerSwitch producers={producers} activeId={activeId} onPick={pickProducer} onSetup={() => setSetup(true)} onChanged={loadProducers} />
 
-      {producer && !producer.township?.trim() && <label>{t('farmMap.producer.where')}
-        <input className="aq-fm-input" type="text" value={town} onChange={e=>setTown(e.target.value)} />
-      </label>}
+      {producer && !producer.township?.trim() && (
+        <label>
+          {t('farmMap.producer.where')}
+          <select className="aq-fm-select" value={town} onChange={(e) => setTown(e.target.value)}>
+            <option value="">{lang === 'my' ? 'မြို့နယ် ရွေးပါ…' : 'Select Myanmar township…'}</option>
+            {MYANMAR_DIVISIONS.map((div) => (
+              <optgroup key={div.id} label={lang === 'my' ? `${div.my} (${div.name})` : div.name}>
+                {div.townships.map((twp) => (
+                  <option key={twp.id} value={twp.name}>
+                    {lang === 'my' ? `${twp.my} (${twp.name})` : twp.name}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+      )}
       <StepsStrip
         title={t('farmMap.steps.sellTitle')}
         steps={sellSteps({ profile: activeId !== null, listed: listing !== null, offered: offers.length > 0, delivered: offers.some((o) => o.status === 'delivered'), paid: offers.some((o) => Boolean(o.paid_on)) })}
@@ -266,10 +289,34 @@ export const MarketPanel: React.FC<{ farm: Farm; onClose: () => void; onDirectio
           <label>
             <span>{t('farmMap.market.kg')}</span>
             <input className="aq-fm-input" type="number" min={1} step="any" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <span className="flex flex-wrap gap-1.5 mt-1">
+              {HARVEST_KG_PRESETS.map((kg) => (
+                <button
+                  key={kg}
+                  type="button"
+                  className="ops-btn text-[12px] py-1 px-2"
+                  onClick={() => setAmount(String(kg))}
+                >
+                  {kg >= 1000 ? `${kg / 1000} t` : `${kg} kg`}
+                </button>
+              ))}
+            </span>
           </label>
           <label>
             <span>{t('farmMap.market.ready')}</span>
             <input className="aq-fm-input" type="date" value={ready} onChange={(e) => setReady(e.target.value)} />
+            <span className="flex flex-wrap gap-1.5 mt-1">
+              {HARVEST_DAY_PRESETS.map((preset) => (
+                <button
+                  key={preset.days}
+                  type="button"
+                  className="ops-btn text-[12px] py-1 px-2"
+                  onClick={() => setReady(inDaysIso(preset.days))}
+                >
+                  {lang === 'my' ? preset.my : preset.en}
+                </button>
+              ))}
+            </span>
           </label>
         </div>
         </div>

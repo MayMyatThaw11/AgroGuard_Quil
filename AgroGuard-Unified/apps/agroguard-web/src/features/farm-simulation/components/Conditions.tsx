@@ -114,8 +114,9 @@ function Point({
       <div role="status">
         {reading && report ? (
           <>
-            <strong>{reading.temp} °C</strong> · {t('Wind', 'လေ')} {reading.wind ?? '—'} m/s ·{' '}
-            {t('Rain', 'မိုး')} {reading.rain ?? '—'} mm
+            <strong className="tabular-nums">{reading.temp} °C</strong> · {t('Wind', 'လေ')}{' '}
+            <span className="tabular-nums">{reading.wind ?? '—'}</span> m/s · {t('Rain', 'မိုး')}{' '}
+            <span className="tabular-nums">{reading.rain ?? '—'}</span> mm
             {reading.rain != null && ' / ' + Number(report.interval_s) / 60 + ' min'}
             <p>
               {report.provider} ·{' '}
@@ -160,6 +161,12 @@ function Point({
               value={manual}
               onChange={(e) => setManual(e.currentTarget.value)}
             />
+            <small>
+              {t(
+                'Reference note only; does not alter net standing-water deficit.',
+                'ရည်ညွှန်းမှတ်သားရန်သာ ဖြစ်ပြီး အသားတင် ရေလိုအပ်ချက် တွက်ချက်မှုတွင် မပါဝင်ပါ။',
+              )}
+            </small>
             {manual && (
               <button type="button" className="wb-button" onClick={() => setManual('')}>
                 {t('Remove', 'ဖယ်ရန်')}
@@ -169,8 +176,8 @@ function Point({
         )}
         <p>
           {t(
-            'Use the same interval for both depths. Grid rain and temperature do not determine retained water. Excludes delivery losses.',
-            'ရေအနက်နှစ်ခုအတွက် တူညီသောကာလ သုံးပါ။ ရေပို့စဉ် ဆုံးရှုံးမှု မပါဝင်ပါ။',
+            'Net standing-water deficit only (10 × ha × max(0, target − retained rain)). Excludes percolation, seepage, and conveyance losses; gross pump volume will be higher.',
+            'အသားတင် ရေလိုအပ်ချက်သာ တွက်ချက်ထားသည် (စိမ့်ဝင်ဆုံးရှုံးမှုနှင့် ရေပို့စဉ် ဆုံးရှုံးမှုများ မပါဝင်ပါ)။',
           )}
         </p>
         <div>
@@ -178,7 +185,7 @@ function Point({
           {input('target', t('Required water', 'လိုအပ်ရေ') + ' (mm)')}
           {input('rain', t('Assumed retained rain', 'ယူဆထားသော ကျန်မိုးရေ') + ' (mm)')}
         </div>
-        <output>
+        <output className="tabular-nums">
           {volume == null
             ? t('Enter area and both depths', 'ဧရိယာနှင့် ရေအနက်နှစ်ခု ထည့်ပါ။')
             : volume.toLocaleString() + ' m³'}
@@ -189,15 +196,15 @@ function Point({
         <p>
           {t('Grid elevation', 'ခန့်မှန်းမြေအမြင့်')} · {reading?.elevation ?? '—'} m ·{' '}
           {t(
-            'Local terrain uncertainty unknown. Use a field reference. No flood warning.',
-            'မြေမျက်နှာပြင် မသေချာပါ။ လယ်မြေမှ အနက်ကို သုံးပါ။ ရေဘေးသတိပေးချက် မဟုတ်ပါ။',
+            'Naive depth sum only (excludes infiltration, percolation, and drainage). Local terrain uncertainty unknown; not a flood warning.',
+            'ရိုးရှင်းသော ပေါင်းစပ်အနက်သာ ဖြစ်သည် (စိမ့်ဝင်မှုနှင့် ရေနုတ်မြောင်းထွက်မှု မပါဝင်ပါ)။ ရေဘေးသတိပေးချက် မဟုတ်ပါ။',
           )}
         </p>
         <div>
           {input('depth', t('Assumed standing depth', 'ယူဆရေအနက်') + ' (cm)')}
           {input('change', t('Rise (+) or fall (−)', 'တက် (+) သို့မဟုတ် ကျ (−)') + ' (cm)')}
         </div>
-        <output>
+        <output className="tabular-nums">
           {depth == null
             ? t('Enter depth and change', 'အနက်နှင့် ပြောင်းလဲမှု ထည့်ပါ။')
             : depth.toLocaleString() + ' cm'}

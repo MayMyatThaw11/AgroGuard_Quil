@@ -1,0 +1,60 @@
+import argparse
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import uvicorn
+from pydantic import SecretStr
+
+from agriquill import live, store
+from agriquill.api.main import app
+from agriquill.config import get_settings
+
+
+def serve(*, market: bool = False, port: int | None = None) -> None:
+    settings = get_settings()
+    with TemporaryDirectory(prefix="field-capture-") as tmp:
+        settings.data_dir = tmp
+        settings.ledger_path = str(Path(tmp) / "ledger.jsonl")
+        settings.users = SecretStr(
+            "Ann:fixture-a:farmer:farm_a;Ben:fixture-b:farmer:farm_b;"
+            "Bao:fixture-buyer:buyer;Bea:fixture-buyer-2:buyer;Lee:fixture-ops:it,manager;Unlinked:fixture-none:farmer:*"
+        )
+        settings.environment = "production"
+        settings.builtin_user = None
+        settings.public_farms = ""
+        settings.write_token = None
+        settings.agroguard_jwt_secret = None
+        settings.agroguard_url = None
+        settings.farm_market_enabled = market
+        settings.job_interval_s = 0
+        settings.watch_interval_s = 0
+        live.weather.fetch_hourly = lambda *args: {
+            "hourly": None,
+            "missing": [{"field": "weather", "reason": "Test weather unavailable"}],
+        }
+        for farm in ("farm_a", "farm_b"):
+            text = live.SITE_TEMPLATE.format(
+                boundary="",
+                farm_id=farm,
+                name="Synthetic plot",
+                country="MM",
+                lat=16.7,
+                lon=95.6,
+                osm="way/1",
+                area=1.0,
+                crop_id="rice_lowland",
+                standard="",
+            )
+            live.register(farm, text, "fixture")
+        try:
+            bind_port = port or (18111 if market else 18110)
+            uvicorn.run(app, host="127.0.0.1", port=bind_port, access_log=False)
+        finally:
+            store.close_all()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--market", action="store_true")
+    parser.add_argument("--port", type=int, default=None)
+    serve(**vars(parser.parse_args()))

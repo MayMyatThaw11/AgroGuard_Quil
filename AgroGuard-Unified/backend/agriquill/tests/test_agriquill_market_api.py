@@ -105,6 +105,23 @@ def offer_flow():
     return listing, order, offer.json()
 
 
+def test_candidate_refresh_refuses_short_stock_without_exposing_other_orders():
+    lot, order, first = offer_flow()
+    other = post_preorder(BUYER_B).json()
+    path = f"{BASE}/preorders/{other['id']}/offers"
+    offer = client.post(path, headers=FARMER, json={"listing_id": lot["id"], "qty_kg": 400}).json()
+    [before] = client.get(path, headers=BUYER_B).json()
+    assert before["selectable"] is True
+    chosen = f"{BASE}/preorders/{order['id']}/offers/{first['id']}/select"
+    assert client.post(chosen, headers=BUYER).status_code == 200
+    assert client.post(f"{path}/{offer['id']}/select", headers=BUYER_B).status_code == 409
+    [after] = client.get(path, headers=BUYER_B).json()
+    assert after["selectable"] is False and after["qty_kg"] == 400
+    assert after["status"] == "candidate" and "available_kg" not in after
+    assert "farm_lat" not in after and order["id"] not in str(after)
+    assert client.get(path, headers=BUYER).status_code == 403
+
+
 def test_buyer_can_post_preorder_farmer_cannot() -> None:
     assert post_preorder(BUYER).status_code == 201
     assert post_preorder(FARMER).status_code == 403

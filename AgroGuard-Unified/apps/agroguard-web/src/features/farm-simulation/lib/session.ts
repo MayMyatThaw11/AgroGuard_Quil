@@ -1,4 +1,4 @@
-import { accessCode, getAuthMe, setAccessCode } from './api.ts';
+import { setAssignment, accessCode, getAuthMe, setAccessCode, setProducerToken, type AuthMe } from './api.ts';
 import { ApiError } from './apiError.ts';
 import { TOKEN_KEY } from './quota.ts';
 
@@ -10,13 +10,89 @@ export const OFFLINE_UNSIGNED =
   'The farm service cannot be reached, and nobody has signed in on this device. Connect and try again.';
 
 export interface Session {
+  buyer_kind?: string | null;
+  assignment_revision?: number;
   name: string;
   roles: string[];
+  farms?: string[] | null;
+  account?: string | null;
+  workspace?: AuthMe['workspace'];
 }
 
 export type SessionState = Session | { open: true } | null;
 
 let active: Session | null = null;
+const FIELD_SESSION = 'agriquill.fieldSession.v1';
+const PLOTS = 'agriquill.capturePlots.v1';
+
+export type CapturePlot = { id: string; device_id: string };
+
+export function fieldPlots(farm: string, plots?: CapturePlot[]): CapturePlot[] {
+  const account = active?.account;
+  if (!account || active?.workspace !== 'farmer' || active.farms?.[0] !== farm) return [];
+  try {
+    if (plots) {
+      localStorage.setItem(
+        PLOTS,
+        JSON.stringify({
+          account,
+          revision: active.assignment_revision,
+          farm,
+          at: Date.now(),
+          plots: plots.map(({ id, device_id }) => ({ id, device_id })),
+        })
+      );
+      return plots;
+    }
+    const prior = JSON.parse(localStorage.getItem(PLOTS) ?? 'null');
+    if (
+      prior?.account === account &&
+      prior.revision === active.assignment_revision &&
+      prior.farm === farm &&
+      Array.isArray(prior.plots) &&
+      Date.now() >= prior.at &&
+      Date.now() - prior.at <= 72 * 3600000
+    )
+      return prior.plots;
+  } catch {
+    return plots ?? [];
+  }
+  return [];
+}
+
+function verified(name: string, me: AuthMe): Session {
+  const { sign_in_required: _required, ...profile } = me;
+  const session = { ...profile, name };
+  setAssignment(me.account, me.assignment_revision);
+  try {
+    localStorage.removeItem(FIELD_SESSION);
+    const cached = JSON.parse(localStorage.getItem(PLOTS) ?? 'null');
+    if (
+      cached &&
+      (cached.account !== me.account ||
+        cached.revision !== me.assignment_revision ||
+        cached.farm !== me.farms?.[0] ||
+        me.workspace !== 'farmer')
+    ) {
+      localStorage.removeItem(PLOTS);
+    }
+    if (me.workspace === 'farmer' && me.farms?.length === 1 && me.account) {
+      localStorage.setItem(
+        FIELD_SESSION,
+        JSON.stringify({
+          name,
+          account: me.account,
+          revision: me.assignment_revision,
+          farm: me.farms[0],
+          at: Date.now(),
+        })
+      );
+    }
+  } catch {
+    return session;
+  }
+  return session;
+}
 
 export function sameName(typed: string, server: string | null): boolean {
   if (server === null) return true;
@@ -50,6 +126,31 @@ function storedReporter(): string {
 export function resumeStoredSession(): Session | null {
   const name = storedReporter();
   if (!name || !accessCode()) return null;
+  try {
+    const entry = JSON.parse(localStorage.getItem(FIELD_SESSION) ?? 'null');
+    if (
+      entry?.name === name &&
+      entry.account &&
+      entry.farm &&
+      Date.now() >= entry.at &&
+      Date.now() - entry.at <= 72 * 3600000
+    ) {
+      setAssignment(entry.account, entry.revision);
+      active = {
+        name,
+        account: entry.account,
+        assignment_revision: entry.revision,
+        workspace: 'farmer',
+        farms: [entry.farm],
+        roles: [],
+      };
+      return active;
+    }
+  } catch {
+    setAssignment();
+    return null;
+  }
+  setAssignment();
   active = { name, roles: [] };
   return active;
 }
@@ -69,31 +170,43 @@ export async function signIn(name: string, code: string): Promise<Session> {
     signOut();
     throw new Error(STORAGE_BLOCKED);
   }
-  active = { name: who, roles: me.roles };
+  active = verified(who, me);
   return active;
 }
 
 export function signOut(): void {
+  setAssignment();
   try {
     localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(PLOTS);
+    localStorage.removeItem(FIELD_SESSION);
   } catch {
     /* nothing saved to clear */
   }
   setAccessCode('');
+  setProducerToken('');
   storeReporter('');
   active = null;
 }
 
-export async function currentSession(): Promise<SessionState> {
+export async function currentSession(signal?: AbortSignal): Promise<SessionState> {
   try {
-    const me = await getAuthMe();
-    if (!me.sign_in_required) return { open: true };
+    const me = await getAuthMe(undefined, signal);
+    signal?.throwIfAborted();
+    if (!me.sign_in_required && !me.account) {
+      active = null;
+      setAssignment();
+      return { open: true };
+    }
     const name = me.name ?? storedReporter();
     if (!name) return null;
-    active = { name, roles: me.roles };
+    active = verified(name, me);
     return active;
   } catch (err) {
-    if (err instanceof ApiError && err.status === 401) return null;
+    if (!signal?.aborted && err instanceof ApiError && err.status === 401) {
+      signOut();
+      return null;
+    }
     throw err;
   }
 }

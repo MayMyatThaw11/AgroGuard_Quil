@@ -1,5 +1,5 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AttributionControl, LngLatBounds, Map as MapLibreMap, setWorkerUrl, type GeoJSONSource, type LayerSpecification, type MapGeoJSONFeature, type MapMouseEvent } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { basemapImage } from '../../lib/farmmap/basemapImagesTheme.ts';
@@ -97,7 +97,6 @@ export const TwinFieldsMap: React.FC<TwinFieldsMapProps> = (props) => {
   const mapRef = useRef<MapLibreMap | null>(null);
   const baseIds = useRef<string[]>([]);
   const latest = useRef(props);
-  latest.current = props;
   const fitted = useRef(false);
   const boxRef = useRef<Box | null>(null);
   const [ready, setReady] = useState(false);
@@ -114,11 +113,15 @@ export const TwinFieldsMap: React.FC<TwinFieldsMapProps> = (props) => {
     [leftOpen, rightOpen],
   );
   const paddingRef = useRef(padding);
-  paddingRef.current = padding;
+  useLayoutEffect(() => {
+    latest.current = props;
+    paddingRef.current = padding;
+  });
 
   useEffect(() => {
     const el = container.current;
     if (!el) return undefined;
+    const ac = new AbortController();
     const map = new MapLibreMap({
       container: el,
       style: basemapStyle(),
@@ -141,6 +144,7 @@ export const TwinFieldsMap: React.FC<TwinFieldsMapProps> = (props) => {
     map.doubleClickZoom.disable();
 
     map.on('load', () => {
+      if (ac.signal.aborted) return;
       baseIds.current = map.getStyle().layers.map((layer) => layer.id);
       map.addSource(FARMS, {
         type: 'geojson',
@@ -163,7 +167,7 @@ export const TwinFieldsMap: React.FC<TwinFieldsMapProps> = (props) => {
     };
 
     map.on('click', (event) => {
-      if (boxRef.current) return;
+      if (ac.signal.aborted || boxRef.current) return;
       const feature = pick(event);
       const add = event.originalEvent.shiftKey || event.originalEvent.metaKey || event.originalEvent.ctrlKey;
       if (!feature) {
@@ -174,10 +178,13 @@ export const TwinFieldsMap: React.FC<TwinFieldsMapProps> = (props) => {
         const source = map.getSource(FARMS) as GeoJSONSource;
         const clusterId = Number(feature.properties.cluster_id);
         if (add) {
-          source.getClusterLeaves(clusterId, 500, 0).then((leaves) => latest.current.onSelect(leaves.map((l) => String(l.properties?.id)), true)).catch(() => undefined);
+          source.getClusterLeaves(clusterId, 500, 0).then((leaves) => {
+            if (!ac.signal.aborted) latest.current.onSelect(leaves.map((l) => String(l.properties?.id)), true);
+          }).catch(() => undefined);
           return;
         }
         source.getClusterExpansionZoom(clusterId).then((zoom) => {
+          if (ac.signal.aborted) return;
           const geometry = feature.geometry;
           if (geometry.type === 'Point') map.easeTo({ center: geometry.coordinates as [number, number], zoom: zoom + 0.4, duration: 600 });
         }).catch(() => undefined);
@@ -209,6 +216,8 @@ export const TwinFieldsMap: React.FC<TwinFieldsMapProps> = (props) => {
     });
     map.on('mouseout', () => setHover(null));
 
+    let clearBoxTimer: number | null = null;
+    const activeDragCleanup: (() => void)[] = [];
     const onDown = (event: MouseEvent) => {
       if (!event.shiftKey || event.button !== 0) return;
       const rect = el.getBoundingClientRect();
@@ -236,17 +245,22 @@ export const TwinFieldsMap: React.FC<TwinFieldsMapProps> = (props) => {
         boxRef.current = next;
         setBox(next);
       };
-      const up = () => {
+      const cleanupDrag = () => {
         window.removeEventListener('mousemove', move);
         window.removeEventListener('mouseup', up);
+      };
+      const up = () => {
+        cleanupDrag();
+        if (ac.signal.aborted) return;
         map.dragPan.enable();
         const done = boxRef.current;
-        window.setTimeout(() => {
+        clearBoxTimer = window.setTimeout(() => {
           boxRef.current = null;
         }, 0);
         setBox(null);
         if (done && Math.abs(done.x1 - done.x0) > 6 && Math.abs(done.y1 - done.y0) > 6) latest.current.onSelect(inside(done), true);
       };
+      activeDragCleanup.push(cleanupDrag);
       window.addEventListener('mousemove', move);
       window.addEventListener('mouseup', up);
       event.preventDefault();
@@ -255,6 +269,9 @@ export const TwinFieldsMap: React.FC<TwinFieldsMapProps> = (props) => {
     el.addEventListener('mousedown', onDown, true);
 
     return () => {
+      ac.abort();
+      if (clearBoxTimer !== null) window.clearTimeout(clearBoxTimer);
+      activeDragCleanup.forEach((fn) => fn());
       el.removeEventListener('mousedown', onDown, true);
       map.remove();
       mapRef.current = null;
@@ -282,13 +299,29 @@ export const TwinFieldsMap: React.FC<TwinFieldsMapProps> = (props) => {
     const map = mapRef.current;
     if (!ready || !map) return undefined;
     const tick = () => {
+      if (mapRef.current !== map) return;
       const { points, routes } = machineFeatures(latest.current.getMachines(), latest.current.visible);
-      (map.getSource(MACHINES) as GeoJSONSource).setData(points);
-      (map.getSource(ROUTES) as GeoJSONSource).setData(routes);
+      (map.getSource(MACHINES) as GeoJSONSource | undefined)?.setData(points);
+      (map.getSource(ROUTES) as GeoJSONSource | undefined)?.setData(routes);
     };
-    tick();
-    const timer = window.setInterval(tick, MACHINE_TICK_MS);
-    return () => window.clearInterval(timer);
+    let timer: number | null = null;
+    const sync = () => {
+      if (document.visibilityState === 'hidden') {
+        if (timer !== null) {
+          window.clearInterval(timer);
+          timer = null;
+        }
+      } else {
+        tick();
+        if (timer === null) timer = window.setInterval(tick, MACHINE_TICK_MS);
+      }
+    };
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      document.removeEventListener('visibilitychange', sync);
+      if (timer !== null) window.clearInterval(timer);
+    };
   }, [ready]);
 
   useEffect(() => {

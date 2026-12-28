@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -157,6 +158,42 @@ def test_matches_skip_other_produce_and_closed_lists_are_validated() -> None:
         season_match.matches(STRANGER, pid, TODAY)
 
 
+def test_concurrent_season_intent_and_activation():
+    pid = profile()["id"]
+    so = order()
+
+    def request(_):
+        try:
+            return season_match.reserve(FARMER, pid, so["id"], 6000)
+        except market.AllocationConflict:
+            return None
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sum(bool(row) for row in pool.map(request, range(2))) == 1
+        assert sum(pool.map(season_match.activate, [date(2027, 3, 1)] * 2)) == 1
+    assert season_match.reserved_kg(so["id"]) == 6000
+    [offer] = market.offers()
+    [preorder] = market.preorders()
+    [lot] = market.listings()
+    normal = market.post_preorder(
+        "other",
+        "processor",
+        {
+            "produce": lot["produce"],
+            "qty_kg": 2000,
+            "needed_by": "2027-03-15",
+            "town": "Hmawbi",
+            "lat": HMAWBI[0],
+            "lon": HMAWBI[1],
+        },
+    )
+    other = market.apply(FARMER, normal["id"], {"listing_id": lot["id"], "qty_kg": 2000})
+    market.select("other", normal["id"], other["id"])
+    with pytest.raises(market.AllocationConflict):
+        market.select(BUYER, preorder["id"], offer["id"])
+    assert market.listings()[0]["available_kg"] == 4000
+
+
 def test_reserve_becomes_offer_in_delivery_month() -> None:
     pid = profile()["id"]
     so = order()
@@ -191,7 +228,7 @@ def delivered(
         {
             "produce": "tomato",
             "qty_kg": 400,
-            "ready_on": TODAY.isoformat(),
+            "ready_on": (TODAY - timedelta(days=1 + len(market.listings()))).isoformat(),
             "town": "Hmawbi",
             "lat": HMAWBI[0],
             "lon": HMAWBI[1],

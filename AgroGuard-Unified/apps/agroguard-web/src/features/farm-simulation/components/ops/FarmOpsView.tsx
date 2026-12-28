@@ -121,11 +121,28 @@ const OpsWorkspace: React.FC<OpsWorkspaceProps> = ({ farm, hasFixture, onBack, r
   const setComposerDraft = useFieldMissionStore((s) => s.setComposerDraft);
   const tick = useFieldMissionStore((s) => s.tick);
 
+  const hasActiveMission = missions.some((m) => m.phase !== 'done');
   useEffect(() => {
-    if (missions.length === 0) return;
-    const iv = setInterval(() => tick(), 100);
-    return () => clearInterval(iv);
-  }, [missions.length, tick]);
+    if (!hasActiveMission) return undefined;
+    let iv: ReturnType<typeof setInterval> | null = null;
+    const syncTimer = () => {
+      if (document.visibilityState === 'hidden') {
+        if (iv !== null) {
+          clearInterval(iv);
+          iv = null;
+        }
+      } else {
+        tick();
+        if (iv === null) iv = setInterval(() => tick(), 100);
+      }
+    };
+    syncTimer();
+    document.addEventListener('visibilitychange', syncTimer);
+    return () => {
+      document.removeEventListener('visibilitychange', syncTimer);
+      if (iv !== null) clearInterval(iv);
+    };
+  }, [hasActiveMission, tick]);
 
   const payload = useMemo(
     () => buildOpsPlanRequest({ farm, start, history, forecastWeather, overrides }),
@@ -182,9 +199,13 @@ const OpsWorkspace: React.FC<OpsWorkspaceProps> = ({ farm, hasFixture, onBack, r
   const activeDates = live?.forecastDates ?? forecastDates;
 
   useEffect(() => {
+    const ac = new AbortController();
     getCropCatalog(farm.country)
-      .then(setCatalog)
+      .then((catalog) => {
+        if (!ac.signal.aborted) setCatalog(catalog);
+      })
       .catch(() => undefined);
+    return () => ac.abort();
   }, [farm.country, setCatalog]);
 
   const depthCm = useMemo(() => {

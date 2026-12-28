@@ -37,8 +37,9 @@ export const AgriQillTopBar: React.FC<AgriQillTopBarProps> = ({ onOpenMlBrain })
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
+            aria-label="Search paddies, soil horizons, sluices, drones, rovers, and sensors"
             placeholder="Search paddies, soil horizons, sluices, drones, rovers, sensors..."
-            className="w-full bg-[#18231d] border border-white/10 rounded-xl pl-9 pr-12 py-1.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-emerald-500/50 transition-colors"
+            className="w-full bg-[#18231d] border border-white/10 rounded-xl pl-9 pr-12 py-1.5 text-xs text-white placeholder-slate-400 focus-visible:border-emerald-500/50 transition-colors"
           />
           <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[9px] font-mono text-slate-400">
             ⌘K
@@ -66,7 +67,7 @@ export const AgriQillTopBar: React.FC<AgriQillTopBarProps> = ({ onOpenMlBrain })
 
         {/* Live LoRaWAN Mesh Status Chip */}
         <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-black/40 border border-white/10 text-xs font-mono">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+          <span className="w-2 h-2 rounded-full bg-emerald-400" />
           <span className="text-emerald-400 font-semibold text-[11px]">AgroGuard Live 09:40</span>
         </div>
 
@@ -74,7 +75,7 @@ export const AgriQillTopBar: React.FC<AgriQillTopBarProps> = ({ onOpenMlBrain })
         <button
           type="button"
           onClick={onOpenMlBrain}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 text-xs font-semibold shadow transition-all cursor-pointer"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-300 text-xs font-semibold shadow transition-colors cursor-pointer"
           title="Open Farm Simulation ML Brain & FastMCP Tool Console"
         >
           <Cpu size={14} className="text-emerald-400" />

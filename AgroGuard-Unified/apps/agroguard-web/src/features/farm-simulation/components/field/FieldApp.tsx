@@ -1,9 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Briefcase, ClipboardCheck, RefreshCw, Sprout, Wifi, WifiOff } from 'lucide-react';
 import type { CrewTask, LivePaddy, LivePlan } from '../../data/ops/types.ts';
-import { getSummary, planLive, type FarmSummary } from '../../lib/api.ts';
+import { getSummary, planLive, request, type FarmSummary } from '../../lib/api.ts';
 import { blockedLabel, slotLabel, waterStatus, type Tone, type WaterCode } from '../../lib/liveOps.ts';
-import { useT, type Key } from '../../lib/i18n.ts';
+import { useLang, useT, type Key } from '../../lib/i18n.ts';
 import { farmLoadProblem } from '../../lib/contractFarm.ts';
 import { HerdPanel } from './HerdPanel.tsx';
 import { LanguagePicker } from './LanguagePicker.tsx';
@@ -12,6 +12,8 @@ import { AccessCodeField } from './AccessCodeField.tsx';
 import { ProposalList } from './ProposalList.tsx';
 import { TubeReadingForm } from './TubeReadingForm.tsx';
 import { useFarmField, type FarmField } from './useFarmField.ts';
+import { activeSession, fieldPlots, type CapturePlot } from '../../lib/session.ts';
+import { archiveLegacyQueue } from '../../lib/fieldStore.ts';
 
 type Role = 'crew' | 'manager' | 'buyer';
 
@@ -54,11 +56,15 @@ function TaskLine({ task }: { task: CrewTask }) {
     <li className="ops-task">
       <h4>{task.title}</h4>
       <p className="mt-1 text-[13px] font-semibold">
-        {blocked ? <span className="text-(--ops-red)">{blocked}</span> : slot ? t('task.when', { slot }) : t('task.info')}
+        {blocked ? (
+          <span className="text-(--ops-red)">{blocked}</span>
+        ) : slot ? (
+          t('task.when', { slot })
+        ) : (
+          t('task.info')
+        )}
       </p>
-      {task.actuation && !blocked && (
-        <p className="mt-1 text-[12px] text-(--ops-ink-2)">{t('task.needsApproval')}</p>
-      )}
+      {task.actuation && !blocked && <p className="mt-1 text-[12px] text-(--ops-ink-2)">{t('task.needsApproval')}</p>}
     </li>
   );
 }
@@ -82,12 +88,7 @@ function PaddyCard({
   const issues = (paddy.sensor?.issues ?? []).filter((i) => !i.startsWith('no reading'));
   return (
     <li className="ops-task">
-      <button
-        type="button"
-        className="w-full text-left"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-      >
+      <button type="button" className="w-full text-left" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <div className="flex items-center gap-2">
           <span className="text-[17px] font-bold">{paddy.id}</span>
           <span className="flex-1 text-[12px] text-(--ops-ink-3)">{stage}</span>
@@ -95,13 +96,19 @@ function PaddyCard({
         </div>
         <p className="mt-1 text-[22px] font-bold tabular-nums">
           {paddy.now === undefined ? '—' : `${paddy.now.toFixed(1)} cm`}
-          {paddy.sigma_cm ? <span className="text-[13px] font-medium text-(--ops-ink-3)"> ± {paddy.sigma_cm.toFixed(1)}</span> : null}
+          {paddy.sigma_cm ? (
+            <span className="text-[13px] font-medium text-(--ops-ink-3)"> ± {paddy.sigma_cm.toFixed(1)}</span>
+          ) : null}
         </p>
-        <p className="text-[12px] text-(--ops-ink-3)">
-          {paddy.missing[0]?.reason ??
-            (paddy.source === 'MEASURED' ? t('paddy.measured') : t('paddy.estimated'))}
-        </p>
-        {issues.length > 0 && <p className="mt-1 text-[12px] text-(--ops-amber)">{t('paddy.sensor', { issues: issues.join('; ') })}</p>}
+        {(paddy.missing[0]?.reason || paddy.now != null) && (
+          <p className="text-[12px] text-(--ops-ink-3)">
+            {paddy.missing[0]?.reason ??
+              (paddy.source === 'MEASURED' ? t('paddy.measured') : t('paddy.estimated'))}
+          </p>
+        )}
+        {issues.length > 0 && (
+          <p className="mt-1 text-[12px] text-(--ops-amber)">{t('paddy.sensor', { issues: issues.join('; ') })}</p>
+        )}
       </button>
       {open && paddy.device_id && (
         <div className="mt-3">
@@ -120,7 +127,12 @@ function BuyerView({ farmId }: { farmId: string }) {
       .then(setSummary)
       .catch((err: unknown) => setError(farmLoadProblem(farmId, err)));
   }, [farmId]);
-  if (error) return <p className="text-[13px] text-(--ops-red)" role="alert">{error}</p>;
+  if (error)
+    return (
+      <p className="text-[13px] text-(--ops-red)" role="alert">
+        {error}
+      </p>
+    );
   if (!summary) return <div className="ops-skeleton h-24" aria-busy />;
   const m = summary.monitoring;
   return (
@@ -183,26 +195,94 @@ function BuyerView({ farmId }: { farmId: string }) {
   );
 }
 
-export const FieldApp: React.FC<{ farmId: string }> = ({ farmId }) => {
+export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ farmId, restricted = false }) => {
   const t = useT();
-  const [role, setRoleState] = useState<Role>(initialRole);
+  const [role, setRoleState] = useState<Role>(() => (restricted ? 'crew' : initialRole()));
+  const roles = restricted
+    ? ROLES.filter((r) => r.id === 'crew' || (r.id === 'manager' && activeSession()?.roles.includes('manager')))
+    : ROLES;
   const [plan, setPlan] = useState<LivePlan | null>(null);
+  const my = useLang() === 'my';
+  const [plots, setPlots] = useState<CapturePlot[]>(() => (restricted ? fieldPlots(farmId) : []));
+  const [legacy, setLegacy] = useState<'held' | 'failed' | null>(null);
+  useEffect(() => {
+    if (!restricted) return;
+    let active = true;
+    void archiveLegacyQueue()
+      .then((held) => {
+        if (active && held) setLegacy('held');
+      })
+      .catch(() => {
+        if (active) setLegacy('failed');
+      });
+    return () => {
+      active = false;
+    };
+  }, [restricted]);
+  const generation = useRef(0);
+  const loadAbort = useRef<AbortController | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const load = useCallback(() => {
+    loadAbort.current?.abort();
+    const controller = new AbortController();
+    loadAbort.current = controller;
+    const attempt = ++generation.current;
+    const isTransient = (err: unknown) =>
+      err instanceof TypeError || ((err instanceof DOMException || err instanceof Error) && err.name === 'TimeoutError');
+
+    if (restricted) {
+      void request<{ farm_id: string; plots: CapturePlot[] }>(
+        '/api/v1/agriquill/contracts/' + encodeURIComponent(farmId) + '/capture',
+        { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]) }
+      )
+        .then((out) => {
+          if (attempt === generation.current && !controller.signal.aborted && out.farm_id === farmId) {
+            setPlots(fieldPlots(farmId, out.plots));
+          }
+        })
+        .catch((err: unknown) => {
+          if (attempt !== generation.current || controller.signal.aborted) return;
+          const status =
+            typeof err === 'object' && err !== null && 'status' in err ? (err as { status: unknown }).status : null;
+          if (status === 401 || status === 403 || status === 404) {
+            setPlots(fieldPlots(farmId, []));
+            setPlan(null);
+          } else if (isTransient(err)) setPlots(fieldPlots(farmId));
+        });
+    }
     setLoading(true);
-    planLive(farmId)
+    planLive(farmId, AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]))
       .then((out) => {
+        if (attempt !== generation.current || controller.signal.aborted || out.farm_id !== farmId) return;
         setPlan(out);
         setError(out.status === 'OK' ? null : (out.missing[0]?.reason ?? 'live weather unavailable'));
       })
-      .catch((err: unknown) => setError(farmLoadProblem(farmId, err)))
-      .finally(() => setLoading(false));
-  }, [farmId]);
+      .catch((err: unknown) => {
+        if (attempt === generation.current && !controller.signal.aborted) {
+          setPlan(null);
+          setError(farmLoadProblem(farmId, err));
+        }
+      })
+      .finally(() => {
+        if (attempt === generation.current) setLoading(false);
+      });
+  }, [farmId, restricted]);
 
-  useEffect(load, [load]);
-  const field = useFarmField(farmId, load);
+  useEffect(() => {
+    load();
+    window.addEventListener('online', load);
+    window.addEventListener('offline', load);
+    return () => {
+      generation.current++;
+      loadAbort.current?.abort();
+      window.removeEventListener('online', load);
+      window.removeEventListener('offline', load);
+    };
+  }, [load]);
+  const field = useFarmField(farmId, load, false, restricted);
+  const paddies: LivePaddy[] = plan?.paddies ?? plots.map((plot) => ({ ...plot, missing: [] }));
 
   const setRole = (next: Role) => {
     setRoleState(next);
@@ -222,39 +302,96 @@ export const FieldApp: React.FC<{ farmId: string }> = ({ farmId }) => {
 
   return (
     <main className="min-h-screen bg-(--ops-haze) text-(--ops-ink) px-4 py-4 max-w-xl mx-auto">
-      <header className="flex items-center gap-2 mb-3">
+      <header className="flex flex-wrap items-center gap-2 mb-3">
         <div className="flex-1 min-w-0">
-          <h1 className="text-[18px] font-bold truncate">{t('app.title')}</h1>
-          <p className="text-[12px] text-(--ops-ink-3) truncate">{farmId}</p>
+          {restricted ? (
+            <>
+              <h1 className="text-[18px] font-bold truncate">{farmId}</h1>
+              <p className="text-[12px] text-(--ops-ink-3) truncate">{t('app.title')}</p>
+            </>
+          ) : (
+            <>
+              <h1 className="text-[18px] font-bold truncate">{t('app.title')}</h1>
+              <p className="text-[12px] text-(--ops-ink-3) truncate">{farmId}</p>
+            </>
+          )}
         </div>
-        <span className={`ops-chip ${field.online ? 'is-green' : 'is-amber'}`} role="status">
+        <span className={`ops-chip tabular-nums ${field.online ? 'is-green' : 'is-amber'}`} role="status">
           {field.online ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
           {field.online ? t('net.online') : t('net.offline')}
-          {field.queued > 0 ? ` · ${t('net.waiting', { n: field.queued })}` : ''}
+          {field.queued > 0
+            ? field.queued === field.pendingPhotos
+              ? ` · ${my ? 'လက်ခံပြီး · ဓာတ်ပုံပို့ရန်ကျန်' : 'Accepted · Photos pending'} (${t('net.waiting', { n: field.queued })})`
+              : ` · ${my ? 'ဖုန်းတွင်သိမ်းထား' : 'Saved locally'} (${t('net.waiting', { n: field.queued })})`
+            : field.pendingPhotos > 0
+              ? ` · ${my ? 'ဓာတ်ပုံပို့ရန်ကျန်' : 'Photos pending'} (${field.pendingPhotos})`
+              : field.online && !field.lastError
+                ? ` · ${my ? 'ဆာဗာလက်ခံပြီး' : 'Synced'}`
+                : ''}
         </span>
         <SignOutButton className="ops-btn" />
-        <button type="button" className="ops-btn is-icon" onClick={load} aria-label={t('action.refresh')} disabled={loading}>
+        <button
+          type="button"
+          className="ops-btn is-icon"
+          onClick={load}
+          aria-label={t('action.refresh')}
+          disabled={loading}
+        >
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
         </button>
       </header>
 
       <LanguagePicker />
+      {field.held > 0 && (
+        <p role="status" className="ops-task tabular-nums">
+          {my
+            ? 'ယခင်ချိတ်ဆက်မှုမှ မှတ်တမ်းများကို မပို့ဘဲ သိမ်းထားသည်။ တာဝန်ခံနှင့် စစ်ဆေးပါ။'
+            : 'Earlier assignment entries held for review. Contact your farm administrator.'}{' '}
+          ({field.held})
+        </p>
+      )}
+      {field.pendingPhotos > 0 && (
+        <p role="status" className="tabular-nums">
+          {my ? 'ပို့ရန်ကျန်သည့် ဓာတ်ပုံ' : 'Photos pending'} · {field.pendingPhotos}
+        </p>
+      )}
+      {legacy === 'failed' && (
+        <p role="alert">
+          {my
+            ? 'ယခင်မှတ်တမ်းများကို မကူးယူနိုင်ပါ။ မူလမှတ်တမ်းများ မဖျက်ပါနှင့်။'
+            : 'Older entries could not be archived. Keep the original data and reopen to retry.'}
+        </p>
+      )}
+      {legacy === 'held' && (
+        <p role="status">
+          {my
+            ? 'ယခင်မှတ်တမ်းများကို စစ်ဆေးရန် လယ်ယာတာဝန်ခံကို ဆက်သွယ်ပါ။'
+            : 'Older unsent entries need an ownership check. They remain on this device. Contact your farm administrator.'}
+        </p>
+      )}
+      {restricted && plots.length > 0 && !plan?.paddies && (
+        <p role="status">
+          {my ? 'မှတ်တမ်းသာ တင်နိုင်ပါသည်။ လက်ရှိခန့်မှန်းချက် မရပါ။' : 'Capture only. Current forecast unavailable.'}
+        </p>
+      )}
 
-      <nav className="grid grid-cols-3 gap-2 mb-4" aria-label={t('role.nav')}>
-        {ROLES.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            className={`ops-btn justify-center py-3 ${role === id ? 'is-primary' : ''}`}
-            aria-pressed={role === id}
-            onClick={() => setRole(id)}
-          >
-            <Icon className="w-4 h-4" /> {t(label)}
-          </button>
-        ))}
-      </nav>
+      {roles.length > 1 && (
+        <nav className="flex gap-2 mb-4" aria-label={t('role.nav')}>
+          {roles.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              className={`ops-btn justify-center py-3 ${role === id ? 'is-primary' : ''}`}
+              aria-pressed={role === id}
+              onClick={() => setRole(id)}
+            >
+              <Icon className="w-4 h-4" /> {t(label)}
+            </button>
+          ))}
+        </nav>
+      )}
 
-      {role !== 'buyer' && (
+      {!restricted && role !== 'buyer' && (
         <label className="block mb-3 text-[13px] text-(--ops-ink-2)">
           {t('field.name')}
           <input
@@ -267,13 +404,20 @@ export const FieldApp: React.FC<{ farmId: string }> = ({ farmId }) => {
           />
         </label>
       )}
-      {role !== 'buyer' && (
-        <AccessCodeField className="block mb-3 text-[13px] text-(--ops-ink-2)" inputClassName="ops-input mt-1 text-[16px]" />
+      {!restricted && role !== 'buyer' && (
+        <AccessCodeField
+          className="block mb-3 text-[13px] text-(--ops-ink-2)"
+          inputClassName="ops-input mt-1 text-[16px]"
+        />
       )}
 
       {error && role !== 'buyer' && (
-        <p className="mb-3 text-[13px] text-(--ops-red)" role="alert">
-          {error}
+        <p className="mb-3 text-[13px] text-(--ops-amber)" role="status">
+          {plan
+            ? my
+              ? `မိုးလေဝသခန့်မှန်းချက် မရပါ — မှတ်တမ်းဆက်တင်နိုင်သည် (${error})`
+              : `Forecast unavailable — field capture stays active (${error})`
+            : error}
         </p>
       )}
       {field.lastError && (
@@ -284,18 +428,70 @@ export const FieldApp: React.FC<{ farmId: string }> = ({ farmId }) => {
           </button>
         </p>
       )}
-      {field.conflicts.map((c) => (
-        <p key={c} className="mb-2 text-[12px] text-(--ops-red)" role="alert">
-          {t('send.rejected', { reason: c })}
-        </p>
-      ))}
+      {field.rejected.map((row) => {
+        const item = row.item;
+        const values = item.kind === 'reading' ? Object.entries(item.body.values) : [];
+        return (
+          <section key={row.key} className="ops-task mb-3">
+            <p className="text-[13px] text-(--ops-red)" role="alert">
+              {t('send.rejected', { reason: row.issue ?? '' })}
+            </p>
+            {item.kind === 'reading' && values.length > 0 && (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const data = new FormData(event.currentTarget);
+                  void field.correct(row, Object.fromEntries(values.map(([key]) => [key, Number(data.get(key))])));
+                }}
+              >
+                <p>
+                  {item.body.device_id} · {new Date(item.body.observed_at).toLocaleString()}
+                </p>
+                {values.map(([key, value]) => (
+                  <label className="block my-2" key={key}>
+                    {key === 'wind_ms' ? t('tube.wind') : key === 'water_depth_cm' ? t('tube.depth') : key}
+                    <input className="ops-input" name={key} type="number" required step="any" defaultValue={value} />
+                  </label>
+                ))}
+                <button className="ops-btn" type="submit">
+                  {my ? 'ပြင်ဆင်ပြီး ထပ်ပို့ရန်' : 'Retry corrected fields'}
+                </button>
+              </form>
+            )}
+          </section>
+        );
+      })}
 
       {role === 'crew' && (
         <>
+          <h2 className="ops-eyebrow mb-2">{t('crew.paddies')}</h2>
+          <ul className="space-y-2 mb-4">
+            {paddies.map((p) => {
+              const stage = p.stage ?? '';
+              return (
+                <PaddyCard
+                  key={p.id}
+                  paddy={p}
+                  stage={stage}
+                  floor={stage === 'Flowering' ? flowering : awd}
+                  ahead={plan?.forecast_series?.[p.id]?.p50}
+                  field={field}
+                />
+              );
+            })}
+          </ul>
           <h2 className="ops-eyebrow mb-2">{t('crew.today')}</h2>
           <ul className="space-y-2 mb-4">
-            {todayTasks.length ? todayTasks.map((t) => <TaskLine key={t.id} task={t} />) : (
-              <li className="text-[13px] text-(--ops-ink-3)">{t('crew.noWork')}</li>
+            {todayTasks.length ? (
+              todayTasks.map((t) => <TaskLine key={t.id} task={t} />)
+            ) : (
+              <li className="text-[13px] text-(--ops-ink-3)">
+                {plan?.status === 'OK'
+                  ? t('crew.noWork')
+                  : my
+                    ? 'ယနေ့လုပ်ငန်းစာရင်း မရနိုင်ပါ။'
+                    : 'Today’s tasks are unavailable.'}
+              </li>
             )}
           </ul>
           {(plan?.herds ?? []).length > 0 && (
@@ -314,22 +510,6 @@ export const FieldApp: React.FC<{ farmId: string }> = ({ farmId }) => {
               </div>
             </>
           )}
-          <h2 className="ops-eyebrow mb-2">{t('crew.paddies')}</h2>
-          <ul className="space-y-2">
-            {(plan?.paddies ?? []).map((p) => {
-              const stage = p.stage ?? '';
-              return (
-                <PaddyCard
-                  key={p.id}
-                  paddy={p}
-                  stage={stage}
-                  floor={stage === 'Flowering' ? flowering : awd}
-                  ahead={plan?.forecast_series?.[p.id]?.p50}
-                  field={field}
-                />
-              );
-            })}
-          </ul>
         </>
       )}
 
@@ -341,8 +521,17 @@ export const FieldApp: React.FC<{ farmId: string }> = ({ farmId }) => {
               {field.watching ? t('mgr.checking') : t('mgr.check')}
             </button>
           </div>
-          {field.watchError && <p className="text-[12px] text-(--ops-red)" role="alert">{field.watchError}</p>}
-          <ProposalList proposals={field.proposals} reporter={field.reporter} pendingIds={field.pendingIds} onQueue={field.add} />
+          {field.watchError && (
+            <p className="text-[12px] text-(--ops-red)" role="alert">
+              {field.watchError}
+            </p>
+          )}
+          <ProposalList
+            proposals={field.proposals}
+            reporter={field.reporter}
+            pendingIds={field.pendingIds}
+            onQueue={field.add}
+          />
           <h2 className="ops-eyebrow mt-4 mb-2">{t('mgr.animals')}</h2>
           <HerdPanel
             farmId={farmId}
@@ -355,7 +544,11 @@ export const FieldApp: React.FC<{ farmId: string }> = ({ farmId }) => {
           />
           <h2 className="ops-eyebrow mt-4 mb-2">{t('mgr.schedule')}</h2>
           <ul className="space-y-2">
-            {(plan?.tasks ?? []).filter((t) => t.schedule?.status !== 'advisory').map((t) => <TaskLine key={t.id} task={t} />)}
+            {(plan?.tasks ?? [])
+              .filter((t) => t.schedule?.status !== 'advisory')
+              .map((t) => (
+                <TaskLine key={t.id} task={t} />
+              ))}
           </ul>
         </>
       )}

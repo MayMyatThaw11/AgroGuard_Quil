@@ -1,0 +1,368 @@
+@import '../farmmap-tokens.css';
+@import '../aq-panels.css';
+@import '../aq-farmmap-market.css';
+
+.aq-proc {
+  min-height: 100vh;
+  background: var(--ops-haze, #f5f3ed);
+  color: var(--ops-ink, #16241b);
+  font-family: var(--font-sans, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.aq-proc button,
+.aq-proc input,
+.aq-proc select,
+.aq-proc a.ops-btn,
+.aq-proc [role='tab'] {
+  min-height: 44px;
+  font-size: 16px;
+}
+
+.aq-proc :focus-visible {
+  outline: 2px solid #1b4d35;
+  outline-offset: 2px;
+}
+
+.aq-proc .aq-tabs,
+.aq-proc-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.aq-proc .aq-tab,
+.aq-proc .aq-tabs [role='tab'] {
+  flex: 1 1 132px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #d8d3c6;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #16241b;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.aq-proc .aq-tab[aria-selected='true'],
+.aq-proc .aq-tabs [role='tab'][aria-selected='true'] {
+  background: #1b4d35;
+  border-color: #1b4d35;
+  color: #ffffff;
+}
+
+.aq-proc .aq-fm-mk-fields {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.aq-proc .aq-fm-mk-fields label,
+.aq-proc form label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.aq-proc .aq-fm-input,
+.aq-proc .aq-fm-select,
+.aq-proc .ops-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #b8b2a2;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #16241b;
+}
+
+.aq-proc .aq-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid #b8b2a2;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #16241b;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.aq-proc .aq-btn.is-primary,
+.aq-proc .ops-btn.is-primary {
+  background: #1b4d35;
+  border-color: #1b4d35;
+  color: #ffffff;
+}
+
+.aq-proc .aq-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.aq-proc .aq-fm-mk-order-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #d8d3c6;
+  border-radius: 10px;
+  background: #ffffff;
+  text-align: left;
+}
+
+/* Grab-style Myanmar Location Picker */
+
+.aq-loc-form {
+  display: grid;
+  gap: 14px;
+}
+
+.aq-loc-scale {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.aq-loc-scale legend {
+  font-size: 14px;
+  font-weight: 600;
+  color: #3f4e44;
+  margin-bottom: 8px;
+}
+
+.aq-loc-scale-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.aq-loc-scale-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-height: 56px;
+  padding: 8px 10px;
+  border: 1px solid #d8d3c6;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #16241b;
+  text-align: left;
+  cursor: pointer;
+}
+
+.aq-loc-scale-btn strong {
+  font-size: 14px;
+  line-height: 1.25;
+}
+
+.aq-loc-scale-btn span {
+  font-size: 13px;
+  color: #4b5a50;
+}
+
+.aq-loc-scale-btn.is-active {
+  border-color: #1b4d35;
+  background: #e3eee7;
+  color: #143b28;
+}
+
+.aq-loc-search-wrap {
+  display: grid;
+  gap: 6px;
+}
+
+.aq-loc-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.aq-loc-search-box svg {
+  position: absolute;
+  left: 12px;
+  color: #5b6a60;
+  pointer-events: none;
+}
+
+.aq-proc .aq-loc-search-box input {
+  padding-left: 40px;
+}
+
+.aq-loc-results {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid #d8d3c6;
+  border-radius: 10px;
+  background: #ffffff;
+  display: grid;
+  gap: 4px;
+}
+
+.aq-loc-result-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #16241b;
+  text-align: left;
+  cursor: pointer;
+}
+
+.aq-loc-result-btn:hover {
+  background: #f0ede4;
+}
+
+.aq-loc-result-btn strong {
+  display: block;
+  font-size: 14px;
+}
+
+.aq-loc-result-btn small {
+  display: block;
+  font-size: 12px;
+  color: #5b6a60;
+}
+
+.aq-loc-selects {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.aq-loc-pin-card {
+  padding: 14px;
+  border: 1px solid #d8d3c6;
+  border-radius: 12px;
+  background: #ffffff;
+  display: grid;
+  gap: 12px;
+}
+
+.aq-loc-pin-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.aq-loc-pin-dot {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: #e3eee7;
+  color: #1b4d35;
+}
+
+.aq-loc-pin-text strong {
+  display: block;
+  font-size: 16px;
+  color: #16241b;
+}
+
+.aq-loc-pin-text span {
+  display: block;
+  font-size: 14px;
+  color: #4b5a50;
+}
+
+.aq-loc-pin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.aq-loc-pin-actions .ops-btn,
+.aq-loc-ext {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+  font-size: 14px;
+  padding: 8px 14px;
+}
+
+.aq-loc-gps-status {
+  margin: 0;
+  font-size: 13px;
+  color: #1b4d35;
+}
+
+.aq-loc-map-frame {
+  width: 100%;
+  height: 220px;
+  border: 1px solid #d8d3c6;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #ebe7dc;
+}
+
+.aq-loc-map-frame iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.aq-loc-confirm {
+  width: 100%;
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.aq-proc-pinned {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border: 1px solid #d8d3c6;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.aq-proc-pinned-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #1b4d35;
+}
+
+/* Stack narrow-screen candidate rows cleanly so 320-375px never wraps awkwardly */
+
+@media (max-width: 440px) {
+  .aq-loc-scale-grid,
+  .aq-loc-selects {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .aq-proc .aq-fm-mk-candidate {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+}

@@ -44,8 +44,8 @@ export function ModelResults({ farmId }: { farmId: string }) {
         <summary>{row.model} · <strong>{row.status}</strong></summary>
         <p>{row.predicts}</p>
         {row.reason && <p>{row.reason}</p>}
-        <p>{row.metric} · {row.value ?? '—'} · n = {row.pairs ?? '—'}</p>
-        {row.baseline && <p>{row.baseline} · {row.baseline_value ?? '—'}</p>}
+        <p className="tabular-nums">{row.metric} · {row.value ?? '—'} · n = {row.pairs ?? '—'}</p>
+        {row.baseline && <p className="tabular-nums">{row.baseline} · {row.baseline_value ?? '—'}</p>}
         <small>{row.source}</small>
       </details>)}
     </> : t('farmMap.common.loading'))}

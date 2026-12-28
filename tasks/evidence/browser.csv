@@ -1,0 +1,6 @@
+"Run","Width","NetworkLimited","TtfbMs","SessionStartMs","SessionMs","FormDomMs","ReloadedBeforeSubmit","SubmitToNavigationDomMs","SubmitToBootLeavingMs","LongestTaskOnSubmitPageMs","ScriptErrors"
+"1","1440","False","898","9297","22","9372","False","434","19025","3278","0"
+"2","375","False","28","1947","21","2026","False","187","4987","313","0"
+"3","1440","False","20","1252","38","1350","True","556","5670","308","0"
+"4","1440","False","25","1990","34","2070","False","480","5706","373","0"
+"5","375","True","127","3021","163","3245","False","423","6828","394","0"

@@ -4,7 +4,9 @@ import asyncio
 import base64
 import binascii
 import csv
+import hashlib
 import hmac
+import json
 import logging
 import math
 import re
@@ -27,6 +29,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .. import (
     agronomy,
+    assignments,
     cache,
     certificates,
     contract,
@@ -98,6 +101,7 @@ class Caller(NamedTuple):
     farms: frozenset[str] | None = None
     account: str | None = None
     buyer_kind: str | None = None
+    revision: int | None = None
 
 
 User = tuple[str, str, frozenset[str], frozenset[str] | None]
@@ -111,7 +115,7 @@ def parse_users(raw: str) -> list[User]:
         parts = [p.strip() for p in entry.split(":")]
         if len(parts) not in (3, 4) or not parts[0] or not parts[1]:
             raise ValueError("each user is name:code:roles[:farm1,farm2]")
-        roles = frozenset(r.strip() for r in parts[2].split(",")) & ROLES
+        roles = frozenset(r.strip() for r in parts[2].split(",")) & (ROLES | {"it", "farmer"})
         farms = None
         if len(parts) == 4 and parts[3] != "*":
             farms = frozenset(f.strip() for f in parts[3].split(",") if f.strip())
@@ -164,6 +168,34 @@ def _agroguard_caller(authorization: str | None) -> Caller | None:
     return Caller(name, roles, frozenset(), account, kind)
 
 
+def _farmer_accounts(users: list[User]) -> dict[str, dict[str, Any]]:
+    if len({u[0].casefold() for u in users}) != len(users) or len({u[1] for u in users}) != len(
+        users
+    ):
+        raise HTTPException(status_code=503, detail="ambiguous named accounts")
+    settings = get_settings()
+    roster = {
+        name: next(iter(farms)) if farms and len(farms) == 1 else None
+        for name, _, roles, farms in users
+        if "farmer" in roles
+        or (
+            not settings.is_development
+            and farms is not None
+            and roles.intersection({"crew", "manager"})
+        )
+    }
+    if not roster and not (Path(settings.data_dir) / "assignments.sqlite").exists():
+        return {}
+    return assignments.sync(roster)
+
+
+def _eligible_farm(farm: str | None) -> bool:
+    if not farm or farm in _public_farms() or farm in live.SEEDS:
+        return False
+    loaded = live.load(farm)
+    return bool(loaded and loaded[1]["is_valid"])
+
+
 def _reader(
     token: str | None = Header(None, alias="X-AgriQuill-Write-Token"),
     authorization: str | None = Header(None),
@@ -176,11 +208,21 @@ def _reader(
         raise HTTPException(
             status_code=500, detail="AGRIQUILL_USERS or AGRIQUILL_BUILTIN_USER is malformed"
         ) from exc
+    farmers = _farmer_accounts(users)
     for name, code, roles, farms in users:
         if _same(token, code):
-            dev_roles = roles | {"buyer"} if "manager" in roles else roles
-            kind = "cooperative" if "manager" in roles else None
-            return Caller(name, dev_roles, farms, f"code:{name}", kind)
+            if name.casefold() in farmers:
+                row = farmers[name.casefold()]
+                assigned = row["farm"]
+                farms = frozenset({assigned}) if _eligible_farm(assigned) else frozenset()
+                roles = (roles - {"buyer", "it"}) | {"crew", "farmer"}
+                return Caller(name, roles, farms, row["id"], revision=row["revision"])
+            elif roles == {"buyer"}:
+                farms = frozenset()
+            elif "manager" in roles and farms is None and "it" not in roles:
+                roles = roles | {"buyer"}
+            kind = "cooperative" if "buyer" in roles and roles != {"buyer"} else None
+            return Caller(name, roles, farms, f"code:{name}", kind)
     shared = settings.write_token
     if shared is not None and _same(token, shared.get_secret_value()):
         return Caller(None, ROLES)
@@ -223,6 +265,8 @@ def _all_farms(caller: Caller | None) -> bool:
 
 
 def visible(caller: Caller | None, farm_id: str) -> bool:
+    if caller and ("farmer" in caller.roles or caller.roles == {"buyer"}):
+        return caller.farms is not None and farm_id in caller.farms
     if _all_farms(caller) or farm_id in _public_farms():
         return True
     return caller is not None and caller.farms is not None and farm_id in caller.farms
@@ -251,7 +295,7 @@ def _device_farms(device_id: str) -> set[str]:
 
 
 def _crew(caller: Caller = _CALLER) -> Caller:
-    if not caller.roles:
+    if not caller.roles.intersection({"crew", "manager"}):
         raise HTTPException(status_code=403, detail=f"{caller.name} has no field role")
     return caller
 
@@ -299,12 +343,85 @@ async def auth_me(caller: Caller = _CALLER) -> dict[str, Any]:
     settings = get_settings()
     required = settings.write_token is not None or bool(_user_entries(settings))
     farms = sorted(caller.farms) if caller.farms is not None else None
+    workspace = "unassigned"
+    if caller.roles == {"buyer"}:
+        workspace = "buyer"
+    elif farms is not None and len(farms) == 1 and caller.roles.intersection({"crew", "manager"}):
+        workspace = "farmer"
+    elif farms is None and ("it" in caller.roles or (caller.account or "").startswith("ag:")):
+        workspace = "it"
+    elif (
+        farms is None
+        and settings.is_development
+        and settings.builtin_user
+        and any(
+            caller.name == name
+            for name, *_ in parse_users(settings.builtin_user.get_secret_value())
+        )
+    ):
+        workspace = "training"
     return {
+        "account": caller.account,
+        "workspace": workspace,
+        **({"buyer_kind": caller.buyer_kind} if workspace == "buyer" else {}),
+        **({"assignment_revision": caller.revision} if caller.revision is not None else {}),
         "name": caller.name,
         "roles": sorted(caller.roles),
         "farms": farms,
         "sign_in_required": required,
     }
+
+
+def _it(caller: Caller = _CALLER) -> Caller:
+    if "it" not in caller.roles or not caller.account or caller.farms is not None:
+        raise HTTPException(403, "IT assignment permission required")
+    return caller
+
+
+_IT = Depends(_it)
+
+
+class AssignmentChange(BaseModel):
+    farm_id: str | None = Field(max_length=100)
+    expected_revision: int = Field(ge=1)
+    reason: str = Field(min_length=1, max_length=300)
+
+
+@router.get("/admin/assignments")
+def account_assignments(caller: Caller = _IT) -> dict[str, Any]:
+    rows = _farmer_accounts(parse_users(_user_entries(get_settings())))
+    return {
+        "accounts": [
+            {
+                "account": row["id"],
+                "name": row["name"],
+                "farm_id": row["farm"],
+                "revision": row["revision"],
+                "eligible": _eligible_farm(row["farm"]),
+            }
+            for row in rows.values()
+        ]
+    }
+
+
+@router.get("/admin/assignments/{account}/history")
+def assignment_history(account: str, caller: Caller = _IT) -> dict[str, Any]:
+    return {"changes": assignments.history(account)}
+
+
+@router.put("/admin/assignments/{account}")
+def edit_assignment(account: str, req: AssignmentChange, caller: Caller = _IT) -> dict[str, Any]:
+    if req.farm_id is not None and not _eligible_farm(req.farm_id):
+        raise HTTPException(422, "select a registered private farm")
+    try:
+        revision = assignments.assign(
+            account, req.farm_id, req.expected_revision, str(caller.account), req.reason
+        )
+    except assignments.Changed as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {"account": account, "farm_id": req.farm_id, "revision": revision}
 
 
 @router.get("/data/health")
@@ -542,6 +659,8 @@ def _entry_visible(caller: Caller | None, entry: dict[str, Any]) -> bool:
 
 @router.get("/ledger")
 async def ledger(caller: Caller | None = _READER) -> dict[str, Any]:
+    if caller is None and not _public_farms():
+        raise HTTPException(401, "sign in to view the ledger")
     chain = _ledger()
     entries = [e for e in chain.entries() if _entry_visible(caller, e)]
     return {"valid": chain.verify(), "head": chain.head_hash(), "entries": entries}
@@ -1038,10 +1157,17 @@ def _require_declared_device(device_id: str, caller: Caller | None = None) -> No
     )
 
 
-def _ingest(parsed: tuple[str, str, dict[str, Any]], source: str) -> dict[str, Any]:
+def _ingest(parsed: tuple[str, str, dict[str, Any]], source: str, packet: Any) -> dict[str, Any]:
     _require_declared_device(parsed[0])
     try:
-        return telemetry.ingest(parsed[0], parsed[1], parsed[2], source)
+        device, stamp, values = parsed
+        identity = [source, device, packet]
+        key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+        return telemetry.ingest(device, stamp, values, source, event=key, submission_id=key)
+    except telemetry.ReceiptConflict as exc:
+        raise HTTPException(
+            status_code=409, detail="uplink identity already used with different data"
+        ) from exc
     except telemetry.TelemetryError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -1056,7 +1182,13 @@ async def telemetry_ttn(
         parsed = telemetry.parse_ttn(body)
     except telemetry.TelemetryError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return await asyncio.to_thread(_ingest, parsed, "lorawan:ttn")
+    message = body["uplink_message"]
+    packet = [
+        message.get("session_key_id"),
+        message.get("f_cnt"),
+        message.get("received_at") or parsed[1],
+    ]
+    return await asyncio.to_thread(_ingest, parsed, "lorawan:ttn", packet)
 
 
 @router.post("/telemetry/chirpstack")
@@ -1072,10 +1204,13 @@ async def telemetry_chirpstack(
         parsed = telemetry.parse_chirpstack(body)
     except telemetry.TelemetryError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return await asyncio.to_thread(_ingest, parsed, "lorawan:chirpstack")
+    packet = body.get("deduplicationId") or [parsed[1], body.get("fCnt")]
+    return await asyncio.to_thread(_ingest, parsed, "lorawan:chirpstack", packet)
 
 
 class ManualReadingReq(BaseModel):
+    submission_id: str | None = Field(default=None, min_length=1, max_length=128)
+    photo_pending: bool = False
     device_id: str = Field(min_length=1, max_length=120)
     observed_at: str = Field(min_length=10, max_length=40)
     values: dict[str, float] = Field(min_length=1, max_length=8)
@@ -1083,7 +1218,26 @@ class ManualReadingReq(BaseModel):
     photo_base64: str | None = Field(default=None, max_length=2_700_000)
 
 
-def _manual_reading(req: ManualReadingReq) -> dict[str, Any]:
+class PhotoIdentity(BaseModel):
+    submission_id: str = Field(min_length=1, max_length=128)
+    device_id: str = Field(min_length=1, max_length=120)
+    reporter: str = Field(min_length=1, max_length=80)
+
+
+class FieldPhotoReq(PhotoIdentity):
+    photo_base64: str = Field(min_length=1, max_length=2_700_000)
+
+
+def _reading_event(req: ManualReadingReq | PhotoIdentity, caller: Caller) -> str:
+    identity = [caller.account, req.reporter, req.device_id, req.submission_id]
+    if caller.revision is not None:
+        identity.extend([str(caller.revision), *sorted(caller.farms or ())])
+    return hashlib.sha256(json.dumps(identity).encode()).hexdigest()
+
+
+def _manual_reading(req: ManualReadingReq, caller: Caller) -> dict[str, Any]:
+    if req.photo_pending and (not req.submission_id or req.photo_base64):
+        raise telemetry.TelemetryError("pending evidence needs a separate submission ID")
     evidence = None
     if req.photo_base64:
         try:
@@ -1092,12 +1246,71 @@ def _manual_reading(req: ManualReadingReq) -> dict[str, Any]:
             raise telemetry.TelemetryError("photo_base64 is not valid base64") from exc
         evidence = telemetry.save_photo(photo)
     return telemetry.ingest(
-        req.device_id, req.observed_at, req.values, "manual", req.reporter, evidence
+        req.device_id,
+        req.observed_at,
+        req.values,
+        "manual",
+        req.reporter,
+        evidence,
+        event=_reading_event(req, caller) if req.submission_id else None,
+        submission_id=req.submission_id,
+        photo_pending=req.photo_pending,
+        assignment_revision=caller.revision,
     )
 
 
 @router.post("/telemetry/readings")
 async def telemetry_manual(req: ManualReadingReq, caller: Caller = _AS_CREW) -> dict[str, Any]:
+    return await _field_submission(req, caller)
+
+
+@router.put("/telemetry/readings/photo")
+async def telemetry_binary_photo(
+    request: Request,
+    caller: Caller = _AS_CREW,
+    submission: str = Header(alias="X-Submission", min_length=1, max_length=128),
+    device: str = Header(alias="X-Device", min_length=1, max_length=120),
+    digest: str = Header(alias="X-Digest", pattern="^sha256:[0-9a-f]{64}$"),
+    total: int = Header(alias="X-Photo-Size", gt=0, le=telemetry.PHOTO_MAX_BYTES),
+    offset: int = Header(alias="X-Photo-Offset", ge=0),
+) -> dict[str, Any]:
+    if caller.revision is None or not caller.name:
+        raise HTTPException(403, "farmer assignment required")
+    if request.headers.get("content-type") != "application/octet-stream":
+        raise HTTPException(415, "binary photo required")
+    content = bytearray()
+    async for chunk in request.stream():
+        if len(content) + len(chunk) > telemetry.CHUNK_BYTES:
+            raise HTTPException(413, "photo chunk too large")
+        content.extend(chunk)
+    identity = PhotoIdentity(submission_id=submission, device_id=device, reporter=caller.name)
+
+    def commit() -> dict[str, Any]:
+        with assignments.authorize(caller.account, caller.revision):
+            if not _device_farms(device).intersection(caller.farms or ()):
+                raise HTTPException(403, "device not assigned")
+            return telemetry.upload_photo(
+                _reading_event(identity, caller), digest, total, offset, bytes(content)
+            )
+
+    try:
+        return await asyncio.to_thread(commit)
+    except assignments.Changed as exc:
+        raise HTTPException(403, str(exc)) from exc
+    except telemetry.ReceiptConflict as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except telemetry.TelemetryError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.post("/telemetry/readings/photo")
+async def telemetry_photo(req: FieldPhotoReq, caller: Caller = _AS_CREW) -> dict[str, Any]:
+    return await _field_submission(req, caller)
+
+
+async def _field_submission(
+    req: ManualReadingReq | FieldPhotoReq, caller: Caller
+) -> dict[str, Any]:
     if not req.reporter.strip():
         raise HTTPException(status_code=422, detail="a named person must report the reading")
     _named(caller, req.reporter)
@@ -1106,8 +1319,24 @@ async def telemetry_manual(req: ManualReadingReq, caller: Caller = _AS_CREW) -> 
         raise HTTPException(
             status_code=403, detail=f"sensor {req.device_id} is not on a farm this code can use"
         )
+
+    def commit() -> dict[str, Any]:
+        with assignments.authorize(caller.account, caller.revision):
+            if isinstance(req, FieldPhotoReq):
+                photo = base64.b64decode(req.photo_base64, validate=True)
+                return telemetry.attach_photo(_reading_event(req, caller), photo)
+            if caller.revision is not None and not req.submission_id:
+                raise telemetry.TelemetryError("submission ID required")
+            return _manual_reading(req, caller)
+
     try:
-        return await asyncio.to_thread(_manual_reading, req)
+        return await asyncio.to_thread(commit)
+    except assignments.Changed as exc:
+        raise HTTPException(403, str(exc)) from exc
+    except binascii.Error as exc:
+        raise HTTPException(status_code=422, detail="invalid photo encoding") from exc
+    except telemetry.ReceiptConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except telemetry.TelemetryError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -1176,6 +1405,12 @@ def _live_call(fn: Any, farm_id: str) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+@router.get("/contracts/{farm_id}/capture")
+async def capture_plots(farm_id: str, caller: Caller = _AS_CREW) -> dict[str, Any]:
+    _own(caller, farm_id)
+    return await asyncio.to_thread(_live_call, live.capture_plots, farm_id)
+
+
 @router.post("/contracts/{farm_id}/plan")
 async def contracts_plan(farm_id: str, caller: Caller | None = _READER) -> dict[str, Any]:
     _see(caller, farm_id)
@@ -1202,10 +1437,13 @@ async def contracts_list(caller: Caller | None = _READER) -> dict[str, Any]:
     rows = await asyncio.to_thread(live.listing)
     return {
         "contracts": [
-            dict(r, scenario_access=caller is not None and (
-                caller.farms is None or r["farm_id"] in caller.farms
-            ))
-            for r in rows if visible(caller, r["farm_id"])
+            dict(
+                r,
+                scenario_access=caller is not None
+                and (caller.farms is None or r["farm_id"] in caller.farms),
+            )
+            for r in rows
+            if visible(caller, r["farm_id"])
         ]
     }
 
@@ -2182,14 +2420,31 @@ async def knowledge_search(
     return await asyncio.to_thread(knowledge.search, q, limit)
 
 
+async def _audit_worker() -> None:
+    while True:
+        await asyncio.sleep(15)
+        try:
+            failures = await asyncio.to_thread(telemetry.recover_audits)
+            if failures:
+                logging.getLogger(__name__).warning("%s field audits deferred", failures)
+        except Exception:
+            logging.getLogger(__name__).exception("field audit recovery failed")
+
+
 @asynccontextmanager
 async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     require_sign_in_configured(settings)
+    await asyncio.to_thread(telemetry.recover_audits)
     if settings.is_development and settings.farm_market_enabled:
         await asyncio.to_thread(market.seed_demo)
     async with jobs.background():
-        yield
+        worker = asyncio.create_task(_audit_worker())
+        try:
+            yield
+        finally:
+            worker.cancel()
+            await asyncio.gather(worker, return_exceptions=True)
 
 
 ERROR_CODES = {
@@ -2276,12 +2531,84 @@ router.include_router(comparison.build(_CALLER))
 router.include_router(water_replay.build(_CALLER))
 
 
+_PROCUREMENT = frozenset(
+    {
+        "outlook",
+        "outlook_towns",
+        "my_preorders",
+        "post_preorder",
+        "supply_search",
+        "save_search",
+        "buyer_cues",
+        "surplus",
+        "candidates",
+        "select",
+        "post_season_order",
+        "my_season_orders",
+        "buyer_record",
+        "delivery",
+    }
+)
+
+
+def _workspace_access(request: Request, caller: Caller | None = _READER) -> None:
+    if not caller:
+        return
+    path = request.url.path.split("/agriquill/", 1)[-1]
+    path = "/" + path
+    if path in {"/auth/me", "/health", "/market/enabled"}:
+        return
+    stamp = request.headers.get("X-AgriQuill-Assignment")
+    check = stamp or (caller.revision is not None and request.method != "GET")
+    if check and (caller.revision is None or stamp != f"{caller.account}@{caller.revision}"):
+        raise HTTPException(403, "assignment changed, sign in again")
+    if caller.roles == {"buyer"}:
+        endpoint = request.scope["endpoint"]
+        if path == "/market/benchmarks" and request.method == "GET":
+            return
+        if endpoint.__module__ == market_api.__name__ and endpoint.__name__ in _PROCUREMENT:
+            return
+        if (
+            caller.buyer_kind == "cooperative"
+            and (caller.account or "").startswith("ag:")
+            and path.startswith("/market/producers")
+        ):
+            return
+        raise HTTPException(status_code=403, detail="procurement access only")
+    if "farmer" in caller.roles:
+        if not caller.farms or len(caller.farms) != 1:
+            raise HTTPException(status_code=403, detail="one farm assignment required")
+        if (
+            path
+            in {
+                "/telemetry/readings",
+                "/telemetry/readings/photo",
+                "/telemetry/latest",
+                "/proposals",
+            }
+            or request.scope["endpoint"] is proposals_decide
+        ):
+            return
+        if request.scope["endpoint"] in {
+            capture_plots,
+            contracts_plan,
+            contracts_monitoring,
+            contracts_watch,
+            contracts_add_herd,
+        }:
+            _own(caller, request.path_params["farm_id"])
+            return
+        raise HTTPException(status_code=403, detail="assigned farm access only")
+
+
+router.include_router(market_api.public)
+router.include_router(market_api.build(_CALLER, _READER))
+router.include_router(planner_api.build(_CALLER))
+
+
 def create_app() -> FastAPI:
     app = FastAPI(title="AgriQill API", version="0.1.0", lifespan=_lifespan)
-    router.include_router(market_api.public)
-    router.include_router(market_api.build(_CALLER, _READER))
-    router.include_router(planner_api.build(_CALLER))
-    app.include_router(router, prefix="/api/v1")
+    app.include_router(router, prefix="/api/v1", dependencies=[Depends(_workspace_access)])
     _install_error_contract(app)
 
     @app.get("/health")

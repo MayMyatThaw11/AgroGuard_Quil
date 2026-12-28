@@ -22,14 +22,17 @@ const produceKey = (p: Produce) => `farmMap.produce.${p}` as Key;
 
 function useMarketSignals(farm: Farm | null): { advice: AdviceItem[]; cues: Cue[] } {
   const [state, setState] = useState<{ advice: AdviceItem[]; cues: Cue[] }>({ advice: [], cues: [] });
+  const farmId = farm?.id ?? null;
+  const farmTown = farm?.town ?? null;
+  const farmCrop = farm?.crop ?? null;
   useEffect(() => {
-    if (!farm) {
+    if (!farmId || !farmTown || !farmCrop) {
       setState({ advice: [], cues: [] });
       return undefined;
     }
-    let live = true;
+    const ac = new AbortController();
     const on = new Date(Date.now() + AHEAD_DAYS * 86400000).toISOString().slice(0, 10);
-    const outlook = getOutlook(farm.town, produceForCrop(farm.crop)[0], on).then((o) => o.advice, () => []);
+    const outlook = getOutlook(farmTown, produceForCrop(farmCrop)[0], on).then((o) => o.advice, () => []);
     const cues = myProducers()
       .then(async (rows) => {
         const id = loadActiveProducer(browserStorage());
@@ -38,11 +41,13 @@ function useMarketSignals(farm: Farm | null): { advice: AdviceItem[]; cues: Cue[
         return mine ? (await getCues(mine.id, saved.seenAt)).filter((c) => showCue(c, saved)) : [];
       })
       .catch(() => []);
-    void Promise.all([outlook, cues]).then(([advice, found]) => live && setState({ advice, cues: found }));
+    void Promise.all([outlook, cues]).then(([advice, found]) => {
+      if (!ac.signal.aborted) setState({ advice, cues: found });
+    });
     return () => {
-      live = false;
+      ac.abort();
     };
-  }, [farm]);
+  }, [farmId, farmTown, farmCrop]);
   return state;
 }
 

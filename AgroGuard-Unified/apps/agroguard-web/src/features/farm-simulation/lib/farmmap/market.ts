@@ -220,6 +220,7 @@ export interface Candidate {
   pool?: { members: string[]; total_kg: number; vehicle: string | null; fare_total: number };
   received_kg?: number;
   rejected_kg?: number;
+  selectable?: boolean;
 }
 
 export const sortByLanded = <T extends { landed_low: number | null; km: number }>(rows: readonly T[]): T[] =>

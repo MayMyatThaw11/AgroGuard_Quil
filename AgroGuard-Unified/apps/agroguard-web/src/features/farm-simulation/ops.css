@@ -45,8 +45,7 @@
   font-family: var(--font-sans);
 }
 
-:root[data-theme='dark'] .ops-root,
-:root:not([data-theme]) .ops-root {
+:root[data-theme='dark'] .ops-root {
   --ops-haze: #0f1613;
   --ops-haze-edge: rgba(15, 22, 19, 0.96);
   --ops-surface: #141a17;
@@ -580,11 +579,11 @@
   border: 1px solid rgba(16, 22, 15, 0.06);
   cursor: pointer;
   user-select: none;
-  transition: transform var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard);
+  transition: border-color var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard);
 }
 
-.ops-marker:hover { transform: translateY(-2px); }
-.ops-marker.is-selected { box-shadow: 0 0 0 2px var(--ops-green-ring), 0 8px 22px rgba(22, 163, 74, 0.28); }
+.ops-marker:hover { border-color: rgba(16, 22, 15, 0.24); }
+.ops-marker.is-selected { border-color: var(--ops-green-ring); box-shadow: 0 0 0 2px var(--ops-green-ring); }
 .ops-marker:focus-visible { outline: 2px solid var(--ops-green-ring); outline-offset: 2px; }
 
 .ops-marker-pin {
@@ -639,7 +638,6 @@
 @media (prefers-reduced-motion: reduce) {
   .ops-skeleton { animation: none; }
   .ops-marker, .ops-btn, .ops-row, .ops-day, .ops-day-select { transition: none; }
-  .ops-marker:hover { transform: none; }
 }
 
 .ops-shell {
@@ -873,12 +871,19 @@
   color: var(--ops-ink);
   cursor: pointer;
   white-space: nowrap;
-  transition: all var(--duration-fast, 120ms) ease;
+  transition:
+    background var(--duration-fast, 120ms) ease,
+    border-color var(--duration-fast, 120ms) ease,
+    opacity var(--duration-fast, 120ms) ease;
+}
+
+.ops-mission-chip:focus-visible {
+  outline: 2px solid var(--ops-green-ring);
+  outline-offset: 2px;
 }
 
 .ops-mission-chip:hover {
   background: var(--ops-raised);
-  transform: translateY(-1px);
 }
 
 .ops-mission-chip-tag {
@@ -942,4 +947,62 @@
   font-weight: 600;
   transform: translate(-50%, -50%);
   pointer-events: none;
+}
+
+@media (pointer: coarse) {
+  .ops-btn {
+    min-height: 44px;
+    min-width: 44px;
+    height: auto;
+    padding-block: 8px;
+  }
+
+  .ops-btn.is-icon {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+
+  .ops-input {
+    min-height: 44px;
+    height: auto;
+    padding-block: 8px;
+  }
+
+  .ops-row,
+  .ops-day-select {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ops-mission-chip {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .ops-btn:focus-visible,
+  .ops-input:focus-visible,
+  .ops-row:focus-visible,
+  .ops-day-select:focus-visible,
+  .ops-day-more:focus-visible,
+  .ops-task-chip:focus-visible,
+  .ops-marker:focus-visible,
+  .ops-mission-chip:focus-visible,
+  .ops-crew-resize:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .ops-btn.is-primary,
+  .ops-btn-view.is-active {
+    border: 1px solid ButtonText;
+  }
+
+  .ops-task.is-focused {
+    outline: 2px solid Highlight;
+  }
 }

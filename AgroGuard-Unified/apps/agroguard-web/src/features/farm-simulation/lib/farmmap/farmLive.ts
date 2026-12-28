@@ -83,6 +83,9 @@ export function parseFarmWeather(body: Json, today: string): FarmWeather {
 const weatherCache = new Map<string, Promise<FarmWeather>>();
 
 export function loadFarmWeather(lat: number, lon: number): Promise<FarmWeather> {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+    return Promise.reject(new Error('invalid coordinates'));
+  }
   const key = `${lat.toFixed(4)},${lon.toFixed(4)}`;
   let hit = weatherCache.get(key);
   if (!hit) {
@@ -115,7 +118,7 @@ export function loadFarmWeather(lat: number, lon: number): Promise<FarmWeather> 
 let benchmarks: Promise<Benchmarks> | null = null;
 
 export function loadBenchmarks(): Promise<Benchmarks> {
-  benchmarks ??= fetch(`${API}/api/v1/agriquill/market/benchmarks`).then((res) => {
+  benchmarks ??= fetch(`${API}/api/v1/agriquill/market/benchmarks`, { signal: AbortSignal.timeout(12000) }).then((res) => {
     if (!res.ok) throw new Error(`benchmarks HTTP ${res.status}`);
     return res.json() as Promise<Benchmarks>;
   });
@@ -141,16 +144,20 @@ export function benchmarkLine(
 
 export type Loaded<T> = { status: 'loading' } | { status: 'ready'; value: T } | { status: 'error'; error: string };
 
-export function useLoaded<T>(load: () => Promise<T>, deps: readonly unknown[]): Loaded<T> {
+export function useLoaded<T>(load: (signal: AbortSignal) => Promise<T>, deps: readonly unknown[]): Loaded<T> {
   const [state, setState] = useState<Loaded<T>>({ status: 'loading' });
   useEffect(() => {
-    let live = true;
+    const ac = new AbortController();
     setState({ status: 'loading' });
-    load()
-      .then((value) => live && setState({ status: 'ready', value }))
-      .catch((err: unknown) => live && setState({ status: 'error', error: err instanceof Error ? err.message : 'unavailable' }));
+    load(ac.signal)
+      .then((value) => {
+        if (!ac.signal.aborted) setState({ status: 'ready', value });
+      })
+      .catch((err: unknown) => {
+        if (!ac.signal.aborted) setState({ status: 'error', error: err instanceof Error ? err.message : 'unavailable' });
+      });
     return () => {
-      live = false;
+      ac.abort();
     };
   }, deps);
   return state;

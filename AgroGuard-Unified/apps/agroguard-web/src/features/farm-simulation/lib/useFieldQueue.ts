@@ -1,77 +1,246 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { decideProposal, postReading } from './api.ts';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { accessCode, decideProposal, getAuthMe, postReading, putPhotoChunk, producerToken } from './api.ts';
+import { planToken } from './quota.ts';
 import { createProducer } from './farmmap/producers.ts';
 import { ApiError } from './apiError.ts';
-import {
-  enqueue,
-  flushQueue,
-  loadQueue,
-  saveQueue,
-  type FlushReport,
-  type QueuedItem,
-  type SendOutcome,
-} from './fieldQueue.ts';
-import { REPORTER_KEY } from './session.ts';
+import { type QueuedItem, type SendOutcome, type FlushReport } from './fieldQueue.ts';
+import { acknowledge, correctReading, earlierDrafts, entries, isCurrent, persist, type Entry } from './fieldStore.ts';
+import { activeSession, REPORTER_KEY } from './session.ts';
+import { useLang } from './i18n.ts';
 
 export async function sendItem(item: QueuedItem): Promise<SendOutcome> {
   try {
-    if (item.kind === 'reading') {
-      const out = await postReading(item.body);
-      if (out.rejected.length > 0 && out.stored.length === 0) {
-        return { result: 'conflict', message: out.rejected.map((r) => `${r.field}: ${r.reason}`).join('; ') };
-      }
-    } else if (item.kind === 'producer') {
+    if (item.kind === 'producer') {
       await createProducer(item.body);
-    } else {
+    } else if (item.kind === 'decision') {
       await decideProposal(item.body.proposal_id, item.body.decision, item.body.decided_by);
+    } else {
+      const { photo_base64, ...data } = item.body;
+      const photo = item.kind === 'photo';
+      const session = activeSession();
+      if (photo && session?.assignment_revision) {
+        const bytes = Uint8Array.from(atob(photo_base64 ?? ''), (ch) => ch.charCodeAt(0));
+        const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+        const digest = 'sha256:' + Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('');
+        let offset = 0;
+        while (offset < bytes.length && activeSession() === session) {
+          const result = await putPhotoChunk(item.id, data.device_id, bytes, digest, offset);
+          if (
+            result.device_id !== data.device_id ||
+            result.submission_id !== item.id ||
+            result.assignment_revision !== session.assignment_revision
+          )
+            break;
+          if (result.evidence === digest && result.photo_pending === false) return { result: 'done' };
+          if (!result.next_offset || result.next_offset <= offset || result.next_offset >= bytes.length) break;
+          offset = result.next_offset;
+        }
+        return { result: 'retry', message: 'Photo confirmation pending' };
+      }
+      const out = await postReading(
+        {
+          ...data,
+          submission_id: item.id,
+          ...(photo ? { photo_base64 } : { photo_pending: Boolean(photo_base64) }),
+        },
+        photo
+      );
+      if (
+        out.submission_id !== item.id ||
+        out.device_id !== data.device_id ||
+        out.assignment_revision !== session?.assignment_revision
+      ) {
+        return { result: 'retry', message: 'Reading receipt could not be verified' };
+      }
+      if (photo) {
+        const bytes = Uint8Array.from(atob(photo_base64 ?? ''), (ch) => ch.charCodeAt(0));
+        const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+        const digest = 'sha256:' + Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('');
+        return out.evidence === digest && out.photo_pending === false
+          ? { result: 'done' }
+          : { result: 'retry', message: 'Photo confirmation pending' };
+      }
+      const missing = Object.entries(data.values).filter(
+        ([key, value]) => !out.stored.some((row) => row.metric === key && row.value === value)
+      );
+      if (out.rejected.length) {
+        if (!missing.length || missing.some(([key]) => !out.rejected.some((r) => r.field === key))) {
+          return { result: 'retry', message: 'Incomplete reading receipt' };
+        }
+        return {
+          result: 'conflict',
+          photoPending: out.photo_pending,
+          message: out.rejected.map((r) => r.field + ' · ' + r.reason).join(', '),
+          remaining: {
+            ...item,
+            body: {
+              ...data,
+              values: Object.fromEntries(missing),
+              ...(!out.photo_pending && !out.evidence && photo_base64 ? { photo_base64 } : {}),
+            },
+          },
+        };
+      }
+      if (missing.length || (photo_base64 && !out.photo_pending && !out.evidence)) {
+        return { result: 'retry', message: 'Incomplete reading receipt' };
+      }
+      if (out.photo_pending) return { result: 'done', photoPending: true };
     }
     return { result: 'done' };
   } catch (err) {
-    if (err instanceof ApiError && err.status === 401) {
-      return { result: 'retry', message: 'farm access code missing or wrong; enter it and the queue will resend' };
+    if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+      return { result: 'retry', message: 'Check your farm access code and assignment before retrying' };
     }
-    if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
+    if (err instanceof ApiError && err.status >= 400 && err.status < 500 && ![408, 429].includes(err.status)) {
       return { result: 'conflict', message: err.message };
     }
     return { result: 'retry', message: err instanceof Error ? err.message : 'network unavailable' };
   }
 }
 
-export function useFieldQueue(onSent?: () => void) {
-  const [items, setItems] = useState<QueuedItem[]>(() => loadQueue());
-  const [report, setReport] = useState<FlushReport | null>(null);
-  const [online, setOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
-  const busy = useRef(false);
-  const latest = useRef(items);
+export function useFieldQueue(onSent?: () => void, farmId?: string) {
+  const session = activeSession();
+  const account = session?.account ?? session?.name ?? 'local-training';
+  const scope = JSON.stringify([
+    account,
+    farmId ?? null,
+    ...(session?.assignment_revision ? [session.assignment_revision] : []),
+  ]);
+  const [state, setState] = useState<{ scope: string; rows: Entry[]; error: string | null }>({
+    scope,
+    rows: [],
+    error: null,
+  });
+  const [online, setOnline] = useState(() => navigator.onLine);
+  const my = useLang() === 'my';
+  const storageFailure = my
+    ? 'သိမ်း၍ မရပါ။ ဖုန်းတွင် နေရာလွတ် စစ်ဆေးပါ။'
+    : 'Could not save on this device. Check free space and retry.';
+  const sent = useRef(onSent);
+  const [held, setHeld] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    setHeld(0);
+    if (session?.assignment_revision)
+      void earlierDrafts(account, scope)
+        .then((count) => {
+          if (alive) setHeld(count);
+        })
+        .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [account, scope, session]);
+  sent.current = onSent;
+  const queue = useMemo(
+    () => ({ active: false, sending: false, photos: false, rerun: false, mediaAdded: false }),
+    [scope]
+  );
 
-  const commit = useCallback((next: QueuedItem[]) => {
-    latest.current = next;
-    saveQueue(next);
-    setItems(next);
-  }, []);
+  const refresh = useCallback(
+    async (error: string | null = null) => {
+      const rows = await entries(scope);
+      if (queue.active) setState({ scope, rows, error });
+      return rows;
+    },
+    [queue, scope]
+  );
 
   const flush = useCallback(async () => {
-    if (busy.current || latest.current.length === 0) return;
-    busy.current = true;
-    try {
-      const { remaining, report: outcome } = await flushQueue(latest.current, sendItem);
-      commit(remaining);
-      setReport(outcome);
-      if (outcome.sent > 0 || outcome.conflicts.length > 0) onSent?.();
-    } finally {
-      busy.current = false;
+    if (!queue.active) return;
+    if (queue.sending) {
+      queue.rerun = true;
+      return;
     }
-  }, [commit, onSent]);
+    queue.sending = true;
+    try {
+      const first = await refresh();
+      if (!first.some((r) => !r.issue) || !navigator.onLine) return;
+      const identity = () => JSON.stringify([accessCode(), planToken(), producerToken()]);
+      const checked = identity();
+      const me = await getAuthMe();
+      if (!queue.active) return;
+      if (
+        activeSession() !== session ||
+        identity() !== checked ||
+        (me.account ?? me.name ?? 'local-training') !== account ||
+        me.assignment_revision !== session?.assignment_revision ||
+        (farmId && Array.isArray(me.farms) && !me.farms.includes(farmId)) ||
+        me.workspace === 'unassigned' ||
+        (session?.workspace && session.workspace !== me.workspace)
+      ) {
+        await refresh('Farm assignment changed. Sign in again.');
+        return;
+      }
+      const drain = async (photos: boolean) => {
+        let changed = false;
+        let failure: string | null = null;
+        const batch = photos ? await entries(scope) : first;
+        for (const next of batch) {
+          if (next.issue || (next.item.kind === 'photo') !== photos) continue;
+          if (!(await isCurrent(next))) continue;
+          if (!queue.active || !navigator.onLine || activeSession() !== session || identity() !== checked) break;
+          const result = await sendItem(next.item);
+          if (result.result === 'retry') {
+            failure = result.message;
+            break;
+          }
+          await acknowledge(next, result);
+          if (result.photoPending) queue.mediaAdded = true;
+          changed = true;
+          if (queue.active)
+            setState((prev) =>
+              prev.scope !== scope
+                ? prev
+                : {
+                    ...prev,
+                    rows: prev.rows.filter((row) => row.item.id !== next.item.id || row.item.kind !== next.item.kind),
+                  }
+            );
+        }
+        if ((changed || failure) && queue.active) await refresh(failure);
+        if (changed && queue.active) sent.current?.();
+      };
+      await drain(false);
+      if (!queue.photos && queue.active) {
+        queue.photos = true;
+        queue.mediaAdded = false;
+        void drain(true)
+          .catch(() => setState((prev) => ({ ...prev, error: storageFailure })))
+          .finally(() => {
+            queue.photos = false;
+            if (queue.active && queue.mediaAdded) void flush();
+          });
+      }
+    } catch (err) {
+      if (queue.active) setState((prev) => ({ ...prev, error: err instanceof Error ? err.message : storageFailure }));
+    } finally {
+      queue.sending = false;
+      if (queue.rerun && queue.active) {
+        queue.rerun = false;
+        void flush();
+      }
+    }
+  }, [account, farmId, queue, refresh, scope, session, storageFailure]);
 
   const add = useCallback(
-    (item: QueuedItem) => {
-      commit(enqueue(latest.current, item));
-      void flush();
+    async (item: QueuedItem) => {
+      try {
+        if (!queue.active || activeSession() !== session) return false;
+        await persist(scope, item);
+        if (queue.sending) void refresh().catch(() => setState((prev) => ({ ...prev, error: storageFailure })));
+        void flush();
+        return true;
+      } catch {
+        setState((prev) => ({ ...prev, error: storageFailure }));
+        return false;
+      }
     },
-    [commit, flush]
+    [scope, flush, queue, session, storageFailure, refresh]
   );
 
   useEffect(() => {
+    queue.active = true;
     const up = () => {
       setOnline(true);
       void flush();
@@ -81,12 +250,30 @@ export function useFieldQueue(onSent?: () => void) {
     window.addEventListener('offline', down);
     void flush();
     return () => {
+      queue.active = false;
       window.removeEventListener('online', up);
       window.removeEventListener('offline', down);
     };
-  }, [flush]);
+  }, [flush, queue]);
 
-  return { items, report, online, add, flush };
+  const rows = state.scope === scope ? state.rows : [];
+  const correct = async (row: Entry, values: Record<string, number>) => {
+    if (row.scope !== scope || !queue.active || activeSession() !== session) return;
+    try {
+      await correctReading(row, values, newId());
+      void flush();
+    } catch {
+      setState((prev) => ({ ...prev, error: storageFailure }));
+    }
+  };
+  const items = rows.map((row) => row.item);
+  const report: FlushReport = {
+    sent: 0,
+    pending: items.length,
+    lastError: state.scope === scope ? state.error : null,
+    conflicts: rows.flatMap((r) => (r.issue ? [{ item: r.item, message: r.issue }] : [])),
+  };
+  return { items, report, online, add, flush, correct, held, rejected: rows.filter((row) => row.issue) };
 }
 
 export function useReporter(): [string, (name: string) => void] {
@@ -109,5 +296,5 @@ export function useReporter(): [string, (name: string) => void] {
 }
 
 export function newId(): string {
-  return `q_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  return 'q_' + crypto.randomUUID();
 }

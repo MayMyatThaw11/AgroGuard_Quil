@@ -1,42 +1,142 @@
-import React, { useEffect, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom/client';
-import { App } from './App';
+import { useLang } from './lib/i18n.ts';
+import { getAuthMe } from './lib/api.ts';
+import { ApiError } from './lib/apiError.ts';
+import { signOut } from './lib/session.ts';
+import { SignOutButton } from './components/SignOutButton.tsx';
 import { SessionError } from './components/SessionError.tsx';
 import { SignIn } from './components/SignIn.tsx';
-import { FieldApp } from './components/field/FieldApp.tsx';
-import { StoryApp } from './components/story/StoryApp.tsx';
 import { bootPaddySettings } from './lib/paddySettingsBoot.ts';
 import { checkSession } from './lib/sessionGate.ts';
 import './index.css';
 
 bootPaddySettings();
 
+const App = lazy(() => import('./App').then((m) => ({ default: m.App })));
+const FieldApp = lazy(() => import('./components/field/FieldApp.tsx').then((m) => ({ default: m.FieldApp })));
+const StoryApp = lazy(() => import('./components/story/StoryApp.tsx').then((m) => ({ default: m.StoryApp })));
+const Procurement = lazy(() => import('./components/Procurement.tsx'));
+
 const params = new URLSearchParams(window.location.search);
 const fieldFarm = params.has('field') ? params.get('farm') || 'farm_ayeyarwady_demo' : null;
 
 const Root: React.FC = () => {
   const [session, setSession] = useState<Awaited<ReturnType<typeof checkSession>> | undefined>(undefined);
-  const refresh = () => void checkSession().then(setSession);
+  const my = useLang() === 'my';
+  const checking = useRef<AbortController | null>(null);
+  const refresh = useCallback(() => {
+    checking.current?.abort();
+    const attempt = new AbortController();
+    checking.current = attempt;
+    setSession(undefined);
+    void checkSession(attempt.signal).then((value) => {
+      if (!attempt.signal.aborted) setSession(value);
+    });
+  }, []);
 
-  useEffect(refresh, []);
+  useEffect(() => {
+    refresh();
+    return () => checking.current?.abort();
+  }, [refresh]);
+  useEffect(() => {
+    if (
+      import.meta.env.PROD &&
+      session &&
+      'workspace' in session &&
+      session.workspace === 'farmer' &&
+      'serviceWorker' in navigator
+    ) {
+      void navigator.serviceWorker.register('/farmsim/sw.js', { scope: '/farmsim/' }).catch(() => {
+        console.warn('Offline reopening unavailable');
+      });
+    }
+  }, [session]);
+  useEffect(() => {
+    if (!session || !('workspace' in session) || session.workspace !== 'farmer') return;
+    let alive = true;
+    let verifying: AbortController | null = null;
+    const reconnect = async () => {
+      if (!navigator.onLine) return;
+      verifying?.abort();
+      const attempt = new AbortController();
+      verifying = attempt;
+      try {
+        const me = await getAuthMe(undefined, attempt.signal);
+        if (
+          !alive ||
+          attempt.signal.aborted ||
+          (session.account === me.account &&
+            session.assignment_revision === me.assignment_revision &&
+            session.workspace === me.workspace &&
+            me.farms?.length === 1 &&
+            me.farms[0] === session.farms?.[0])
+        )
+          return;
+      } catch (err) {
+        if (!alive || attempt.signal.aborted || !(err instanceof ApiError) || ![401, 403].includes(err.status)) return;
+      }
+      signOut();
+      setSession(null);
+    };
+    window.addEventListener('online', reconnect);
+    return () => {
+      alive = false;
+      verifying?.abort();
+      window.removeEventListener('online', reconnect);
+    };
+  }, [session]);
   useEffect(() => {
     const changed = (event: StorageEvent) => {
-      if (!event.key || ['agriquill.reporter', 'agriquill.accessCode', 'agroguard_token'].includes(event.key)) window.location.reload();
+      if (!event.key || ['agriquill.reporter', 'agriquill.accessCode', 'agroguard_token'].includes(event.key))
+        window.location.reload();
     };
     window.addEventListener('storage', changed);
     return () => window.removeEventListener('storage', changed);
   }, []);
 
-  if (!fieldFarm && params.has('story')) return <StoryApp />;
-  if (session === undefined) return null;
+  if (session === undefined) return <Loading />;
   if (session === null) return <SignIn onSignedIn={refresh} />;
   if ('error' in session) return <SessionError message={session.error} onRetry={refresh} />;
+  if (!('open' in session)) {
+    if (session.workspace === 'farmer' && session.farms?.length === 1 && session.farms[0]) {
+      return <FieldApp key={session.farms[0]} farmId={session.farms[0]} restricted />;
+    }
+    if (session.workspace === 'buyer') return <Procurement />;
+    if (session.workspace !== 'it' && session.workspace !== 'training') {
+      return (
+        <main className="p-6 max-w-xl mx-auto">
+          <p role="alert">
+            {my
+              ? 'လယ်ယာ ချိတ်ဆက်မှုကို အတည်မပြုနိုင်ပါ။ အင်တာနက်ချိတ်ပြီး ထပ်စမ်းပါ။'
+              : 'We could not confirm your assignment. Reconnect and retry, or ask your farm administrator to check access.'}
+          </p>
+          <button type="button" className="ops-btn" onClick={refresh}>
+            {my ? 'ထပ်စမ်းပါ' : 'Retry'}
+          </button>
+          <SignOutButton className="ops-btn" />
+        </main>
+      );
+    }
+  }
   if (fieldFarm) return <FieldApp farmId={fieldFarm} />;
+  if (params.has('story')) return <StoryApp />;
   return <App />;
 };
 
+function Loading() {
+  const my = useLang() === 'my';
+  return (
+    <main className="p-6" role="status" aria-busy="true">
+      {my ? 'ဖွင့်နေပါသည်…' : 'Opening your workspace…'}
+    </main>
+  );
+}
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <Root />
+    <Suspense fallback={<Loading />}>
+      <Root />
+    </Suspense>
   </React.StrictMode>
 );

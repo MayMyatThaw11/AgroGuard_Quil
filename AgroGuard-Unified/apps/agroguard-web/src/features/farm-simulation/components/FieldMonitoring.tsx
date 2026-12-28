@@ -86,13 +86,14 @@ export function FieldMonitoring({ target }: { target: FarmTarget }) {
                 </p>
               ) : (
                 <>
-                  <p>
+                  <p className="tabular-nums">
                     {t('Checked', 'စစ်ဆေးချိန်')} · {date(data.checked)} · {row?.sensor?.status}
                   </p>
-                  <p>
+                  <p className="tabular-nums">
                     {reading ? (
                       <>
-                        {reading.source} · {reading.value} cm · {date(reading.observed_at)} ·{' '}
+                        {reading.source} · {reading.value} cm (0 cm ={' '}
+                        {t('soil surface', 'မြေမျက်နှာပြင်')}) · {date(reading.observed_at)} ·{' '}
                         {Math.floor((data.checked - Date.parse(reading.observed_at)) / 60000)} min
                       </>
                     ) : (
@@ -105,12 +106,12 @@ export function FieldMonitoring({ target }: { target: FarmTarget }) {
                     </p>
                   ))}
                   {row?.scout && (
-                    <p>
+                    <p className="tabular-nums">
                       {t('Manual scout record', 'ကိုယ်တိုင်မှတ်တမ်း')} · {row.scout.value_cm} cm ·{' '}
                       {date(row.scout.observed_at)}
                     </p>
                   )}
-                  <p>
+                  <p className="tabular-nums">
                     {t('Model estimate', 'မော်ဒယ်ခန့်မှန်းချက်')} ·{' '}
                     {row?.model ? row.model.depth_cm + ' cm' : '—'}
                   </p>

@@ -31,7 +31,7 @@ interface Props {
   point: { lat: number; lon: number } | null;
   by: string;
   onFinish: (draft: ProducerDraft, pin: string, consent?: Consent) => Promise<void>;
-  onQueue?: (draft: ProducerDraft) => void;
+  onQueue?: (draft: ProducerDraft) => Promise<boolean>;
   onJoined: (profile: Producer) => void;
   onCancel: () => void;
 }
@@ -90,8 +90,8 @@ export const ProducerSetup: React.FC<Props> = ({ assisted, point, by, onFinish, 
         setNearby(hit);
         setStep(2);
       } else if (!assisted && onQueue && !(e instanceof ApiError)) {
-        onQueue(ready);
-        setFlash(t('farmMap.producer.queued'));
+        if (await onQueue(ready)) setFlash(t('farmMap.producer.queued'));
+        else setError(message(e));
       } else {
         setError(message(e));
       }

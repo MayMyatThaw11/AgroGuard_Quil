@@ -1,0 +1,14 @@
+# AgriQill Farm Sim | Integration contracts
+
+**Full handoff to Antigravity.** Current backend source adds `selectable` to buyer offer rows. A false value prevents selection. Refresh after 409 without changing the agreed kg. Private ledger requests without a session return 401 when no farms are public. Existing loopback servers predate these changes. Antigravity now owns both sides of the contract.
+
+Initial working-tree snapshot, 2026-12-28. Base path `/api/v1/agriquill`. Check the [API](../AgroGuard-Unified/backend/agriquill/agriquill/api/main.py) and the running build before integration. Changes require a named writer and acknowledgment in both logs.
+
+- **Session.** Use `GET /auth/me` to resolve `account`, `workspace`, `roles` and `farms`. Farmer UI requires one assigned farm. Keep unassigned, training, IT and buyer views separate. A URL, map selection or cached role cannot grant access.
+- **Assignment.** For revisioned farmer sessions send `X-AgriQuill-Assignment: <account>@<assignment_revision>` with private requests. The server requires the stamp on mutations. On a stale assignment (403), stop replay and preserve drafts under the original account, farm and revision.
+- **IT.** `GET /admin/assignments` returns `accounts`. `GET /admin/assignments/{account}/history` returns `changes`. `PUT /admin/assignments/{account}` takes `farm_id` (null to unlink), `expected_revision` and `reason`. Refresh on 409. Invalid farm input returns 422.
+- **Readings.** `POST /telemetry/readings` uses a stable `submission_id` per queued submission. Preserve it on transport retry. Reconcile `stored` and `rejected` by field. A pending photo cannot erase accepted values.
+- **Photos.** Set `photo_pending` on the reading. Send `PUT /telemetry/readings/photo` as `application/octet-stream`, up to 262,144 bytes per chunk and 2,000,000 bytes total. Include `X-Submission`, `X-Device`, `X-Digest` (sha256 with lowercase hex prefixed by `sha256:`), `X-Photo-Size` and `X-Photo-Offset`. Use the server's `next_offset` for partial uploads.
+- **Procurement.** Respect `GET /market/enabled`. A buyer's `buyer_kind` may be null. Never infer cooperative authority. Use `POST /market/preorders` and `GET /market/preorders/mine` for the buyer's orders. On an allocation conflict (409), refresh availability and show the refusal. Never silently reduce the order. IT access alone does not authorize trading.
+
+Use synthetic records for verification. Keep field measurements, simulations and unknown values distinct. Report route, status, redacted fixture ID and persisted result for discrepancies.

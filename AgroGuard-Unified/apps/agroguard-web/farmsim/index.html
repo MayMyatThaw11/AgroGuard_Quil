@@ -1,22 +1,22 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#0f1311" />
+    <meta name="theme-color" content="#ffffff" />
     <title>Farm Simulation · AgroGuard</title>
     <meta name="description" content="AgroGuard Farm Simulation: 3D farm models, DSL Editor, Simulation Replay, and ASEAN Presets" />
     <meta property="og:title" content="Farm Simulation" />
     <meta property="og:description" content="AgroGuard Farm Simulation: 3D farm models, DSL Editor, Simulation Replay, and ASEAN Presets" />
     <script>
-      // Applies the stored theme before first paint so a light-mode user never
-      // sees a dark flash. Mirrors src/features/farm-simulation/lib/useTheme.ts THEME_BOOTSTRAP.
+      // Applies the stored theme before first paint so a returning dark-mode
+      // user never sees a light flash. Mirrors src/features/farm-simulation/lib/useTheme.ts THEME_BOOTSTRAP.
       (function () {
         try {
           var k = 'agriquill.theme';
           var s = localStorage.getItem(k);
           if (s !== 'light' && s !== 'dark') {
-            s = 'dark';
+            s = 'light';
           }
           document.documentElement.dataset.theme = s;
           document.querySelector('meta[name="theme-color"]').setAttribute(
@@ -24,7 +24,7 @@
             s === 'dark' ? '#0f1311' : '#ffffff'
           );
         } catch (e) {
-          document.documentElement.dataset.theme = 'dark';
+          document.documentElement.dataset.theme = 'light';
         }
       })();
     </script>
@@ -38,7 +38,7 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><p role="status" aria-busy="true">ဖွင့်နေပါသည်… · Opening…</p></div>
     <script type="module" src="/src/features/farm-simulation/main.tsx"></script>
   </body>
 </html>

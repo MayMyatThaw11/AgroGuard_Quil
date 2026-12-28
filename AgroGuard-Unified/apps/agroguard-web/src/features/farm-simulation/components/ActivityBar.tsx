@@ -2,6 +2,7 @@ import React from 'react';
 import {User, HelpCircle, PanelLeftClose} from 'lucide-react';
 import { activeSession } from '../lib/session';
 import { useLang } from '../lib/i18n';
+import { AssignmentEditor } from './AssignmentEditor.tsx';
 import { FarmMark } from './FarmMark';
 
 export type ActivityDestination =
@@ -166,6 +167,7 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
           <h2 id="aq-session-title">{my ? 'အကောင့်' : 'Account'}</h2>
           <strong>{session?.name || (my ? 'အမည်မရှိပါ' : 'No named session')}</strong>
           {session?.roles.length ? <p>{session.roles.join(' · ')}</p> : null}
+          {session?.workspace==='it' && session.roles.includes('it') && <AssignmentEditor />}
           <form method="dialog">
             <button className="wb-button">{my ? 'ပိတ်ပါ' : 'Close'}</button>
           </form>

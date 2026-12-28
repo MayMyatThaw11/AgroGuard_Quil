@@ -14,16 +14,6 @@
   isolation: isolate;
 }
 
-.aq-fm-mk-outlook::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: radial-gradient(120% 70% at 0% 0%, color-mix(in srgb, var(--mk-tone) 16%, transparent), transparent 70%);
-  background: radial-gradient(in oklch 120% 70% at 0% 0%, color-mix(in oklch, var(--mk-tone) 16%, transparent), transparent 70%);
-  pointer-events: none;
-}
-
 .aq-fm-mk-outlook.is-ok { --mk-tone: var(--aq-leaf-400); }
 .aq-fm-mk-outlook.is-risk { --mk-tone: var(--aq-clay-500); }
 .aq-fm-mk-outlook.is-watch { --mk-tone: var(--aq-grain-300); }
@@ -117,7 +107,7 @@
   height: 100%;
   border-radius: 4px;
   background: var(--mk-bar);
-  transition: width 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: opacity var(--aq-dur-base) var(--aq-ease);
 }
 
 .aq-fm-mk-bar.is-supply,
@@ -300,9 +290,8 @@
 .aq-fm-mk-offer.is-selected {
   padding-inline: var(--aq-space-4);
   border-radius: var(--aq-radius-md);
-  border-top-color: transparent;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--aq-leaf-400) 18%, var(--aq-surface-card)), var(--aq-surface-card));
-  background: linear-gradient(in oklch 135deg, color-mix(in oklch, var(--aq-leaf-400) 18%, var(--aq-surface-card)), var(--aq-surface-card));
+  border: 1px solid color-mix(in srgb, var(--aq-leaf-500) 40%, var(--aq-border-default));
+  background: color-mix(in srgb, var(--aq-leaf-400) 14%, var(--aq-surface-card));
 }
 
 .aq-fm-mk-offer-actions {
@@ -412,8 +401,8 @@
 .aq-fm-mk-candidate > :nth-child(4) { grid-column: 2; grid-row: 1 / span 3; }
 
 .aq-fm-mk-candidate.is-selected {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--aq-leaf-400) 22%, var(--aq-surface-card)), var(--aq-surface-tile));
-  background: linear-gradient(in oklch 135deg, color-mix(in oklch, var(--aq-leaf-400) 22%, var(--aq-surface-card)), var(--aq-surface-tile));
+  border: 1px solid color-mix(in srgb, var(--aq-leaf-500) 40%, var(--aq-border-default));
+  background: color-mix(in srgb, var(--aq-leaf-400) 16%, var(--aq-surface-tile));
 }
 
 .aq-fm-pr-choices {
@@ -578,9 +567,9 @@
   gap: var(--aq-space-2);
   margin-bottom: var(--aq-space-4);
   padding: var(--aq-space-5);
+  border: 1px solid color-mix(in srgb, var(--aq-leaf-500) 35%, var(--aq-border-default));
   border-radius: var(--aq-radius-md);
-  background: linear-gradient(135deg, color-mix(in srgb, var(--aq-leaf-400) 22%, var(--aq-surface-card)), var(--aq-surface-tile));
-  background: linear-gradient(in oklch 135deg, color-mix(in oklch, var(--aq-leaf-400) 22%, var(--aq-surface-card)), var(--aq-surface-tile));
+  background: color-mix(in srgb, var(--aq-leaf-400) 14%, var(--aq-surface-tile));
 }
 
 .aq-fm-pr-card-label { margin: var(--aq-space-3) 0 0; font: 600 12px/1.3 var(--aq-font-sans); color: var(--aq-text-muted); }
@@ -721,7 +710,7 @@
 .aq-fm-ss-progress span {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, var(--aq-leaf-600), var(--aq-leaf-400));
+  background: var(--aq-leaf-500);
 }
 
 .aq-fm-ss-farmer + .aq-fm-ss-farmer { padding-top: var(--aq-space-3); border-top: 1px solid var(--aq-border-subtle); }
@@ -735,7 +724,8 @@
 }
 
 .aq-fm-mk-cue {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--aq-leaf-400) 16%, transparent), transparent 70%);
+  border-left: 3px solid var(--aq-leaf-500);
+  background: color-mix(in srgb, var(--aq-leaf-400) 10%, var(--aq-surface-card));
 }
 
 .aq-fm-wx-market { margin-top: var(--aq-space-3); }

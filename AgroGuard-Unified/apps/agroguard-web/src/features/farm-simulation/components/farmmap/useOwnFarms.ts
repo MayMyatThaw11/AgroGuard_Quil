@@ -119,16 +119,16 @@ export function useOwnFarms(engine: FarmMapEngine | null) {
 
   useEffect(() => {
     let alive = true;
-    let pending = false;
-    const controller = new AbortController();
+    let pollController: AbortController | null = null;
     const denied = (err: unknown) => err instanceof ApiError && [401,403,404].includes(err.status);
     const run = async () => {
-      if (pending) return;
-      pending = true;
+      pollController?.abort();
+      const controller = new AbortController();
+      pollController = controller;
       try {
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
         const { contracts } = await listContracts(signal);
-        if (!alive) return;
+        if (!alive || controller.signal.aborted) return;
         const valid = contracts.filter(c => c.valid);
         const scope = new Map(valid.map(c => [c.farm_id, c.seed !== false]));
         setFarms(previous => previous.filter(f => scope.get(f.id) === f.seed));
@@ -155,13 +155,13 @@ export function useOwnFarms(engine: FarmMapEngine | null) {
         };
         await Promise.all(Array.from({length: Math.min(4, valid.length)}, worker));
         for (const c of valid.slice(cursor)) failed.add(c.farm_id);
-        if (!alive) return;
+        if (!alive || controller.signal.aborted) return;
         setUnavailable(failed);
         setIncomplete(loaded.some(f => !f));
         setFarms(loaded.filter((f): f is OwnFarmLive => f !== null));
         setError(null);
       } catch (err) {
-        if (alive) {
+        if (alive && !controller.signal.aborted) {
           setUnavailable(denied(err) ? new Set() : null);
           setFarms([]);
           records.clear();
@@ -169,15 +169,15 @@ export function useOwnFarms(engine: FarmMapEngine | null) {
           setError(message(err));
         }
       } finally {
-        pending = false;
-        if (alive) setLoaded(true);
+        if (pollController === controller) pollController = null;
+        if (alive && !controller.signal.aborted) setLoaded(true);
       }
     };
     void run();
     const timer = window.setInterval(() => void run(), POLL_MS);
     return () => {
       alive = false;
-      controller.abort();
+      pollController?.abort();
       window.clearInterval(timer);
     };
   }, [tick]);
@@ -192,6 +192,6 @@ export function useOwnFarms(engine: FarmMapEngine | null) {
     reload();
   }, [reload]);
 
-  const offline = (id: string) => unavailable === null || unavailable.has(id);
+  const offline = useCallback((id: string) => unavailable === null || unavailable.has(id), [unavailable]);
   return { farms, error, reload, link, loaded, incomplete, offline };
 }

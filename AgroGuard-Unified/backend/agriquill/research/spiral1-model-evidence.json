@@ -1,0 +1,237 @@
+{
+  "asean_columns": [
+    "ph",
+    "rainfall",
+    "temperature",
+    "label",
+    "label_mm",
+    "scientific_name",
+    "category"
+  ],
+  "asean_labels": 49,
+  "asean_rows": 5880,
+  "asean_rows_per_label_range": [
+    120,
+    120
+  ],
+  "field_validation": "unavailable",
+  "files": {
+    "backend/agriquill/agriquill/ml_models/artifacts/crop_model.joblib": {
+      "bytes": 4598049,
+      "present": true,
+      "sha256": "8db22d2ac80524cc04f7bb370229560a92e5f3613b9ebbae170128f5f35f1832"
+    },
+    "backend/agriquill/agriquill/ml_models/artifacts/label_encoder.joblib": {
+      "bytes": 512,
+      "present": true,
+      "sha256": "614145f1d9b8ee39731f05fd532ffbb697385c860afcf223eecaeffaeab6fee7"
+    },
+    "backend/agriquill/agriquill/ml_models/data/township_agricultural_data.csv": {
+      "bytes": 103841,
+      "present": true,
+      "sha256": "5f88125e87f7ef66c7cc3b90a3cc2e5055bee14b5c31d55b64f0a6c2d7fac878"
+    },
+    "backend/agroguard/app/data/township_agricultural_data.csv": {
+      "bytes": 103841,
+      "present": true,
+      "sha256": "5f88125e87f7ef66c7cc3b90a3cc2e5055bee14b5c31d55b64f0a6c2d7fac878"
+    },
+    "backend/agroguard/app/ml/artifacts/asean_crop_gnb.joblib": {
+      "bytes": 18691,
+      "present": true,
+      "sha256": "a2a19d6ede5890e2d45c50b2f59c71687c2d6d90c1f77db372a6c0f868207845"
+    },
+    "backend/agroguard/app/ml/artifacts/crop_model.joblib": {
+      "bytes": 4598049,
+      "present": true,
+      "sha256": "8db22d2ac80524cc04f7bb370229560a92e5f3613b9ebbae170128f5f35f1832"
+    },
+    "backend/agroguard/app/ml/artifacts/disease_classes.json": {
+      "bytes": 269,
+      "present": true,
+      "sha256": "cb06c28a708338050d50420bac4dae26cb6ea7e862f3bcce03cfa8cbabc025c8"
+    },
+    "backend/agroguard/app/ml/artifacts/disease_model.pth": {
+      "bytes": 44808178,
+      "present": true,
+      "sha256": "96246e8cb143b97b91aab4e49113e898b09c77637f89e03064a383f24ac543a2"
+    },
+    "backend/agroguard/app/ml/artifacts/label_encoder.joblib": {
+      "bytes": 512,
+      "present": true,
+      "sha256": "614145f1d9b8ee39731f05fd532ffbb697385c860afcf223eecaeffaeab6fee7"
+    },
+    "backend/agroguard/app/ml/data/ASEAN_Top50_Crop_Rules_Cleaned.csv": {
+      "bytes": 6179,
+      "present": true,
+      "sha256": "45644ecd260eedd4cd61e90ba6a9c25119c522e85f3766f31b4197bcccf500de"
+    },
+    "backend/agroguard/app/ml/data/ASEAN_Top50_Crop_Training_Data_Verified.csv": {
+      "bytes": 453683,
+      "present": true,
+      "sha256": "bd7f6dd43cb7bd1ba56e36cb6d6157bc61f0dd9ec49b49a76053b75cb0c40b56"
+    },
+    "plant_disease_detection/app/ml/weights/gatekeeper.joblib": {
+      "bytes": 1738249,
+      "present": true,
+      "sha256": "21a54fbba60f6cd0f3986e0b75bf2e6e984e04f0ca41139f38e748955b637243"
+    },
+    "plant_disease_detection/trained_models/Group_1_Grains_Legumes_Oilseeds/best_model.pth": {
+      "bytes": 17117001,
+      "present": true,
+      "sha256": "3af3b8e6e0e6e0f917b496364063c063ba54ebff66a36bbea76694bf894a7383"
+    },
+    "plant_disease_detection/trained_models/Group_1_Grains_Legumes_Oilseeds/class_names.json": {
+      "bytes": 571,
+      "present": true,
+      "sha256": "4b3c64b7073888296e7221ebd915ac3133d8108bce573ec5fa4dc05446b7ff91"
+    },
+    "plant_disease_detection/trained_models/Group_1_Grains_Legumes_Oilseeds/model.onnx": {
+      "bytes": 16900627,
+      "present": true,
+      "sha256": "e970f28b8a734ce7e48fc1b78edfeefe6f2f8f54d7974e5fa714e4feb89a5f22"
+    },
+    "plant_disease_detection/trained_models/Group_2_Palms_Industrial_Trees/best_model.pth": {
+      "bytes": 17045257,
+      "present": true,
+      "sha256": "514b4f4640fc0c92becd00ebbfd67ea0eb60c3f138e3f8468aef5fb186dba631"
+    },
+    "plant_disease_detection/trained_models/Group_2_Palms_Industrial_Trees/class_names.json": {
+      "bytes": 171,
+      "present": true,
+      "sha256": "a3b17172923cbab37494ceef83a1d5fdb18d04dd64891a30ccbeaf757b64f96c"
+    },
+    "plant_disease_detection/trained_models/Group_2_Palms_Industrial_Trees/model.onnx": {
+      "bytes": 16828891,
+      "present": true,
+      "sha256": "0c6fd2cf2973133cc1ad8d8ca854d320782cd596a78a04d26867a122a21d2add"
+    },
+    "plant_disease_detection/trained_models/Group_3_Beverage_Sugar_Root_Crops/best_model.pth": {
+      "bytes": 17122121,
+      "present": true,
+      "sha256": "28f6e41a90014662f82b56ed80c5295b335e16a2cb63a6a3d38193a39ec54123"
+    },
+    "plant_disease_detection/trained_models/Group_3_Beverage_Sugar_Root_Crops/class_names.json": {
+      "bytes": 575,
+      "present": true,
+      "sha256": "9c9c72d42ac6b11c1e3dce143076e2fb30c087c98cce9b186458514446699c7c"
+    },
+    "plant_disease_detection/trained_models/Group_3_Beverage_Sugar_Root_Crops/model.onnx": {
+      "bytes": 16905751,
+      "present": true,
+      "sha256": "b3eee3d8caf5a83d17ab90d2a4ec5533270ec35319c9f8e632e5c5e308e85654"
+    },
+    "plant_disease_detection/trained_models/Group_4_Orchard_Tree_Fruits/best_model.pth": {
+      "bytes": 17122121,
+      "present": true,
+      "sha256": "1fa2e3a9e65fc0352403c765a9cbc87db9c3fff3acfc093e0fc984dc5f10aea2"
+    },
+    "plant_disease_detection/trained_models/Group_4_Orchard_Tree_Fruits/class_names.json": {
+      "bytes": 645,
+      "present": true,
+      "sha256": "8c6caf395e4ef31964f903e402a0443ebcf7ed57692da7315ee69a2ed9d78239"
+    },
+    "plant_disease_detection/trained_models/Group_4_Orchard_Tree_Fruits/model.onnx": {
+      "bytes": 16905751,
+      "present": true,
+      "sha256": "66a388d9b2626d0e7b143f7c4d670ffa5011485f95e4c8deedd69b3dc3bbcc14"
+    },
+    "plant_disease_detection/trained_models/Group_5_Vegetables_Vine_Fruits/best_model.pth": {
+      "bytes": 17106761,
+      "present": true,
+      "sha256": "bcddc175e5c0a55723138d36af102ddb4eed598fc11378f5207690025b039a45"
+    },
+    "plant_disease_detection/trained_models/Group_5_Vegetables_Vine_Fruits/class_names.json": {
+      "bytes": 559,
+      "present": true,
+      "sha256": "547b0878e66b786dde5bf5c2ca651cd622b279ca57da1528db8a3e5457dfcf9b"
+    },
+    "plant_disease_detection/trained_models/Group_5_Vegetables_Vine_Fruits/model.onnx": {
+      "bytes": 16890379,
+      "present": true,
+      "sha256": "7e7f80f228a65819adab22f8bc79b57759278df70631d097121006bc36cb273a"
+    }
+  },
+  "matches_generator_rule": 2000,
+  "regional": {
+    "input": {
+      "bytes": 192455,
+      "present": true,
+      "sha256": "c9ffc53699dd955955bff15425799b2fb279c70c8781a612a3d467edc868091c"
+    },
+    "splits": {
+      "2023-region_holdout": {
+        "mae_t_per_ha": {
+          "hybrid": 0.8627,
+          "last": 0.187,
+          "mean": 0.2522,
+          "mlp": 1.4181,
+          "ridge": 19.8015,
+          "xgb": 2.1896
+        },
+        "pairs": 43
+      },
+      "2023-temporal": {
+        "mae_t_per_ha": {
+          "hybrid": 0.7854,
+          "last": 0.411,
+          "mean": 0.4325,
+          "mlp": 1.1747,
+          "ridge": 19.5554,
+          "xgb": 2.0291
+        },
+        "pairs": 255
+      },
+      "2024-region_holdout": {
+        "mae_t_per_ha": {
+          "hybrid": 1.5965,
+          "last": 0.2937,
+          "mean": 0.3177,
+          "mlp": 3.1431,
+          "ridge": 1.0897,
+          "xgb": 0.408
+        },
+        "pairs": 29
+      },
+      "2024-temporal": {
+        "mae_t_per_ha": {
+          "hybrid": 0.3475,
+          "last": 0.2806,
+          "mean": 0.2953,
+          "mlp": 0.3403,
+          "ridge": 1.0378,
+          "xgb": 0.3901
+        },
+        "pairs": 175
+      }
+    }
+  },
+  "township_labels": 5,
+  "township_rows": 2000,
+  "vision": {
+    "backend/agroguard/app/ml/artifacts": {
+      "checks": "strict CPU load and finite zero-tensor output",
+      "outputs": 11
+    },
+    "plant_disease_detection/trained_models/Group_1_Grains_Legumes_Oilseeds": {
+      "checks": "strict CPU load and finite zero-tensor output",
+      "outputs": 20
+    },
+    "plant_disease_detection/trained_models/Group_2_Palms_Industrial_Trees": {
+      "checks": "strict CPU load and finite zero-tensor output",
+      "outputs": 6
+    },
+    "plant_disease_detection/trained_models/Group_3_Beverage_Sugar_Root_Crops": {
+      "checks": "strict CPU load and finite zero-tensor output",
+      "outputs": 21
+    },
+    "plant_disease_detection/trained_models/Group_4_Orchard_Tree_Fruits": {
+      "checks": "strict CPU load and finite zero-tensor output",
+      "outputs": 21
+    },
+    "plant_disease_detection/trained_models/Group_5_Vegetables_Vine_Fruits": {
+      "checks": "strict CPU load and finite zero-tensor output",
+      "outputs": 18
+    }
+  }
+}

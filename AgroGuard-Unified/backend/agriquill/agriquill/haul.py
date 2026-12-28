@@ -287,33 +287,37 @@ def trip(farmer: str, offer_id: str) -> dict[str, Any]:
 def confirm_delivery(
     buyer: str, offer_id: str, received_kg: Any, rejected_kg: Any, reason: str | None = None
 ) -> dict[str, Any]:
-    offer = _offer(offer_id)
-    if offer["buyer"] != buyer:
-        raise PermissionError("only the buyer on this offer can confirm its delivery")
-    if offer["status"] != "selected":
-        raise NotSelected("a delivery can be confirmed only for a selected offer")
-    try:
-        got, bad = int(received_kg), int(rejected_kg)
-    except (TypeError, ValueError) as exc:
-        raise ValueError("received_kg and rejected_kg must be whole numbers") from exc
-    if got < 0 or bad < 0 or got + bad > market.MAX_KG:
-        raise ValueError("received and rejected kg must be zero or more")
-
-    def close(old: dict[str, Any] | None) -> dict[str, Any]:
-        return {
-            **(old or offer),
+    with _STORE.transaction() as tx:
+        offer = tx.get(market.OFFER, offer_id)
+        if not offer:
+            raise KeyError("unknown offer")
+        if offer["buyer"] != buyer:
+            raise PermissionError("only the buyer on this offer can confirm its delivery")
+        if offer["status"] != "selected":
+            raise NotSelected("a delivery can be confirmed only for a selected offer")
+        try:
+            got, bad = int(received_kg), int(rejected_kg)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("received_kg and rejected_kg must be whole numbers") from exc
+        if any(
+            isinstance(v, bool) or (isinstance(v, float) and not v.is_integer())
+            for v in (received_kg, rejected_kg)
+        ):
+            raise ValueError("weights must be whole kg")
+        if got < 0 or bad < 0 or got + bad > offer["qty_kg"]:
+            raise ValueError("delivery kg must be nonnegative and within the selected quantity")
+        record = {
+            **offer,
             "status": "delivered",
             "received_kg": got,
             "rejected_kg": bad,
             "reason": (reason or "").strip()[:200] or None,
             "delivered_at": now_iso(),
         }
-
-    record, _ = _STORE.update(market.OFFER, offer_id, close, market.URL)
-    _STORE.update(
-        market.LISTING,
-        offer["listing_id"],
-        lambda old: {**old, "outcome": "sold" if got > 0 else "unsold"},
-        market.URL,
-    )
+        lot = tx.get(market.LISTING, offer["listing_id"])
+        if not lot:
+            raise KeyError("unknown listing")
+        tx.put(market.OFFER, offer_id, record, market.URL)
+        lot["outcome"] = "sold" if got > 0 or lot.get("outcome") == "sold" else "unsold"
+        tx.put(market.LISTING, lot["id"], lot, market.URL)
     return record

@@ -7,7 +7,7 @@ export const CanalFleetMatrix: React.FC = () => {
   const { selectTarget } = useFarmStore();
 
   return (
-    <div className="absolute bottom-3 right-3 z-10 bg-[#121915]/92 hover:bg-[#121915]/96 backdrop-blur-md border border-white/10 rounded-2xl p-3 shadow-2xl pointer-events-auto select-none w-80 text-xs transition-all font-sans">
+    <div className="absolute bottom-3 right-3 z-10 bg-[#121915]/92 hover:bg-[#121915]/96 backdrop-blur-md border border-white/10 rounded-2xl p-3 shadow-2xl pointer-events-auto select-none w-80 text-xs transition-colors font-sans">
       {/* Tab Switcher */}
       <div className="flex items-center justify-between border-b border-white/10 pb-2">
         <div className="flex items-center gap-1 bg-[#0c1410] border border-white/15 rounded-lg p-0.5">
@@ -52,9 +52,10 @@ export const CanalFleetMatrix: React.FC = () => {
       <div className="pt-2 space-y-1.5">
         {activeTab === 'canals' && (
           <>
-            <div 
+            <button
+              type="button"
               onClick={() => selectTarget({ kind: 'canal', id: 'canal_01' })}
-              className="flex items-center justify-between p-1.5 rounded-lg bg-black/30 hover:bg-white/5 border border-white/5 transition cursor-pointer"
+              className="w-full text-left flex items-center justify-between p-1.5 rounded-lg bg-black/30 hover:bg-white/5 border border-white/5 transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2">
                 <span className="text-[10px] font-mono text-emerald-400 font-bold">SL-01</span>
@@ -70,11 +71,12 @@ export const CanalFleetMatrix: React.FC = () => {
                 <span className="text-[10px] font-mono text-slate-400">2/4h</span>
                 <ChevronRight size={12} className="text-slate-500" />
               </div>
-            </div>
+            </button>
 
-            <div 
+            <button
+              type="button"
               onClick={() => selectTarget({ kind: 'canal', id: 'canal_02' })}
-              className="flex items-center justify-between p-1.5 rounded-lg bg-black/30 hover:bg-white/5 border border-white/5 transition cursor-pointer"
+              className="w-full text-left flex items-center justify-between p-1.5 rounded-lg bg-black/30 hover:bg-white/5 border border-white/5 transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2">
                 <span className="text-[10px] font-mono text-slate-400 font-bold">SL-02</span>
@@ -89,11 +91,12 @@ export const CanalFleetMatrix: React.FC = () => {
                 </span>
                 <ChevronRight size={12} className="text-slate-500" />
               </div>
-            </div>
+            </button>
 
-            <div 
+            <button
+              type="button"
               onClick={() => selectTarget({ kind: 'pond', id: 'pond_01' })}
-              className="flex items-center justify-between p-1.5 rounded-lg bg-black/30 hover:bg-white/5 border border-white/5 transition cursor-pointer"
+              className="w-full text-left flex items-center justify-between p-1.5 rounded-lg bg-black/30 hover:bg-white/5 border border-white/5 transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2">
                 <span className="text-[10px] font-mono text-sky-400 font-bold">POND</span>
@@ -108,15 +111,16 @@ export const CanalFleetMatrix: React.FC = () => {
                 </span>
                 <ChevronRight size={12} className="text-slate-500" />
               </div>
-            </div>
+            </button>
           </>
         )}
 
         {activeTab === 'fleet' && (
           <>
-            <div 
+            <button
+              type="button"
               onClick={() => selectTarget({ kind: 'robot', id: 'drone_01' })}
-              className="flex items-center justify-between p-1.5 rounded-lg bg-black/30 hover:bg-white/5 border border-white/5 transition cursor-pointer"
+              className="w-full text-left flex items-center justify-between p-1.5 rounded-lg bg-black/30 hover:bg-white/5 border border-white/5 transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2">
                 <Plane size={14} className="text-cyan-400" />
@@ -132,11 +136,12 @@ export const CanalFleetMatrix: React.FC = () => {
                 <span className="text-[10px] font-mono text-slate-400">2 min</span>
                 <ChevronRight size={12} className="text-slate-500" />
               </div>
-            </div>
+            </button>
 
-            <div 
+            <button
+              type="button"
               onClick={() => selectTarget({ kind: 'robot', id: 'rover_01' })}
-              className="flex items-center justify-between p-1.5 rounded-lg bg-black/30 hover:bg-white/5 border border-white/5 transition cursor-pointer"
+              className="w-full text-left flex items-center justify-between p-1.5 rounded-lg bg-black/30 hover:bg-white/5 border border-white/5 transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2">
                 <Droplets size={14} className="text-amber-400" />
@@ -151,7 +156,7 @@ export const CanalFleetMatrix: React.FC = () => {
                 </span>
                 <ChevronRight size={12} className="text-slate-500" />
               </div>
-            </div>
+            </button>
           </>
         )}
 

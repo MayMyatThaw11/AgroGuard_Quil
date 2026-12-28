@@ -1,6 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, ChevronDown, ChevronUp, Navigation, Plus } from 'lucide-react';
 import { buyerKind as savedBuyerKind } from '../../../../lib/account.js';
+import { activeSession } from '../../lib/session.ts';
+import { ApiError } from '../../lib/apiError.ts';
 import type { RouteStop } from '../../lib/farmmap/engine/engineTypes.ts';
 import {
   getOutlook,
@@ -18,7 +20,7 @@ import {
   type Produce,
 } from '../../lib/farmmap/market.ts';
 import { farmerRecordText } from '../../lib/farmmap/seasonMatch.ts';
-import { activeLocale, useT, type Key } from '../../lib/i18n.ts';
+import { activeLocale, useLang, useT, type Key } from '../../lib/i18n.ts';
 import { AqButton } from '../aq/aqPrimitives.tsx';
 import { CandidateTransport } from './CandidateTransport.tsx';
 import { CoopFarmers } from './CoopFarmers.tsx';
@@ -39,20 +41,36 @@ const day = (iso: string | null) => (iso ? new Date(`${iso}T00:00:00`).toLocaleD
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 
-const Candidates: React.FC<{ order: MyPreorder; place: BuyerPlace; onDirections: (from: RouteStop, to: RouteStop) => void }> = ({ order, place, onDirections }) => {
+const Candidates: React.FC<{ order: MyPreorder; place?: BuyerPlace; onDirections: (from: RouteStop, to: RouteStop) => void }> = ({ order, place, onDirections }) => {
   const t = useT();
+  const my = useLang() === 'my';
   const weight = useWeight();
   const [rows, setRows] = useState<Candidate[] | null>(null);
   const [error, setError] = useState('');
+  const offersAbort = useRef<AbortController | null>(null);
   const load = useCallback(() => {
-    preorderOffers(order.id).then(setRows, (e) => setError(message(e)));
+    offersAbort.current?.abort();
+    const ac = new AbortController();
+    offersAbort.current = ac;
+    preorderOffers(order.id).then(
+      (next) => {
+        if (!ac.signal.aborted) setRows(next);
+      },
+      (e) => {
+        if (!ac.signal.aborted) setError(message(e));
+      },
+    );
   }, [order.id]);
-  useEffect(load, [load]);
-  if (error) return <p className="aq-fm-mk-error" role="alert">{t('farmMap.market.error', { error })}</p>;
+  useEffect(() => {
+    load();
+    return () => offersAbort.current?.abort();
+  }, [load]);
+  if (error && rows === null) return <p className="aq-fm-mk-error" role="alert">{t('farmMap.market.error', { error })}</p>;
   if (rows === null) return <p className="aq-fm-mk-quiet">…</p>;
-  if (!rows.length) return <p className="aq-fm-mk-quiet">{t('farmMap.buyer.noOffers')}</p>;
+  if (!rows.length && !error) return <p className="aq-fm-mk-quiet">{t('farmMap.buyer.noOffers')}</p>;
   return (
     <div className="aq-fm-mk-candidates" role="table" aria-label={t('farmMap.buyer.candidates')}>
+      {error ? <p className="aq-fm-mk-error" role="alert">{t('farmMap.market.error', { error })}</p> : null}
       {sortByLanded(rows).map((row) => (
         <div key={row.id} className="aq-fm-mk-cand">
           <div role="row" className={`aq-fm-mk-candidate ${row.status !== 'candidate' ? 'is-selected' : ''}`}>
@@ -62,13 +80,29 @@ const Candidates: React.FC<{ order: MyPreorder; place: BuyerPlace; onDirections:
             {row.reliability ? <span role="cell" className="aq-fm-mk-quiet">{farmerRecordText(row.reliability, t)}</span> : null}
             <span role="cell">
               {row.status !== 'candidate' ? (
-                row.status === 'selected' && row.farm_lat !== undefined && row.farm_lon !== undefined ? (
+                row.status === 'selected' && place && row.farm_lat !== undefined && row.farm_lon !== undefined ? (
                   <AqButton variant="primary" onClick={() => onDirections({ id: 'buyer', label: place.town, lat: place.lat, lon: place.lon }, { id: row.id, label: row.farmer_name ?? row.farm_town ?? '', lat: row.farm_lat as number, lon: row.farm_lon as number })}>
                     <Navigation size={14} aria-hidden="true" />{t('farmMap.market.directions')}
                   </AqButton>
                 ) : null
+              ) : row.selectable === false ? (
+                <span className="flex flex-wrap items-center gap-2">
+                  <AqButton disabled>
+                    <CheckCircle2 size={14} aria-hidden="true" />{t('farmMap.buyer.select')}
+                  </AqButton>
+                  <span className="aq-fm-mk-quiet">
+                    {my ? 'ပမာဏအပြည့် မရနိုင်ပါ' : 'Full amount unavailable'}
+                  </span>
+                  <AqButton onClick={load}>{my ? 'ပြန်စစ်ရန်' : 'Refresh'}</AqButton>
+                </span>
               ) : (
-                <AqButton onClick={() => void selectOffer(order.id, row.id).then(load, (e) => setError(message(e)))}>
+                <AqButton onClick={() => {
+                  setError('');
+                  void selectOffer(order.id, row.id).then(load, (e) => {
+                    setError(message(e));
+                    if (e instanceof ApiError && e.status === 409) load();
+                  });
+                }}>
                   <CheckCircle2 size={14} aria-hidden="true" />{t('farmMap.buyer.select')}
                 </AqButton>
               )}
@@ -85,15 +119,15 @@ const SupplyChart: React.FC<{ town: string; on: string; onPick: (p: Produce) => 
   const t = useT();
   const [rows, setRows] = useState<Outlook[] | null>(null);
   useEffect(() => {
-    let live = true;
+    const ac = new AbortController();
     setRows(null);
     void Promise.allSettled(PRODUCE.map((p) => getOutlook(town, p, on))).then((all) => {
-      if (!live) return;
+      if (ac.signal.aborted) return;
       const found = all.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
       setRows(found.filter((o) => o.supply_kg > 0 || o.demand_kg > 0).sort((a, b) => b.supply_kg - a.supply_kg));
     });
     return () => {
-      live = false;
+      ac.abort();
     };
   }, [town, on]);
   const max = Math.max(0, ...(rows ?? []).flatMap((o) => [o.supply_kg, o.demand_kg]));
@@ -121,15 +155,21 @@ const SupplyChart: React.FC<{ town: string; on: string; onPick: (p: Produce) => 
   );
 };
 
-export const BuyerBoard: React.FC<{ place: BuyerPlace; onDirections: (from: RouteStop, to: RouteStop) => void }> = ({ place, onDirections }) => {
+export const BuyerBoard: React.FC<{
+  place?: BuyerPlace;
+  onDirections: (from: RouteStop, to: RouteStop) => void;
+  onRequestLocation?: () => void;
+}> = ({ place, onDirections, onRequestLocation }) => {
   const t = useT();
+  const my = useLang() === 'my';
   const weight = useWeight();
-  const kind = savedBuyerKind() ?? 'cooperative';
+  const session = activeSession();
+  const kind = session?.workspace === 'buyer' ? session.buyer_kind ?? '' : savedBuyerKind() ?? 'cooperative';
   const [open, setOpen] = useState(false);
   const [produce, setProduce] = useState<Produce>('tomato');
   const [kg, setKg] = useState(() => (kgStep(kind) === 1 ? 10 : 1000));
   const [needed, setNeeded] = useState(() => inDays(21));
-  const [town, setTown] = useState(place.town);
+  const [town, setTown] = useState(place?.town ?? '');
   const [price, setPrice] = useState('');
   const [orders, setOrders] = useState<MyPreorder[]>([]);
   const [outlook, setOutlook] = useState<Outlook | null>(null);
@@ -138,20 +178,48 @@ export const BuyerBoard: React.FC<{ place: BuyerPlace; onDirections: (from: Rout
   const [error, setError] = useState('');
   const [registering, setRegistering] = useState(false);
 
+  const ordersAbort = useRef<AbortController | null>(null);
   const loadOrders = useCallback(() => {
-    myPreorders().then(setOrders, (e) => setError(message(e)));
+    ordersAbort.current?.abort();
+    const ac = new AbortController();
+    ordersAbort.current = ac;
+    myPreorders().then(
+      (next) => {
+        if (!ac.signal.aborted) setOrders(next);
+      },
+      (e) => {
+        if (!ac.signal.aborted) setError(message(e));
+      },
+    );
   }, []);
-  useEffect(loadOrders, [loadOrders]);
-  useEffect(() => setTown(place.town), [place.town]);
   useEffect(() => {
-    let live = true;
-    getOutlook(town, produce, needed).then((o) => live && setOutlook(o), () => live && setOutlook(null));
+    loadOrders();
+    return () => ordersAbort.current?.abort();
+  }, [loadOrders]);
+  useEffect(() => {
+    if (place?.town) setTown(place.town);
+  }, [place?.town]);
+  useEffect(() => {
+    if (!place) {
+      setOutlook(null);
+      return undefined;
+    }
+    const ac = new AbortController();
+    getOutlook(town, produce, needed).then(
+      (o) => {
+        if (!ac.signal.aborted) setOutlook(o);
+      },
+      () => {
+        if (!ac.signal.aborted) setOutlook(null);
+      },
+    );
     return () => {
-      live = false;
+      ac.abort();
     };
-  }, [town, produce, needed]);
+  }, [place, town, produce, needed]);
 
   const post = async () => {
+    if (!place) return;
     setError('');
     try {
       await postPreorder({ produce, qty_kg: kg, needed_by: needed, town, lat: place.lat, lon: place.lon, ...(price ? { price_offer_mmk_kg: Number(price) } : {}) });
@@ -163,7 +231,7 @@ export const BuyerBoard: React.FC<{ place: BuyerPlace; onDirections: (from: Rout
     }
   };
 
-  const farmers = kind === 'cooperative' ? <CoopFarmers by={kind} point={{ lat: place.lat, lon: place.lon }} onRegistering={setRegistering} /> : null;
+  const farmers = place && kind === 'cooperative' ? <CoopFarmers by={kind} point={{ lat: place.lat, lon: place.lon }} onRegistering={setRegistering} /> : null;
 
   return (
     <div className="aq-fm-mk" data-ui-panel="buyer">
@@ -171,12 +239,21 @@ export const BuyerBoard: React.FC<{ place: BuyerPlace; onDirections: (from: Rout
         <>
           <DetailSection className="is-head">
             <h2 className="aq-title">{t('farmMap.buyer.title')}</h2>
-            <p className="aq-meta">{t(kindKey(kind))}, {place.town}</p>
-            <AqButton variant="primary" large onClick={() => setOpen((v) => !v)}><Plus size={15} aria-hidden="true" />{t('farmMap.buyer.post')}</AqButton>
+            {place ? (
+              <>
+                <p className="aq-meta">{kind ? t(kindKey(kind)) + ', ' : ''}{place.town}</p>
+                <AqButton variant="primary" large onClick={() => setOpen((v) => !v)}><Plus size={15} aria-hidden="true" />{t('farmMap.buyer.post')}</AqButton>
+              </>
+            ) : onRequestLocation ? (
+              <AqButton variant="primary" large onClick={onRequestLocation}>
+                <Plus size={15} aria-hidden="true" />
+                {my ? 'အော်ဒါအသစ်တင်ရန် နေရာသတ်မှတ်ပါ' : 'Set delivery location to post'}
+              </AqButton>
+            ) : null}
             {flash ? <p className="aq-fm-mk-flash" role="status">{flash}</p> : null}
           </DetailSection>
 
-          {open ? (
+          {place && open ? (
             <DetailSection className="aq-fm-mk-form">
               <div className="aq-fm-mk-fields">
                 <label>
@@ -208,7 +285,7 @@ export const BuyerBoard: React.FC<{ place: BuyerPlace; onDirections: (from: Rout
 
           {open && outlook ? <TownOutlook outlook={outlook} produceWord={t(produceKey(produce))} /> : null}
 
-          {!open ? <SupplyChart town={place.town} on={needed} onPick={(p) => { setProduce(p); setOpen(true); }} /> : null}
+          {place && !open ? <SupplyChart town={place.town} on={needed} onPick={(p) => { setProduce(p); setOpen(true); }} /> : null}
 
           <DetailSection>
             <p className="aq-fm-mk-subhead">{t('farmMap.buyer.mine')}</p>
@@ -227,7 +304,7 @@ export const BuyerBoard: React.FC<{ place: BuyerPlace; onDirections: (from: Rout
               </div>
             ))}</MoreRows>
           </DetailSection>
-          <SeasonOrdersBuyer place={place} />
+          {place ? <SeasonOrdersBuyer place={place} /> : null}
         </>
       )}
       {farmers}

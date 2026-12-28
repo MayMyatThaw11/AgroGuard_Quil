@@ -341,8 +341,8 @@ export function Hybrid({ context, benchmark, onBrowse }: Props) {
       <h3>{t('Prices and costs · MMK', 'ဈေးနှုန်းနှင့် ကုန်ကျစရိတ် · ကျပ်')}</h3>
       <p>
         {t(
-          'Whole interval. Blank means unknown. Enter 0 only if free. Same rice budget in both options. Capital excluded.',
-          'ကာလတစ်ခုလုံး။ မသိပါက ကွက်လပ်ထားပါ။ စပါးစရိတ်တူသည်။ အရင်းအနှီး မပါ။',
+          'Whole interval partial budget. Blank means unknown. Enter 0 only if free. Same rice budget in both options. Excludes amortized capital, pond/dyke earthworks, depreciation, and unpaid family labor unless entered below.',
+          'ကာလတစ်ခုလုံး တစ်စိတ်တစ်ပိုင်း ဘတ်ဂျက်။ မသိပါက ကွက်လပ်ထားပါ။ စပါးစရိတ်တူသည်။ မြေတူး/ကန်သင်းဖို့စရိတ်၊ အရင်းအနှီးနှင့် အိမ်သားလုပ်အားခ မပါ။',
         )}
       </p>
       <fieldset>
@@ -366,7 +366,7 @@ export function Hybrid({ context, benchmark, onBrowse }: Props) {
       </button>
       {error && <p role="alert">{error}</p>}
       {result && (
-        <section role="status">
+        <section role="status" className="tabular-nums">
           <strong>
             {t('Margin change', 'အမြတ်ပြောင်းလဲမှု')} · {format(result.difference_mmk)} MMK
           </strong>

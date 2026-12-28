@@ -151,9 +151,14 @@ export const App: React.FC = () => {
   // Load real commits from the backend append-only ledger when reachable;
   // leave the ledger view empty rather than fabricating entries.
   useEffect(() => {
-    fetch('/api/v1/agriquill/ledger')
-      .then(r => (r.ok ? r.json() : null))
+    const ac = new AbortController();
+    fetch('/api/v1/agriquill/ledger', { signal: ac.signal })
+      .then(r => {
+        if (r.status === 401 || r.status === 403 || !r.ok) return null;
+        return r.json();
+      })
       .then(body => {
+        if (ac.signal.aborted) return;
         if (body && Array.isArray(body.entries)) {
           interface RawLedgerItem {
             hash?: string;
@@ -171,7 +176,10 @@ export const App: React.FC = () => {
           })));
         }
       })
-      .catch(() => setDataFreshness('ledger offline — showing empty ledger'));
+      .catch(() => {
+        if (!ac.signal.aborted) setDataFreshness('ledger offline — showing empty ledger');
+      });
+    return () => ac.abort();
   }, []);
 
   // Replay metrics come from one shared derivation so the canvas, dock and
@@ -474,7 +482,7 @@ export const App: React.FC = () => {
           <button
             type="button"
             onClick={() => setActivityBarOpen(true)}
-            className="absolute left-0 top-1/2 -translate-y-1/2 z-40 px-1 py-3 rounded-r-md bg-[var(--surface-raised)] border border-l-0 border-[var(--border-default)] shadow-lg text-[var(--text-tertiary)] hover:text-[var(--accent)] hover:bg-[var(--surface-hover)] transition-all duration-200"
+            className="absolute left-0 top-1/2 -translate-y-1/2 z-40 px-1 py-3 rounded-r-md bg-[var(--surface-raised)] border border-l-0 border-[var(--border-default)] shadow-lg text-[var(--text-tertiary)] hover:text-[var(--accent)] hover:bg-[var(--surface-hover)] transition-colors duration-200"
             title="Expand Activity Bar Rail (⌘⌥B)"
             aria-label="Expand Activity Bar Rail"
           >

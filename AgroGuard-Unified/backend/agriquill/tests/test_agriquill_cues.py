@@ -130,7 +130,7 @@ def delivered(producer_id: str, kg: int, price: int, received: int) -> None:
         {
             "produce": "tomato",
             "qty_kg": kg,
-            "ready_on": utc_today().isoformat(),
+            "ready_on": (utc_today() - timedelta(days=len(market.listings()))).isoformat(),
             "town": "Hmawbi",
             "lat": HMAWBI[0],
             "lon": HMAWBI[1],

@@ -1,4 +1,6 @@
 import { resolve } from 'node:path'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import { farmSimulationMockApi, farmSimulationProxy } from './vite.farm-simulation.js'
 
@@ -11,8 +13,39 @@ import { farmSimulationMockApi, farmSimulationProxy } from './vite.farm-simulati
 const API_TARGET = process.env.AGROGUARD_API_TARGET || 'http://localhost:8000'
 const DISEASE_API_TARGET = process.env.AGROGUARD_DISEASE_API_TARGET || 'http://localhost:8001'
 
+function fieldShell() {
+  return {
+    name: 'farm-field-shell',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_, bundle) {
+      const files = new Set()
+      const collect = chunk => {
+        if (!chunk || chunk.type !== 'chunk' || files.has('/' + chunk.fileName)) return
+        files.add('/' + chunk.fileName)
+        for (const css of chunk.viteMetadata?.importedCss ?? []) files.add('/' + css)
+        for (const dep of chunk.imports) collect(bundle[dep])
+      }
+      const chunks = Object.values(bundle).filter(item => item.type === 'chunk')
+      const entry = chunks.find(chunk => chunk.isEntry && chunk.name === 'farmsim')
+      const field = chunks.find(chunk => chunk.facadeModuleId?.endsWith('/field/FieldApp.tsx'))
+      if (!entry || !field) throw new Error('Missing field shell entry')
+      collect(entry)
+      collect(field)
+      const worker = readFileSync(resolve(import.meta.dirname, 'farmsim/field-worker.js'), 'utf8')
+      const index = readFileSync(resolve(import.meta.dirname, 'farmsim/index.html'), 'utf8')
+      const version = createHash('sha256').update([...files].join('|') + worker + index).digest('hex')
+      this.emitFile({
+        type: 'asset',
+        fileName: 'farmsim/sw.js',
+        source: 'const shell = ' + JSON.stringify({version, files: [...files]}) + ';\n' + worker,
+      })
+    },
+  }
+}
+
 export default {
-  plugins: [react(), farmSimulationMockApi()],
+  plugins: [react(), farmSimulationMockApi(), fieldShell()],
   server: {
     proxy: {
       // Farm Simulation rules first: they are more specific than '/api'.

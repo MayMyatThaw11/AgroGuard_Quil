@@ -74,9 +74,155 @@ def denied(response, farm_id: str) -> bool:
     return response.status_code == 403 and farm_id in response.json()["detail"]
 
 
+def test_it_assignment_revision_and_revocation_fence():
+    settings = get_settings()
+    settings.users = SecretStr(
+        "Admin:admin-code:it,manager; Ann:code-a:farmer:farm_a; Ben:code-b:buyer"
+    )
+    directory = f"{BASE}/admin/assignments"
+    for actor in (ANN, BEN, {}):
+        assert client.get(directory, headers=actor).status_code in {401, 403}
+    [account] = client.get(directory, headers=ADMIN).json()["accounts"]
+    assert account["name"] == "Ann" and account["revision"] == 1
+    url = directory + "/" + account["account"]
+
+    def change(farm, revision, reason="reviewed", actor=ADMIN):
+        return client.put(
+            url,
+            headers=actor,
+            json={"expected_revision": revision, "farm_id": farm, "reason": reason},
+        )
+
+    assert change(B, 1, actor=BEN).status_code == 403
+    assert change(B, 1, actor=ANN).status_code == 403
+    assert change(B, 1, " ").status_code == 422
+    assert change(DEMO, 1).status_code == 422
+    assert change("missing", 1).status_code == 422
+    assert change(None, 1).json()["revision"] == 2
+    assert client.get(f"{BASE}/auth/me", headers=ANN).json()["workspace"] == "unassigned"
+    assert change(B, 1).status_code == 409
+    assert change(B, 2).json()["revision"] == 3
+    store.close_all()
+    assert client.get(f"{BASE}/auth/me", headers=ANN).json()["farms"] == [B]
+    assert change(A, 3).json()["revision"] == 4
+
+    def stamp(v):
+        return {**ANN, "X-AgriQuill-Assignment": f"{account['account']}@{v}"}
+
+    reading = {
+        "device_id": "farm_a-F-01-tube",
+        "reporter": "Ann",
+        "submission_id": "field-1",
+        "observed_at": datetime.now(UTC).isoformat(),
+        "values": {"water_depth_cm": 7},
+    }
+
+    def submit(headers):
+        return client.post(f"{BASE}/telemetry/readings", headers=headers, json=reading)
+
+    for stale in (ANN, stamp(1), stamp(3)):
+        assert submit(stale).status_code == 403
+    assert not telemetry.series(reading["device_id"], "water_depth_cm")
+    receipt = submit(stamp(4)).json()
+    assert receipt["assignment_revision"] == 4
+    assert submit(stamp(4)).json() == receipt
+    history = client.get(url + "/history", headers=ADMIN).json()["changes"]
+    assert [e["revision"] for e in history] == [4, 3, 2, 1]
+    assert history[0]["actor"] == "code:Admin" and history[0]["reason"] == "reviewed"
+    assert history[0]["previous"] == B and history[0]["farm"] == A
+    settings.users = SecretStr("Admin:admin-code:it,manager")
+    assert client.get(directory, headers=ADMIN).json()["accounts"] == []
+    settings.users = SecretStr("Admin:admin-code:it,manager; Ann:code-a:farmer:farm_a")
+    assert submit(stamp(1)).status_code == 403
+    assert client.get(f"{BASE}/auth/me", headers=ANN).json()["account"] != account["account"]
+
+
+def test_ambiguous_credentials_and_public_only_assignments_do_not_open_private_workspaces():
+    settings = get_settings()
+    for users in (
+        "Ann:code-a:farmer:farm_a;ANN:code-b:farmer:farm_b",
+        "Ann:code-a:farmer:farm_a;Ben:code-a:it",
+    ):
+        settings.users = SecretStr(users)
+        assert client.get(f"{BASE}/auth/me", headers=ANN).status_code == 503
+    settings.users = SecretStr("Ann:code-a:farmer:" + DEMO)
+    assert client.get(f"{BASE}/auth/me", headers=ANN).json()["workspace"] == "unassigned"
+    assert client.get(f"{BASE}/contracts/{DEMO}/capture", headers=ANN).status_code == 403
+
+
+def test_named_buyer_has_only_procurement_access(monkeypatch):
+    settings = get_settings()
+    settings.users = SecretStr("Ben:code-b:buyer")
+    monkeypatch.setattr(settings, "farm_market_enabled", True)
+    base = f"{BASE}/market"
+    for resource in (
+        "status",
+        "producers/plan",
+        "producers/mine",
+        "plant-ideas",
+        "preorders",
+        "signals",
+    ):
+        assert client.get(f"{base}/{resource}", headers=BEN).status_code == 403
+    assert (
+        client.post(f"{base}/producers", headers=BEN, json={"on_behalf": True}).status_code == 403
+    )
+    assert client.get(f"{base}/preorders/mine", headers=BEN).json() == []
+    order = {
+        "produce": "rice",
+        "town": "Hmawbi",
+        "qty_kg": 500,
+        "needed_by": "2027-02-01",
+        "lat": 17.1,
+        "lon": 96.05,
+    }
+    created = client.post(f"{base}/preorders", headers=BEN, json=order)
+    assert created.status_code == 201
+    [visible] = client.get(f"{base}/preorders/mine", headers=BEN).json()
+    assert visible["id"] == created.json()["id"]
+    assert visible["buyer_kind"] == "bulk"
+
+
 def test_auth_me_lists_the_farms_of_the_code():
     assert client.get(f"{BASE}/auth/me", headers=ANN).json()["farms"] == [A]
     assert client.get(f"{BASE}/auth/me", headers=ADMIN).json()["farms"] is None
+
+
+def test_field_workspace_is_assigned_by_server_and_public_demo_is_excluded():
+    get_settings().users = SecretStr(
+        "Admin:admin-code:it,manager; Ann:code-a:farmer:farm_a; Ben:code-b:buyer"
+    )
+    ann = client.get(f"{BASE}/auth/me", headers=ANN).json()
+    assert ann["workspace"] == "farmer" and ann["farms"] == [A]
+    assert client.get(f"{BASE}/auth/me", headers=ADMIN).json()["workspace"] == "it"
+    assert client.get(f"{BASE}/auth/me", headers=BEN).json()["workspace"] == "buyer"
+    assert client.get(f"{BASE}/contracts/{A}/monitoring", headers=ANN).status_code == 200
+    for farm in (B, DEMO):
+        assert client.get(f"{BASE}/contracts/{farm}/monitoring", headers=ANN).status_code == 403
+    for actor in (ANN, BEN):
+        for route in ("contracts", "regions", "fleet", "jobs", "ledger"):
+            assert client.get(f"{BASE}/{route}", headers=actor).status_code == 403
+    get_settings().users = SecretStr("Ann:code-a:farmer:*")
+    assert client.get(f"{BASE}/auth/me", headers=ANN).json()["workspace"] == "unassigned"
+    assert client.get(f"{BASE}/contracts/{A}/monitoring", headers=ANN).status_code == 403
+
+
+def test_capture_does_not_depend_on_weather_or_allow_cross_farm_access():
+    get_settings().users = SecretStr("Ann:code-a:farmer:farm_a; Ben:code-b:buyer")
+    url = f"{BASE}/contracts/{A}/capture"
+    assert client.get(url, headers=ANN).json() == {
+        "farm_id": A,
+        "plots": [{"id": "F-01", "device_id": "farm_a-F-01-tube"}],
+    }
+    assert client.get(url, headers=BEN).status_code == 403
+    assert client.get(f"{BASE}/contracts/{B}/capture", headers=ANN).status_code == 403
+    assert client.get(f"{BASE}/contracts/{A}/summary", headers=ANN).status_code == 403
+    get_settings().users = SecretStr("Ann:code-a:farmer:farm_b")
+    assert client.get(url, headers=ANN).status_code == 403
+    get_settings().users = SecretStr("Ann:code-a:farmer:farm_a,farm_b")
+    assert client.get(url, headers=ANN).status_code == 403
+    get_settings().users = SecretStr("Ben:code-b:buyer")
+    assert client.get(url, headers=ANN).status_code == 401
 
 
 def test_star_or_missing_farm_list_means_every_farm():
@@ -140,6 +286,13 @@ def test_lists_only_show_visible_farms():
     assert {r["farm_id"] for r in rows} == {A}
     everyone = client.get(f"{BASE}/contracts", headers=ADMIN).json()["contracts"]
     assert {A, B, DEMO} <= {c["farm_id"] for c in everyone}
+
+
+def test_private_ledger_is_not_probed_before_sign_in(monkeypatch):
+    monkeypatch.setattr(get_settings(), "public_farms", "")
+    response = client.get(f"{BASE}/ledger")
+    assert response.status_code == 401
+    assert "head" not in response.json() and "entries" not in response.json()
 
 
 def test_ledger_is_filtered_but_verified_over_the_whole_chain():

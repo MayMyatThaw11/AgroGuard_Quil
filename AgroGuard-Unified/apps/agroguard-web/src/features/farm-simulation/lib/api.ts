@@ -14,6 +14,12 @@ import { planToken } from './quota.ts';
 import type { DailyWeather } from './signinField.ts';
 
 const BASE = (import.meta.env?.VITE_API_BASE ?? '').replace(/\/$/, '');
+let assignment: string | undefined;
+
+export function setAssignment(account?:string|null, revision?:number) {
+  assignment = account && revision ? account + '@' + revision : undefined;
+}
+
 const ACCESS_CODE_KEY = 'agriquill.accessCode';
 
 export function accessCode(): string {
@@ -64,6 +70,7 @@ async function send(path: string, init?: RequestInit): Promise<Response> {
       ...(code ? { 'x-agriquill-write-token': code } : {}),
       ...(planToken() ? { authorization: `Bearer ${planToken()}` } : {}),
       ...(producerToken() ? { 'x-agriquill-producer-token': producerToken() } : {}),
+      ...(assignment && !path.endsWith('/auth/me') ? {'x-agriquill-assignment':assignment}:{}),
       ...(init?.headers ?? {}),
     },
   });
@@ -100,16 +107,22 @@ export async function backendHealthy(): Promise<boolean> {
 }
 
 export interface AuthMe {
+  buyer_kind?: string | null;
+  assignment_revision?:number;
+  account?: string | null;
+  workspace?: 'it' | 'training' | 'farmer' | 'buyer' | 'unassigned';
   name: string | null;
   roles: string[];
   sign_in_required: boolean;
   farms?: string[] | null;
 }
 
-export async function getAuthMe(code?: string): Promise<AuthMe> {
+export async function getAuthMe(code?: string, signal?: AbortSignal): Promise<AuthMe> {
+  const deadline = AbortSignal.timeout(12000);
   return request<AuthMe>(
     '/api/v1/agriquill/auth/me',
-    code === undefined ? undefined : { headers: { 'x-agriquill-write-token': code } }
+    { signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
+      ...(code === undefined ? {} : { headers: { 'x-agriquill-write-token': code } }) }
   );
 }
 
@@ -370,6 +383,8 @@ export async function decideProposal(proposalId: string, decision: 'approved' | 
 }
 
 export interface ReadingRequest {
+  submission_id?: string;
+  photo_pending?: boolean;
   device_id: string;
   observed_at: string;
   values: Record<string, number>;
@@ -723,10 +738,24 @@ export async function getFarmCheck(farmId: string) {
   return request<FarmCheck>(`/api/v1/agriquill/contracts/${encodeURIComponent(farmId)}/check`);
 }
 
-export async function postReading(body: ReadingRequest) {
-  return request<{ stored: unknown[]; rejected: { field: string; reason: string }[] }>(
-    '/api/v1/agriquill/telemetry/readings',
-    { method: 'POST', body: JSON.stringify(body) }
+export async function putPhotoChunk(submission:string,device:string,bytes:Uint8Array<ArrayBuffer>,digest:string,offset:number){
+  return request<{next_offset?:number; submission_id:string; assignment_revision:number; device_id:string;
+    evidence?:string; photo_pending:boolean}>('/api/v1/agriquill/telemetry/readings/photo',{
+    method:'PUT',
+    signal:AbortSignal.timeout(90000),
+    headers:{
+      'content-type':'application/octet-stream',
+      'X-Submission':submission,'X-Device':device,'X-Digest':digest,
+      'X-Photo-Size':String(bytes.length),'X-Photo-Offset':String(offset),
+    },
+    body:bytes.slice(offset,offset+256*1024)
+  });
+}
+
+export async function postReading(body: ReadingRequest, photo = false) {
+  return request<{ assignment_revision?:number; submission_id?: string; device_id: string; photo_pending?: boolean; evidence?: string; stored: {metric: string; value: number}[]; rejected: { field: string; reason: string }[] }>(
+    '/api/v1/agriquill/telemetry/readings' + (photo ? '/photo' : ''),
+    { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(photo ? 90000 : 15000) }
   );
 }
 

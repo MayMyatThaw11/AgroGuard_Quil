@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FarmMapEngine, Filters, MapView } from '../../lib/farmmap/engine/engineTypes.ts';
 import type { LayerFlags } from '../../lib/farmmap/farmMapLayerKeys.ts';
 import { loadCamera, saveCamera, saveLayers } from '../../lib/farmmap/farmMapStorage.ts';
@@ -25,6 +25,10 @@ const FOCUS_ZOOM = 15.4;
 
 export function useFarmMapSync({ engine, boot, layers, view, filters, terrain, cinematic, focus, notify, picked }: SyncArgs): boolean {
   const restoredFor = useRef<FarmMapEngine | null>(null);
+  const pickedRef = useRef(picked);
+  useLayoutEffect(() => {
+    pickedRef.current = picked;
+  }, [picked]);
   const [booted, setBooted] = useState(false);
 
   useEffect(() => {
@@ -35,9 +39,9 @@ export function useFarmMapSync({ engine, boot, layers, view, filters, terrain, c
     if (focus) {
       map.jumpTo({ center: [focus.lon, focus.lat], zoom: FOCUS_ZOOM, pitch: 0, bearing: 0 });
       notify({ tone: 'info', title: tr('farmMap.toast.backTitle'), message: tr('farmMap.toast.backBody') });
-    } else if (saved && !picked()) {
+    } else if (saved && !pickedRef.current()) {
       map.jumpTo(saved);
-    } else if (!picked()) {
+    } else if (!pickedRef.current()) {
       engine.establishing();
     }
     const save = () => {

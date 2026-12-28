@@ -141,9 +141,14 @@ function Episode({ context, view, onWater, onRegion }: Props) {
         </p>
       )}
       {!fault && (
-        <p>
+        <p className="tabular-nums">
           {t('New reading', 'တိုင်းတာချက်သစ်')} #{state.reading} · −16 cm ·{' '}
-          {t('Floor', 'အနိမ့်ဆုံး')} −15 cm · {t('Demo rule v1', 'သရုပ်ပြ စည်းမျဉ်း v1')}
+          {t('Floor', 'အနိမ့်ဆုံး')} −15 cm (
+          {t(
+            'IRRI AWD safe-drying threshold below soil surface; 0 cm = soil surface',
+            'IRRI AWD မြေမျက်နှာပြင် (0 cm) အောက် ဘေးကင်းခြောက်သွေ့မှု စံအနက်',
+          )}
+          ) · {t('Demo rule v1', 'သရုပ်ပြ စည်းမျဉ်း v1')}
         </p>
       )}
       {view !== 'tests' && !decision && (
@@ -230,14 +235,18 @@ function Episode({ context, view, onWater, onRegion }: Props) {
       )}
       {result && (
         <>
-          <strong>
+          <strong className="tabular-nums">
             {result.model_version} · v{result.revision} · {t('Add water scenario', 'ရေထည့်သရုပ်ပြ')}{' '}
-            {result.water_m3} m³ · {t('Assumed volume', 'ယူဆထားသော ပမာဏ')}
+            {result.water_m3} m³ ·{' '}
+            {t(
+              'Net refill assumption (excludes percolation, seepage, and conveyance losses)',
+              'အသားတင် ရေဖြည့်ယူဆချက် (စိမ့်ဝင်နှင့် ရေပို့ဆုံးရှုံးမှု မပါဝင်ပါ)',
+            )}
           </strong>
           {(result.revision !== revision || error) && (
             <p>{t('Previous result only', 'ယခင်ရလဒ်သာ')}</p>
           )}
-          <dl className="wb-facts">
+          <dl className="wb-facts tabular-nums">
             {(['hold', 'act', 'dry'] as const).map((key) => (
               <div key={key}>
                 <dt>
@@ -287,7 +296,7 @@ function Episode({ context, view, onWater, onRegion }: Props) {
                   <p>
                     {comparison.date} · 08:00 MMT · {comparison.source} · #{comparison.sequence}
                   </p>
-                  <dl className="aq-measures">
+                  <dl className="aq-measures tabular-nums">
                     <div>
                       <dt>
                         {t('Forecast', 'ခန့်မှန်းချက်')} · {decision === 'hold' ? hold : act}

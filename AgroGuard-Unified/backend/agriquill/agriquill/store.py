@@ -5,7 +5,8 @@ import json
 import sqlite3
 import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -66,6 +67,16 @@ def connect(name: str) -> tuple[sqlite3.Connection, threading.Lock]:
             conn = sqlite3.connect(key, check_same_thread=False, timeout=30)
             conn.row_factory = sqlite3.Row
             conn.execute("PRAGMA journal_mode=WAL")
+            if name == "contracts.sqlite":
+                with conn:
+                    conn.execute("BEGIN IMMEDIATE")
+                    conn.execute(SCHEMA)
+                    for old, field in (("offer_lot", "listing_id"), ("offer_order", "preorder_id")):
+                        conn.execute(f"DROP INDEX IF EXISTS {old}")
+                        conn.execute(
+                            f"CREATE INDEX IF NOT EXISTS records_by_{field} ON "
+                            f"records(source,json_extract(payload,'$.{field}'))"
+                        )
             found = (conn, threading.Lock())
             _CONNS[key] = found
         return found
@@ -77,6 +88,40 @@ def close_all() -> None:
             conn.close()
         _CONNS.clear()
     _ledger.close_all()
+
+
+class RecordTransaction:
+    def __init__(self, conn: sqlite3.Connection):
+        self.conn = conn
+
+    def get(self, source: str, key: str) -> Any:
+        row = self.conn.execute(
+            "SELECT payload FROM records WHERE source=? AND key=?", (source, key)
+        ).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def items(self, source: str) -> list[Any]:
+        return [
+            json.loads(row[0])
+            for row in self.conn.execute("SELECT payload FROM records WHERE source=?", (source,))
+        ]
+
+    def put(self, source: str, key: str, payload: Any, url: str, ttl_s: float | None = None) -> str:
+        digest = sha256(json.dumps(payload, sort_keys=True, default=str).encode("utf-8"))
+        stamp = time.time()
+        self.conn.execute(
+            "INSERT OR REPLACE INTO records VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                source,
+                key,
+                stamp,
+                None if ttl_s is None else stamp + ttl_s,
+                digest,
+                url,
+                json.dumps(payload, separators=(",", ":")),
+            ),
+        )
+        return digest
 
 
 class RecordCache:
@@ -119,37 +164,20 @@ class RecordCache:
                 ).fetchall()
         return [json.loads(r["payload"]) for r in rows]
 
+    @contextmanager
+    def transaction(self, *, write: bool = True) -> Iterator[RecordTransaction]:
+        conn, lock = self._conn()
+        with lock, conn:
+            conn.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+            yield RecordTransaction(conn)
+
     def update(
         self, source: str, key: str, fn: Callable[[Any], Any], url: str, ttl_s: float | None = None
     ) -> tuple[Any, str]:
         """Read, change and write one row as one transaction; `fn` must not touch the store."""
-        conn, lock = self._conn()
-        with lock:
-            # IMMEDIATE takes SQLite's write lock before the read, so other processes wait too.
-            conn.execute("BEGIN IMMEDIATE")
-            try:
-                row = conn.execute(
-                    "SELECT payload FROM records WHERE source = ? AND key = ?", (source, key)
-                ).fetchone()
-                payload = fn(json.loads(row["payload"]) if row else None)
-                digest = sha256(json.dumps(payload, sort_keys=True, default=str).encode("utf-8"))
-                stamp = time.time()
-                conn.execute(
-                    "INSERT OR REPLACE INTO records VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    (
-                        source,
-                        key,
-                        stamp,
-                        None if ttl_s is None else stamp + ttl_s,
-                        digest,
-                        url,
-                        json.dumps(payload, separators=(",", ":")),
-                    ),
-                )
-                conn.commit()
-            except BaseException:
-                conn.rollback()
-                raise
+        with self.transaction() as tx:
+            payload = fn(tx.get(source, key))
+            digest = tx.put(source, key, payload, url, ttl_s)
         return payload, digest
 
     def put(

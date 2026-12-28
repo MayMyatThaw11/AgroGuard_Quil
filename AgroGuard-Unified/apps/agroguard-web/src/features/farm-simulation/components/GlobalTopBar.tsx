@@ -18,7 +18,6 @@ import {
   Sliders,
   Sun,
   Moon,
-  Sparkles,
   Cpu
 } from 'lucide-react';
 import { SignOutButton } from './SignOutButton.tsx';
@@ -102,17 +101,30 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
       if (exportRef.current && !exportRef.current.contains(target)) setExportMenuOpen(false);
       if (overflowRef.current && !overflowRef.current.contains(target)) setOverflowMenuOpen(false);
     };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setEnvDropdownOpen(false);
+        setExportMenuOpen(false);
+        setOverflowMenuOpen(false);
+      }
+    };
     document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
   }, []);
 
   useEffect(() => {
-    let live = true;
-    listContracts()
-      .then((body) => live && setFarms(body.contracts))
+    const ac = new AbortController();
+    listContracts(ac.signal)
+      .then((body) => {
+        if (!ac.signal.aborted) setFarms(body.contracts);
+      })
       .catch(() => undefined);
     return () => {
-      live = false;
+      ac.abort();
     };
   }, []);
 

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { PRODUCE, type Produce } from '../../lib/farmmap/market.ts';
 import { getPlantIdeas, plantText, type PlantIdea } from '../../lib/farmmap/marketSignals.ts';
@@ -101,15 +101,38 @@ export const SeasonMatchFarmer: React.FC<{ producer: Producer | null }> = ({ pro
   const [error, setError] = useState('');
   const id = producer?.id ?? null;
 
+  const matchAbort = useRef<AbortController | null>(null);
   const load = useCallback(() => {
     if (!id) return;
+    matchAbort.current?.abort();
+    const ac = new AbortController();
+    matchAbort.current = ac;
     setError('');
-    seasonMatches(id).then(setRows, (e) => setError(message(e)));
+    seasonMatches(id).then(
+      (next) => {
+        if (!ac.signal.aborted) setRows(next);
+      },
+      (e) => {
+        if (!ac.signal.aborted) setError(message(e));
+      },
+    );
   }, [id]);
-  useEffect(load, [load]);
   useEffect(() => {
-    if (!id) return;
-    getPlantIdeas(id, ((new Date().getMonth() + 3) % 12) + 1).then(setIdeas, () => setIdeas(null));
+    load();
+    return () => matchAbort.current?.abort();
+  }, [load]);
+  useEffect(() => {
+    if (!id) return undefined;
+    const ac = new AbortController();
+    getPlantIdeas(id, ((new Date().getMonth() + 3) % 12) + 1).then(
+      (next) => {
+        if (!ac.signal.aborted) setIdeas(next);
+      },
+      () => {
+        if (!ac.signal.aborted) setIdeas(null);
+      },
+    );
+    return () => ac.abort();
   }, [id]);
   useEffect(() => {
     setWants(producer?.wants ?? []);
@@ -168,10 +191,24 @@ export const SeasonOrdersBuyer: React.FC<{ place: { town: string; lat: number; l
   const [flash, setFlash] = useState('');
   const [error, setError] = useState('');
 
+  const ordersAbort = useRef<AbortController | null>(null);
   const load = useCallback(() => {
-    mySeasonOrders().then(setOrders, (e) => setError(message(e)));
+    ordersAbort.current?.abort();
+    const ac = new AbortController();
+    ordersAbort.current = ac;
+    mySeasonOrders().then(
+      (next) => {
+        if (!ac.signal.aborted) setOrders(next);
+      },
+      (e) => {
+        if (!ac.signal.aborted) setError(message(e));
+      },
+    );
   }, []);
-  useEffect(load, [load]);
+  useEffect(() => {
+    load();
+    return () => ordersAbort.current?.abort();
+  }, [load]);
 
   const post = async () => {
     setError('');

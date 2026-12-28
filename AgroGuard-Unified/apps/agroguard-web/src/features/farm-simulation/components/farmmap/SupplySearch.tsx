@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
 import { buyerKind as savedBuyerKind } from '../../../../lib/account.js';
+import { activeSession } from '../../lib/session.ts';
 import { kgStep, postPreorder, PRODUCE, type Produce } from '../../lib/farmmap/market.ts';
 import { askFarmsBody } from '../../lib/farmmap/supplyAsk.ts';
 import { bandTone, basisText, getSurplus, landedText, saveSearch, searchSupply, type SearchQuery, type SupplyResult, type SurplusTown } from '../../lib/farmmap/supplySearch.ts';
@@ -27,7 +28,8 @@ const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(acti
 export const SupplySearch: React.FC<{ place: SearchPlace }> = ({ place }) => {
   const t = useT();
   const weight = useWeight();
-  const kind = savedBuyerKind() ?? 'cooperative';
+  const session = activeSession();
+  const kind = session?.workspace === 'buyer' ? session.buyer_kind ?? '' : savedBuyerKind() ?? 'cooperative';
   const [produce, setProduce] = useState<Produce>('tomato');
   const [kg, setKg] = useState(() => (kgStep(kind) === 1 ? 10 : 1000));
   const [by, setBy] = useState(() => inDays(21));
@@ -44,10 +46,17 @@ export const SupplySearch: React.FC<{ place: SearchPlace }> = ({ place }) => {
 
   useEffect(() => {
     if (!FOOD_BUSINESS.includes(kind)) return undefined;
-    let live = true;
-    getSurplus(produce, place.lat, place.lon, by).then((rows) => live && setSurplus(rows), () => live && setSurplus([]));
+    const ac = new AbortController();
+    getSurplus(produce, place.lat, place.lon, by).then(
+      (rows) => {
+        if (!ac.signal.aborted) setSurplus(rows);
+      },
+      () => {
+        if (!ac.signal.aborted) setSurplus([]);
+      },
+    );
     return () => {
-      live = false;
+      ac.abort();
     };
   }, [kind, produce, place.lat, place.lon, by]);
 
