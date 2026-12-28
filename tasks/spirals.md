@@ -29,7 +29,7 @@ Start each spiral with a small fixture. A later dependency can use a recorded te
 
 ## First working session
 
-[27 December results and remaining work](spiral-1-results.md) · Repeat the register check with `python tasks/verify_spiral.py` from the repository root. Add `--live` when the isolated API is listening on port 18110.
+[Current results and remaining work](spiral-1-verification.md) · Repeat the register check with `python tasks/verify_spiral.py` from the repository root. Add `--live` when the isolated API is listening on port 18110.
 
 | Work | Evidence to save before moving on |
 |---|---|
@@ -45,10 +45,10 @@ Start each spiral with a small fixture. A later dependency can use a recorded te
 |---|---:|---|
 | [Engineering](engineering.csv) | 136 | Four steps for each of the 34 delivery cards. A and B specify the work. C exercises the full acceptance case. D independently repeats it. |
 | [Systems](systems.csv) | 40 | Cross-cutting tasks for offline storage, receipts, worker recovery, cache, inventory, analytics and migration. |
-| [Role checks](role-checks.csv) | 770 | Five proposed actor cases for every operation in the [154-row inventory](evidence/api-inventory.csv). Review policy before enabling each private operation. |
+| [Role checks](role-checks.csv) | 790 | Five proposed actor cases for every operation in the [158-row inventory](evidence/api-inventory.csv). Review policy before enabling each private operation. |
 | [Journey cases](journey-cases.csv) | 1,152 | 48 journeys × three conditions × four interaction profiles × English and Burmese. Each combination has a separate result. |
 
-**2,098 rows** include 176 delivery and verification tasks plus 1,922 test cases. These counts are a planning aid. They do not measure features, completed work or distinct software defects. Use parameterized tests for related cases. The original cards, OFF, DASH and DB checks are parent acceptance criteria and are excluded from the count.
+**2,118 rows** include 176 delivery and verification tasks plus 1,942 test cases. These counts are a planning aid. They do not measure features, completed work or distinct software defects. Use parameterized tests for related cases. The original cards, OFF, DASH and DB checks are parent acceptance criteria and are excluded from the count.
 
 Filter by spiral, then parent. A parent dependency such as 03 means all applicable work under card 03 must pass. The explicit row dependency identifies what can start next. Run systems work as soon as its row dependencies pass, before closing the owning spiral. Prior spirals must be green. Keep any issue that blocks a later proof visible in both places.
 

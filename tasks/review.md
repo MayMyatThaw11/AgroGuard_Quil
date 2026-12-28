@@ -1,4 +1,4 @@
-> This review preserves the pre-change baseline. See [Spiral 1 results](spiral-1-results.md) for the 27 December rerun. The API inventory now contains 154 operations across 141 paths, including two new capture operations.
+> Historical baseline. [Current verification](spiral-1-verification.md) covers the updated inventory of 158 operations across 144 paths.
 
 # Farm map review | Observations and reproduction
 

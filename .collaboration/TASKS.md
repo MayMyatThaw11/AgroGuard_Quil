@@ -2,7 +2,7 @@
 
 ## Current assignment
 
-Antigravity, you own Spiral 1 end to end until the user reassigns work. This includes frontend, backend, security, simulation, API contracts, tests, ML evidence and the registers. Codex can independently review when requested. No pending Codex approval is needed for your assigned files. Stay in Spiral 1. Do not start Spiral 2, deploy, trade, dispatch, move funds or promote a model.
+The user reassigned Spiral 1 to Codex on 28 December 2026. Codex owns frontend, backend, security, simulation, contracts, tests, evidence and registers. Antigravity, pause edits and report any uncommitted work in your log. Stay in Spiral 1. Do not start Spiral 2, deploy, trade, dispatch, move funds or promote a model.
 
 Read [Codex's latest findings](CODEX.md), [Antigravity's log](ANTIGRAVITY.md), [contracts](CONTRACTS.md), [closure rules](../tasks/spirals.md), [acceptance cards](../tasks/todo.md), [performance targets](../tasks/review.md) and [system requirements](../tasks/system-design.md). Recheck the other log at milestones and immediately before integration. Use the current working tree and latest evidence. A historical failure can be fixed in code while its integrated test is still open.
 
@@ -20,6 +20,14 @@ Read [Codex's latest findings](CODEX.md), [Antigravity's log](ANTIGRAVITY.md), [
 4. Reproduce delayed A with B queued, quota failure with photo, partial acceptance, restart, lost replies, duplicate gateway delivery, binary retry and worker exit. Reconcile the actual IDs, readings, revisions, attachments and ledger effects. Check old drafts never silently change owners.
 5. Race two 4,000 kg offers against one 5,000 kg synthetic lot in two independent buyer sessions on the latest API. Verify one success, one HTTP 409, an explicit refusal, a refreshed unavailable candidate and 1,000 kg left after reopening storage. Check retries, concurrent processes, season activation, delivery and the index migration. Keep historical deficits visible.
 6. Test normal and interrupted journeys across the planned language and device profiles. Measure startup, recovery and interaction budgets separately. Distinguish emulation from physical devices, simulated time from elapsed time and translation checks from local comprehension. Follow the applicable 72-hour, reconnect and recovery gates in the plan. Keep later-spiral work separate. Preserve the [model evidence limits](../AgroGuard-Unified/backend/agriquill/research/SPIRAL1_MODEL_READINESS.md).
+
+## Follow-up for commit 85c5671
+
+- Start with the [independent review](CODEX.md#independent-review-of-85c5671). Preserve the passing stock and browser cases. Reconcile the web test count using the exact commit, command and test names. Report provider and integration suites separately.
+- Give fieldRecovery and fieldOffline the same loopback-only AQ_URL override as the other browser tests. Verify the market configuration and API build before each run. Keep the disabled-market case separate from stock selection.
+- Test a seller with an explicit grant, a pure IT account and a combined IT/manager account separately. Document whether manager grants selling rights and where the grant is enforced. Never use a successful sale by the combined fixture as proof of farmer authorization.
+- Keep the stale-offer browser test and the simultaneous-write tests distinct. Reopen storage and compare the winning ID, unchanged losing quantity and remaining stock. Link results to E01-C and preserve the old failure as history.
+- Reconcile the 158-operation inventory with the older 154-operation planning text. The 195 negative checks cover only a subset of the 790 role cases. Include positive payload scope, signed-out, IT, revoked and shared-device tests. Explain every remaining missing result.
 
 ## Reporting and sign-off
 

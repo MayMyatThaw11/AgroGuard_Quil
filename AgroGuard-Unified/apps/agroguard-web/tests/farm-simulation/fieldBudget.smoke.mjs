@@ -24,11 +24,17 @@ try {
     await page.locator('#si-name').fill('Ann');
     await page.locator('#si-code').fill('fixture-a');
     await page.evaluate(() => document.addEventListener('submit', () => performance.mark('submitted'), { once: true }));
+    const verified = page.waitForResponse(response => response.url().endsWith('/auth/me') && response.ok());
     await page.locator('.si-submit').tap();
-    const plot = page.getByRole('button', { name: /F-01/ });
+    const auth = await (await verified).json();
+    assert.deepEqual(auth.farms, ['farm_a']);
+    await page.getByRole('heading', { name: 'farm_a', exact: true }).waitFor();
+    const plot = page.locator('main li').getByRole('button', { name: /F-01/ });
     await plot.waitFor();
     assert(await plot.isEnabled());
     const field = await page.evaluate(() => Math.round(performance.measure('task', 'submitted').duration));
+    await plot.tap();
+    await page.locator('input[min="-40"]').waitFor();
     const scripts = await page.evaluate(() => performance.getEntriesByType('resource')
       .filter(entry => entry.name.endsWith('.js')).map(entry => new URL(entry.name).pathname));
     assert(!scripts.some(path => /FarmMapView|\/App-|maplibre/.test(path)));

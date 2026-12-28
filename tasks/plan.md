@@ -1,8 +1,8 @@
 # Farm map upgrade plan | My farm, bulk buying and national operations
 
-Review baseline 24 December 2026 at `028b379` · [Spiral 1 in progress, verified 27 December](spiral-1-results.md)
+[Current Spiral 1 verification](spiral-1-verification.md) · [Original failure record](spiral-1-results.md)
 
-The local build recovered two offline readings for the right farmer after an account switch. E01-C reproduced 8,000 kg of selections against a 5,000 kg lot. Keep Spiral 1 open. The next priority is a durable IT assignment history and revision checks at reconnect, followed by legacy draft recovery and interrupted sync tests. Keep live sales and unattended collection disabled.
+Keep Spiral 1 open. The latest isolated runs preserved the assigned farm and prevented overselling after simultaneous orders and a database reopen. Complete the remaining actor, journey, device and comprehension checks before any transition. Keep live sales and unattended collection disabled.
 
 **Start with account boundaries.** A farmer signs into their own farm and sees today's decisions. Only IT administrators open the full farm map, user directory and country reports. Buyers work from their procurement requests. Keep training separate. Hold live allocations and unsupervised offline collection until farm isolation, quantity and data-loss checks in [the work cards](todo.md) pass.
 
@@ -33,7 +33,7 @@ Review the original 34 work cards and the [offline acceptance checks](todo.md#of
 - Trace a reading from local save through sync, retries, server confirmation and reporting. Specify what the farmer sees during an outage and after a partial failure.
 - Trace competing orders against one lot. Identify who can commit stock and how to recover if the cache, worker or database fails.
 - Plan for bursts of device data and country reports. Record the assumptions behind capacity estimates and the tests that would prove them.
-- Track [136 engineering steps](engineering.csv), [40 systems tasks](systems.csv), [770 role checks](role-checks.csv) and [1,152 journey cases](journey-cases.csv) separately. The two new capture operations added ten role checks. See the [current evidence and remaining work](spiral-1-results.md) for the 2,098 rows.
+- Track [136 engineering steps](engineering.csv), [40 systems tasks](systems.csv), [790 role checks](role-checks.csv) and [1,152 journey cases](journey-cases.csv) separately. See the [current evidence and remaining work](spiral-1-verification.md) for the 2,118 rows.
 
 ## Three people, one chain of evidence
 

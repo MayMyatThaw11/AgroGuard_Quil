@@ -1,8 +1,8 @@
 # AgriQill Farm Sim | Integration contracts
 
-**Full handoff to Antigravity.** Current backend source adds `selectable` to buyer offer rows. A false value prevents selection. Refresh after 409 without changing the agreed kg. Private ledger requests without a session return 401 when no farms are public. Existing loopback servers predate these changes. Antigravity now owns both sides of the contract.
+**Codex owns both sides of the contract.** Buyer offer rows include `selectable`. A false value prevents selection. Refresh after 409 without changing the agreed kg. Private production deployments require authentication except for health, the market switch and routes using their own producer or gateway credentials. IT and IT plus manager accounts cannot trade. Use an independently authorized producer fixture for stock tests.
 
-Initial working-tree snapshot, 2026-12-28. Base path `/api/v1/agriquill`. Check the [API](../AgroGuard-Unified/backend/agriquill/agriquill/api/main.py) and the running build before integration. Changes require a named writer and acknowledgment in both logs.
+Working-tree snapshot, 2026-12-28. Base path `/api/v1/agriquill`. Check the [API](../AgroGuard-Unified/backend/agriquill/agriquill/api/main.py) and the running build before integration. Follow [current ownership](TASKS.md). Codex records contract changes here and in its own log.
 
 - **Session.** Use `GET /auth/me` to resolve `account`, `workspace`, `roles` and `farms`. Farmer UI requires one assigned farm. Keep unassigned, training, IT and buyer views separate. A URL, map selection or cached role cannot grant access.
 - **Assignment.** For revisioned farmer sessions send `X-AgriQuill-Assignment: <account>@<assignment_revision>` with private requests. The server requires the stamp on mutations. On a stale assignment (403), stop replay and preserve drafts under the original account, farm and revision.

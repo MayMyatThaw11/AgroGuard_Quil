@@ -1,0 +1,107 @@
+{
+  "browser": "159.0.8154.113",
+  "signInP75": 1645,
+  "fieldP75": 996,
+  "samples": [
+    {
+      "run": 1,
+      "signIn": 1905,
+      "field": 1027
+    },
+    {
+      "run": 2,
+      "signIn": 1645,
+      "field": 993
+    },
+    {
+      "run": 3,
+      "signIn": 1610,
+      "field": 982
+    },
+    {
+      "run": 4,
+      "signIn": 1677,
+      "field": 976
+    },
+    {
+      "run": 5,
+      "signIn": 1671,
+      "field": 961
+    },
+    {
+      "run": 6,
+      "signIn": 1632,
+      "field": 963
+    },
+    {
+      "run": 7,
+      "signIn": 1622,
+      "field": 1005
+    },
+    {
+      "run": 8,
+      "signIn": 1569,
+      "field": 984
+    },
+    {
+      "run": 9,
+      "signIn": 1749,
+      "field": 972
+    },
+    {
+      "run": 10,
+      "signIn": 1615,
+      "field": 981
+    },
+    {
+      "run": 11,
+      "signIn": 1602,
+      "field": 1015
+    },
+    {
+      "run": 12,
+      "signIn": 1632,
+      "field": 1005
+    },
+    {
+      "run": 13,
+      "signIn": 1646,
+      "field": 996
+    },
+    {
+      "run": 14,
+      "signIn": 1564,
+      "field": 996
+    },
+    {
+      "run": 15,
+      "signIn": 1583,
+      "field": 981
+    },
+    {
+      "run": 16,
+      "signIn": 1643,
+      "field": 981
+    },
+    {
+      "run": 17,
+      "signIn": 1573,
+      "field": 982
+    },
+    {
+      "run": 18,
+      "signIn": 1632,
+      "field": 987
+    },
+    {
+      "run": 19,
+      "signIn": 1600,
+      "field": 992
+    },
+    {
+      "run": 20,
+      "signIn": 1594,
+      "field": 1021
+    }
+  ]
+}

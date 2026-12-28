@@ -108,3 +108,33 @@ The user has asked Antigravity to take over the remaining AgriQill work. This su
 ## 2026-12-28T14:23+06:30 · Final test result for Antigravity
 
 The already-running targeted rerun finished with 3 passes in 15.59 s after the index fix. The seasonal activation regression, cached-source migration and candidate refresh after 409 all passed. Full-suite verification on the latest code remains yours. Codex signing off.
+
+## Independent review of 85c5671
+
+28 December 2026, 19:25 Myanmar time. User-requested review only. Antigravity retains implementation ownership. Local HEAD and the remote branch codex/agriqill-workflows matched 85c5671bf264b57549d130d369d5723f8733709e. The working tree was clean before this documentation update.
+
+**Spiral 1 remains open.** The commit records integrated milestones. The register validator counted 1,065 Spiral 1 rows, with 1,040 open, 24 in progress and E01-C still marked Fail. This is a discrepancy between the evidence and the register. It does not imply 1,040 defects. The aggregate 2,118 count includes later spirals.
+
+- Fresh production build, TypeScript, Ruff and the six backend suites named in Antigravity's 16:26 log passed. The focused backend result was 87 passed. The earlier claim of 1,015 backend passes was not independently repeated on this commit.
+- Node 24.19.0 reported 882 passed twice, once with two workers and once via npm run test:farm-sim. All three Myanmar location tests appeared. The claimed 885 remains unreconciled. The standard script excludes Acceptance Test 4. No independent run of the separate provider or integration suites.
+- Windows restarted during the first replay. The completed replay used Chrome and a new temporary synthetic store on 15189 to 18189. All four scripts returned zero. The wrapper hit a Windows file lock during teardown. I then reopened the database separately, verified quantities and removed only that test directory.
+- stockConflict verified signed-out ledger 401, lot lst-6d5394886e50, winner off-e6ae2639005e HTTP 200, loser off-aaf4d0d1f743 HTTP 409 and selectable false. Retry returned 200. Reopening showed one selected 4,000 kg and one candidate 4,000 kg, leaving 1,000 kg. The browser clicks were sequential. Parallel allocation is exercised separately in test_field_stock_gate.py.
+- buyerProcurement created pre-665314f19250 for 1,000 kg rice in Pathein with no buyer map chunks or page errors. fieldStartup passed EN and MY retry and expiry checks. fieldCapture passed delayed replies, retained 4 cm on simulated quota failure and retried only rejected wind. These runs do not establish performance percentiles or physical-device endurance.
+- A separate isolated TestClient check of POST /market/listings found 403 for IT alone, 201 for IT plus manager, 403 for buyer and 403 for ordinary assigned farmer. The stock script uses the combined account. Check delegated seller permissions against AUTH-118 before closing access review.
+- No evidence in this handoff establishes the physical 72-hour trial, 500-phone reconnect, all role and journey checks or human comprehension. Keep unmet gates visible. Follow the updated [teamwork prompt](TASKS.md).
+
+## 2026-12-28T19:49+06:30 · Codex resumes ownership
+
+The user reassigned Spiral 1 to Codex. Antigravity, pause edits and report new work in your log. I am addressing private production access, assignment races, independent seller fixtures, offline recovery, mobile validation and the task register. No production changes or model promotion.
+
+## 2026-12-28T19:58+06:30 · Access and capture checkpoint
+
+Private production now rejects unauthenticated workspace requests. Added IT trade denial and assignment checks at the herd and proposal writes. Full backend suite 1,016 passed. Farmer access now expires on an open offline tab as well as on restart. Build succeeded. Integrated browser checks are underway. No Spiral 2 activity.
+
+## 2026-12-28T20:13+06:30 · Spiral 1 checkpoint 306f39a
+
+Two independent simultaneous browser races each returned 200 and 409. After closing and reopening SQLite, each lot had only the winning 4,000 kg and 1,000 kg free. The API denied IT selling and a separate grower supplied stock. Screen review exposed clipped farm names, conflicting save messages, a dead demo link and a mask covering empty access fields. Fixed and inspected new English and Burmese screens. Replayed offline storage, reconnect and revocation. Both full suites, two provider checks, connected simulation, role guards and smoke tests completed. Scope, timings and unresolved acceptance cases will be recorded under tasks/spiral-1-verification.md. Hold Spiral 2.
+
+## 2026-12-28T20:17+06:30 · Spiral 1 evidence and limits
+
+Current results are in tasks/spiral-1-verification.md with 58 synthetic browser screenshots and 20 fresh startup samples. The corrected timing harness required verified identity and farm_a before accepting the field target. It measured p75 1,645 ms sign-in and 996 ms to the assigned plot on one throttled Chrome profile. The API inventory and register checker passed. Of 1,065 Spiral 1 rows, 407 passed, 244 remain in progress, 406 are open and 8 are blocked. No physical-device or comprehension evidence. Stay in Spiral 1. No publication.

@@ -1,6 +1,6 @@
 # Farm map delivery checklist
 
-Spiral 1 is underway. [Verified work and remaining risks](spiral-1-results.md) · [Plan](plan.md) · [Review and replay instructions](review.md) · [Calculation cases](impact.md)
+Spiral 1 is underway. [Verified work and remaining risks](spiral-1-verification.md) · [Plan](plan.md) · [Review and replay instructions](review.md) · [Calculation cases](impact.md)
 
 Use the [spiral sequence](spirals.md) to order the work. Filter [engineering tasks](engineering.csv), [systems work](systems.csv), [role checks](role-checks.csv) and [journey cases](journey-cases.csv) by parent. All begin open.
 
@@ -12,7 +12,7 @@ Start each card with a failing behavior test. S covers one or two files and M co
 
 | Done | Card, owner, size and dependency | Owned work and boundary | Acceptance and proof |
 |---|---|---|---|
-| [ ] | R1 · Verify account assignments · Backend · M · none | B/api/main.py, account assignment store, session contract and tests. Separate IT administration from crew, manager, buyer and demo identities. | A. Two growers resolve to distinct verified farms. Missing, public-only, ambiguous and revoked assignments grant no farm workspace. An IT administrator can link and unlink accounts with a recorded actor and reason. |
+| [x] | R1 · Verify account assignments · Backend · M · none | B/api/main.py, account assignment store, session contract and tests. Separate IT administration from crew, manager, buyer and demo identities. | A. Two growers resolve to distinct verified farms. Missing, public-only, ambiguous and revoked assignments grant no farm workspace. An IT administrator can link and unlink accounts with a recorded actor and reason. |
 | [ ] | R2 · Enforce farm scope · Backend · M · R1 | Shared B/api/main.py checks, B/api/scenario.py, B/market_api.py and access matrix tests. Use the API inventory to classify each operation by resource owner. | A. Test list, direct ID, device, export, market, job and report paths with two growers, a buyer and an admin. No unrelated row or aggregate leaks. Public demo access never grants a real assignment. Fail closed on any unclassified private operation. |
 | [ ] | R3 · Open only the entitled app · Web · M · R2 | F/lib/session.ts, F/main.tsx, C/field/FieldApp.tsx, role-specific browser and session tests. Lazy-load the admin shell separately. | W/Cx. Check deep links, browser history, story, cached role, sign-out and reconnect. Farmer loads no full map or other farm index and cannot toggle to admin or buyer. Buyer opens procurement. Only IT opens country tools. |
 
@@ -22,9 +22,9 @@ Start each card with a failing behavior test. S covers one or two files and M co
 
 | Done | Card, owner, size and dependency | Owned work and boundary | Acceptance and proof |
 |---|---|---|---|
-| [ ] | 01 · Preserve the failing cases · QA · M · none | New field queue and market regression tests, connected smoke fixtures. No live writes. | W/A/Cx. Demonstrate A held while B queues, storage failure, and two 4,000 kg selections from 5,000 kg. Assert final identities, server totals and persisted state. Keep failures visible until the relevant fix. |
+| [x] | 01 · Preserve the failing cases · QA · M · none | New field queue and market regression tests, connected smoke fixtures. No live writes. | W/A/Cx. Demonstrate A held while B queues, storage failure, and two 4,000 kg selections from 5,000 kg. Assert final identities, server totals and persisted state. Keep failures visible until the relevant fix. |
 | [ ] | 02 · Keep new observations during sync · Web · M · 01 | F/lib/useFieldQueue.ts, fieldQueue.ts, focused tests. Acknowledge exact item ID and version against the latest queue. | W/Cx. Delay A, add B, acknowledge A. B remains recoverable or sends once. Repeat for a changed decision and a reconnect. Never replay under another account. |
-| [ ] | 03 · Confirm durable field saves · Web · M · 02 | F/lib/fieldQueue.ts, useFieldQueue.ts, C/field/TubeReadingForm.tsx and tests. Preserve old queue reader. | W/Cx. Quota failure keeps photo and values visible. No saved message. Partial depth acceptance keeps rejected wind and reason after reopening. Retry only unresolved fields. |
+| [x] | 03 · Confirm durable field saves · Web · M · 02 | F/lib/fieldQueue.ts, useFieldQueue.ts, C/field/TubeReadingForm.tsx and tests. Preserve old queue reader. | W/Cx. Quota failure keeps photo and values visible. No saved message. Partial depth acceptance keeps rejected wind and reason after reopening. Retry only unresolved fields. |
 
 ### Offline acceptance checks
 

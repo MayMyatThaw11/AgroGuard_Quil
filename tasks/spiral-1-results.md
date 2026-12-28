@@ -1,8 +1,10 @@
+> Historical record from 27 December. The stock failure below was reproduced on the earlier revision. See [current verification](spiral-1-verification.md) for the fix and new results.
+
 # Spiral 1 | Account access and field capture
 
 **Keep Spiral 1 open and sales disabled.** The local app now preserves two observations across a lost connection, a closed tab and a change of user. Account reassignment still needs a durable history. The separate stock check reproduced a 3,000 kg shortfall in temporary storage.
 
-**E01-C failed.** At 23:08 local time the [stock regression](../AgroGuard-Unified/backend/agriquill/tests/field_stock_gate.py) created one synthetic 5,000 kg tomato listing, two processor orders and two distinct 4,000 kg offers. Even sequential selections persisted 8,000 kg after the storage connections reopened. The required result is one 4,000 kg selection, an explicit refusal and 1,000 kg left. The current selection transaction checks the individual offer. It does not reserve against the shared lot. Cards 06 and 11 must reconcile existing commitments, serialize changes against the same lot across purchase paths and rerun with simultaneous buyers. No actual purchase occurred.
+**E01-C failed.** At 23:08 local time the [stock regression](../AgroGuard-Unified/backend/agriquill/tests/test_field_stock_gate.py) created one synthetic 5,000 kg tomato listing, two processor orders and two distinct 4,000 kg offers. Even sequential selections persisted 8,000 kg after the storage connections reopened. The required result is one 4,000 kg selection, an explicit refusal and 1,000 kg left. The current selection transaction checks the individual offer. It does not reserve against the shared lot. Cards 06 and 11 must reconcile existing commitments, serialize changes against the same lot across purchase paths and rerun with simultaneous buyers. No actual purchase occurred.
 
 [Plan](plan.md) · [Work cards](todo.md) · [Engineering register](engineering.csv) · [Systems register](systems.csv) · [Access matrix](role-checks.csv) · [Journey matrix](journey-cases.csv)
 
@@ -60,7 +62,7 @@ python tasks/verify_spiral.py --live
 Set-Location AgroGuard-Unified/backend/agriquill
 .venv312\Scripts\ruff.exe check agriquill tests
 .venv312\Scripts\python.exe -m pytest -q -o addopts='' --tb=short
-.venv312\Scripts\python.exe -m pytest -s -q -o addopts='' --tb=short tests/field_stock_gate.py
+.venv312\Scripts\python.exe -m pytest -s -q -o addopts='' --tb=short tests/test_field_stock_gate.py
 Set-Location ../../apps/agroguard-web
 npm run typecheck
 npm run test:farm-sim
