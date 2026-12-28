@@ -150,6 +150,31 @@ def test_ambiguous_credentials_and_public_only_assignments_do_not_open_private_w
     assert client.get(f"{BASE}/contracts/{DEMO}/capture", headers=ANN).status_code == 403
 
 
+def test_private_workspaces_do_not_confer_market_or_anonymous_access(monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "public_farms", "")
+    monkeypatch.setattr(settings, "farm_market_enabled", True)
+    settings.users = SecretStr("Admin:admin-code:it,manager;Ben:code-b:buyer")
+    for path in ("contracts", "ledger", "jobs", "market/preorders", "telemetry/latest"):
+        assert client.get(f"{BASE}/{path}").status_code == 401
+    body = {
+        "produce": "rice",
+        "town": "Pathein",
+        "qty_kg": 5000,
+        "ready_on": "2027-02-15",
+        "lat": 16.78,
+        "lon": 94.73,
+    }
+    for path in ("listings", "preorders", "producers", "preorders/test/offers"):
+        assert client.post(f"{BASE}/market/{path}", headers=ADMIN, json=body).status_code == 403
+    assert client.get(f"{BASE}/market/offers/mine", headers=ADMIN).status_code == 403
+    assert client.get(f"{BASE}/market/status", headers=ADMIN).status_code == 200
+    from agriquill import market
+
+    assert not market.listings() and not market.offers() and not market.preorders()
+
+
 def test_named_buyer_has_only_procurement_access(monkeypatch):
     settings = get_settings()
     settings.users = SecretStr("Ben:code-b:buyer")

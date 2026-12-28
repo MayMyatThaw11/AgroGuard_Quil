@@ -128,6 +128,14 @@ test('sessionGate: TimeoutError resumes stored farmer session, 503 returns error
   assert.deepEqual(fieldPlots('farm-delta'), [{ id: 'PD-01', device_id: 'dev-1' }]);
 
   // ApiError(503) returns { error } and preserves the stored session.
+  const key = 'agriquill.fieldSession.v1';
+  const cache = JSON.parse(storage.get(key)!);
+  for (const at of [Date.now() - 72 * 3600000, Date.now() + 3600000, null]) {
+    storage.set(key, JSON.stringify({ ...cache, at }));
+    assert.deepEqual(await checkSession(), { name: 'Daw Mya', roles: [], offlineExpired: true });
+    assert.deepEqual(fieldPlots('farm-delta'), []);
+  }
+  storage.set(key, JSON.stringify(cache));
   reply(503, { detail: 'upstream maintenance' });
   assert.deepEqual(await checkSession(), { error: 'upstream maintenance' });
   assert.ok(storage.get('agriquill.fieldSession.v1'));

@@ -1661,8 +1661,15 @@ async def contracts_add_herd(
     _named(caller, req.added_by)
     _own(caller, farm_id)
     herd = req.model_dump(exclude={"added_by"})
+
+    def commit() -> dict[str, Any]:
+        with assignments.authorize(caller.account, caller.revision):
+            return live.add_herd(farm_id, herd, req.added_by)
+
     try:
-        return await asyncio.to_thread(live.add_herd, farm_id, herd, req.added_by)
+        return await asyncio.to_thread(commit)
+    except assignments.Changed as exc:
+        raise HTTPException(403, str(exc)) from exc
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="no contract for this farm") from exc
     except live.ContractRejected as exc:
@@ -2400,8 +2407,15 @@ async def proposals_decide(
     farm_id = await asyncio.to_thread(live.proposal_farm, proposal_id)
     if farm_id is not None:
         _own(caller, farm_id)
+
+    def commit() -> dict[str, Any]:
+        with assignments.authorize(caller.account, caller.revision):
+            return live.decide(proposal_id, req.decision, req.decided_by)
+
     try:
-        return await asyncio.to_thread(live.decide, proposal_id, req.decision, req.decided_by)
+        return await asyncio.to_thread(commit)
+    except assignments.Changed as exc:
+        raise HTTPException(403, str(exc)) from exc
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="unknown proposal") from exc
     except live.ProposalConflict as exc:
@@ -2552,18 +2566,36 @@ _PROCUREMENT = frozenset(
 
 
 def _workspace_access(request: Request, caller: Caller | None = _READER) -> None:
-    if not caller:
-        return
     path = request.url.path.split("/agriquill/", 1)[-1]
     path = "/" + path
-    if path in {"/auth/me", "/health", "/market/enabled"}:
+    if path in {"/health", "/market/enabled"}:
+        return
+    endpoint = request.scope["endpoint"]
+    if not caller:
+        if endpoint in {telemetry_ttn, telemetry_chirpstack} or (
+            endpoint.__module__ == market_api.__name__ and endpoint.__name__ == "claim"
+        ):
+            return
+        if not get_settings().is_development and not _public_farms():
+            raise HTTPException(401, "sign in to access this workspace")
+        return
+    if path == "/auth/me":
         return
     stamp = request.headers.get("X-AgriQuill-Assignment")
     check = stamp or (caller.revision is not None and request.method != "GET")
     if check and (caller.revision is None or stamp != f"{caller.account}@{caller.revision}"):
         raise HTTPException(403, "assignment changed, sign in again")
+    if "it" in caller.roles and path.startswith("/market/"):
+        if request.method == "GET" and path in {
+            "/market/benchmarks",
+            "/market/status",
+            "/market/outlook",
+            "/market/outlook/towns",
+            "/market/preorders",
+        }:
+            return
+        raise HTTPException(403, "IT access does not grant trading authority")
     if caller.roles == {"buyer"}:
-        endpoint = request.scope["endpoint"]
         if path == "/market/benchmarks" and request.method == "GET":
             return
         if endpoint.__module__ == market_api.__name__ and endpoint.__name__ in _PROCUREMENT:

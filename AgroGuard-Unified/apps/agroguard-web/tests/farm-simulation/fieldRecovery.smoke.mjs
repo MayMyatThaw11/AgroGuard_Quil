@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 
-const url = 'http://127.0.0.1:15174/farmsim/?story&field&farm=farm_b';
+const url = new URL('?story&field&farm=farm_b', process.env.AQ_URL || 'http://127.0.0.1:15174/farmsim/').href;
+assert(['localhost', '127.0.0.1'].includes(new URL(url).hostname));
 const browser = await chromium.launch({ channel: 'chrome' });
 const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
 context.setDefaultTimeout(18000);
@@ -104,7 +105,7 @@ try {
   );
   assert.equal(new Set(receipts.map((r) => r.submission_id)).size, 2);
   assert(receipts.every((r) => r.device_id === 'farm_a-F-01-tube'));
-  const latest = await context.request.get('http://127.0.0.1:15174/api/v1/agriquill/telemetry/latest', {
+  const latest = await context.request.get(new URL('/api/v1/agriquill/telemetry/latest', url).href, {
     headers: { 'X-AgriQuill-Write-Token': 'fixture-a' },
     params: { device_id: 'farm_a-F-01-tube', metric: 'water_depth_cm' },
   });

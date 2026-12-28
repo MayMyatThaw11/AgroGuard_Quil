@@ -13,7 +13,7 @@ export const SessionError: React.FC<{ message: string; onRetry: () => void }> = 
       </header>
       <section className="ops-task">
         <p className="mb-3 text-[13px] text-(--ops-red)" role="alert">
-          {message}
+          {my ? 'အင်တာနက်ချိတ်ဆက်မှုကို စစ်ဆေးပြီး ထပ်စမ်းပါ။' : message}
         </p>
         <button type="button" className="ops-btn is-primary w-full justify-center py-3" onClick={onRetry}>
           {my ? 'ထပ်စမ်းပါ' : 'Retry'}

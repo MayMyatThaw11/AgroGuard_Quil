@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { useLang } from './lib/i18n.ts';
 import { getAuthMe } from './lib/api.ts';
 import { ApiError } from './lib/apiError.ts';
-import { signOut } from './lib/session.ts';
+import { FIELD_ACCESS_MS, fieldVerifiedAt, signOut } from './lib/session.ts';
 import { SignOutButton } from './components/SignOutButton.tsx';
 import { SessionError } from './components/SessionError.tsx';
 import { SignIn } from './components/SignIn.tsx';
@@ -54,6 +54,14 @@ const Root: React.FC = () => {
   }, [session]);
   useEffect(() => {
     if (!session || !('workspace' in session) || session.workspace !== 'farmer') return;
+    const expires = () => FIELD_ACCESS_MS - (Date.now() - fieldVerifiedAt());
+    const checkAge = () => {
+      const remaining = expires();
+      if (remaining <= 0 || remaining > FIELD_ACCESS_MS) refresh();
+    };
+    const timer = window.setTimeout(refresh, Math.max(0, expires()));
+    window.addEventListener('pageshow', checkAge);
+    document.addEventListener('visibilitychange', checkAge);
     let alive = true;
     let verifying: AbortController | null = null;
     const reconnect = async () => {
@@ -84,8 +92,11 @@ const Root: React.FC = () => {
       alive = false;
       verifying?.abort();
       window.removeEventListener('online', reconnect);
+      window.clearTimeout(timer);
+      window.removeEventListener('pageshow', checkAge);
+      document.removeEventListener('visibilitychange', checkAge);
     };
-  }, [session]);
+  }, [session, refresh]);
   useEffect(() => {
     const changed = (event: StorageEvent) => {
       if (!event.key || ['agriquill.reporter', 'agriquill.accessCode', 'agroguard_token'].includes(event.key))
@@ -105,13 +116,23 @@ const Root: React.FC = () => {
     if (session.workspace === 'buyer') return <Procurement />;
     if (session.workspace !== 'it' && session.workspace !== 'training') {
       return (
-        <main className="p-6 max-w-xl mx-auto">
+        <main className="p-6 max-w-xl mx-auto text-(--ops-ink)">
+          <h1 className="mb-3 text-xl font-bold">
+            {session.offlineExpired
+              ? my ? 'အင်တာနက် ပြန်ချိတ်ပါ' : 'Reconnect to your farm'
+              : my ? 'လယ်ယာ ချိတ်ဆက်မှု' : 'Check farm access'}
+          </h1>
           <p role="alert">
-            {my
+            {session.offlineExpired
+              ? my
+                ? 'အော့ဖ်လိုင်း အသုံးပြုချိန် ကုန်သွားပါပြီ။ ဖုန်းတွင် သိမ်းထားသော မှတ်တမ်းများကို ပို့ရန် အင်တာနက်ချိတ်ပြီး ထပ်စမ်းပါ။'
+                : 'Offline access expired. Reconnect and retry to send records saved on this device.'
+              : my
               ? 'လယ်ယာ ချိတ်ဆက်မှုကို အတည်မပြုနိုင်ပါ။ အင်တာနက်ချိတ်ပြီး ထပ်စမ်းပါ။'
               : 'We could not confirm your assignment. Reconnect and retry, or ask your farm administrator to check access.'}
           </p>
-          <button type="button" className="ops-btn" onClick={refresh}>
+          <code className="block my-4 text-sm text-(--ops-ink-3)">{session.offlineExpired ? 'FARM-OFFLINE' : 'FARM-ACCESS'}</code>
+          <button type="button" className="ops-btn is-primary mr-2" onClick={refresh}>
             {my ? 'ထပ်စမ်းပါ' : 'Retry'}
           </button>
           <SignOutButton className="ops-btn" />

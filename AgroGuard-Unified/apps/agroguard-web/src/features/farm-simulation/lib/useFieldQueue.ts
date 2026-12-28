@@ -107,7 +107,7 @@ export function useFieldQueue(onSent?: () => void, farmId?: string) {
     ...(session?.assignment_revision ? [session.assignment_revision] : []),
   ]);
   const [state, setState] = useState<{ scope: string; rows: Entry[]; error: string | null }>({
-    scope,
+    scope: '',
     rows: [],
     error: null,
   });
@@ -188,15 +188,13 @@ export function useFieldQueue(onSent?: () => void, farmId?: string) {
           await acknowledge(next, result);
           if (result.photoPending) queue.mediaAdded = true;
           changed = true;
-          if (queue.active)
-            setState((prev) =>
-              prev.scope !== scope
-                ? prev
-                : {
-                    ...prev,
-                    rows: prev.rows.filter((row) => row.item.id !== next.item.id || row.item.kind !== next.item.kind),
-                  }
-            );
+          // A receipt may replace a reading with a photo or a correction.
+          // Only a fresh store read can establish that the last item is gone.
+          if (queue.active && result.result === 'done' && !result.photoPending)
+            setState((prev) => {
+              if (prev.scope !== scope || prev.rows.length <= 1) return prev;
+              return { ...prev, rows: prev.rows.filter((row) => row.item.id !== next.item.id || row.item.kind !== next.item.kind) };
+            });
         }
         if ((changed || failure) && queue.active) await refresh(failure);
         if (changed && queue.active) sent.current?.();
@@ -273,7 +271,7 @@ export function useFieldQueue(onSent?: () => void, farmId?: string) {
     lastError: state.scope === scope ? state.error : null,
     conflicts: rows.flatMap((r) => (r.issue ? [{ item: r.item, message: r.issue }] : [])),
   };
-  return { items, report, online, add, flush, correct, held, rejected: rows.filter((row) => row.issue) };
+  return { ready: state.scope === scope, items, report, online, add, flush, correct, held, rejected: rows.filter((row) => row.issue) };
 }
 
 export function useReporter(): [string, (name: string) => void] {

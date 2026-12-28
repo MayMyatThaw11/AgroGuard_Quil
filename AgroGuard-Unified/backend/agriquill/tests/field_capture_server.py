@@ -1,11 +1,12 @@
 import argparse
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import uvicorn
 from pydantic import SecretStr
 
-from agriquill import live, store
+from agriquill import live, producers, store
 from agriquill.api.main import app
 from agriquill.config import get_settings
 
@@ -47,6 +48,25 @@ def serve(*, market: bool = False, port: int | None = None) -> None:
             )
             live.register(farm, text, "fixture")
         try:
+            if market:
+                profile = producers.create(
+                    "fixture-coop",
+                    "cooperative",
+                    {
+                        "kind": "household",
+                        "name": "Synthetic grower",
+                        "township": "Pathein",
+                        "lat": 16.78,
+                        "lon": 94.73,
+                        "on_behalf": True,
+                        "crops": [{"produce": "rice", "area_ha": 1.0, "harvest_month": 3}],
+                        "consent": {"by": "Fixture", "read_aloud": True, "text_version": "v1"},
+                    },
+                )
+                with patch.object(
+                    producers.secrets, "token_urlsafe", return_value="fixture-grower"
+                ):
+                    producers.claim(None, profile["id"], profile["claim_code"], "4321")
             bind_port = port or (18111 if market else 18110)
             uvicorn.run(app, host="127.0.0.1", port=bind_port, access_log=False)
         finally:

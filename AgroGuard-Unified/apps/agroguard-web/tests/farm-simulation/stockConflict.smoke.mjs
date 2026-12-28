@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { capture } from './fieldEvidence.mjs';
 import { chromium } from 'playwright-core';
 
 const url = process.env.AQ_URL || 'http://127.0.0.1:15176/farmsim/';
 const apiBase = new URL('/api/v1/agriquill', url).href;
+assert(['localhost', '127.0.0.1'].includes(new URL(url).hostname));
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] });
 const errors = [];
 
@@ -10,7 +12,7 @@ const api = async (context, method, path, token, body, extraHeaders = {}) => {
   const res = await context.request.fetch(`${apiBase}${path}`, {
     method,
     headers: {
-      ...(token ? { 'X-AgriQuill-Write-Token': token } : {}),
+      ...(token ? { [token === 'fixture-grower' ? 'X-AgriQuill-Producer-Token' : 'X-AgriQuill-Write-Token']: token } : {}),
       ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       ...extraHeaders,
     },
@@ -29,13 +31,20 @@ try {
   const neededBy = new Date(Date.now() + 21 * 86400000).toISOString().slice(0, 10);
   const runTown = `Pathein-${Date.now().toString(36).slice(-4)}`;
 
-  const listing = await api(seedCtx, 'POST', '/market/listings', 'fixture-ops', {
+  const stock = {
     produce: 'rice',
     qty_kg: 5000,
     ready_on: neededBy,
     town: runTown,
     lat: 16.78,
     lon: 94.73,
+  };
+  const forbidden = await api(seedCtx, 'POST', '/market/listings', 'fixture-ops', stock);
+  assert.equal(forbidden.status, 403);
+  const producer = await api(seedCtx, 'GET', '/market/producers/mine', 'fixture-grower');
+  assert.equal(producer.status, 200);
+  const listing = await api(seedCtx, 'POST', '/market/listings', 'fixture-grower', {
+    ...stock, producer_id: producer.json[0].id,
   });
   assert.equal(listing.status, 201, `Listing creation failed: ${JSON.stringify(listing)}`);
 
@@ -59,13 +68,13 @@ try {
   });
   assert.equal(beaPre.status, 201);
 
-  const baoOffer = await api(seedCtx, 'POST', `/market/preorders/${baoPre.json.id}/offers`, 'fixture-ops', {
+  const baoOffer = await api(seedCtx, 'POST', `/market/preorders/${baoPre.json.id}/offers`, 'fixture-grower', {
     listing_id: listing.json.id,
     qty_kg: 4000,
   });
   assert.equal(baoOffer.status, 201);
 
-  const beaOffer = await api(seedCtx, 'POST', `/market/preorders/${beaPre.json.id}/offers`, 'fixture-ops', {
+  const beaOffer = await api(seedCtx, 'POST', `/market/preorders/${beaPre.json.id}/offers`, 'fixture-grower', {
     listing_id: listing.json.id,
     qty_kg: 4000,
   });
@@ -98,42 +107,44 @@ try {
   const bao = await openBuyer('Bao', 'fixture-buyer', baoPre.json.id);
   const bea = await openBuyer('Bea', 'fixture-buyer-2', beaPre.json.id);
 
-  // 4. Bao selects first -> 200
-  const baoSelectRes = bao.page.waitForResponse(
-    (r) => r.request().method() === 'POST' && r.url().includes('/select')
-  );
-  await bao.page.getByRole('button', { name: 'Select' }).first().click();
-  assert.equal((await baoSelectRes).status(), 200);
-
-  // 5. Bea clicks Select on the stale 4,000 kg candidate -> 409, alert visible, refreshed with selectable === false
-  const beaSelectRes = bea.page.waitForResponse(
-    (r) => r.request().method() === 'POST' && r.url().includes('/select')
-  );
-  const beaRefreshRes = bea.page.waitForResponse(
-    (r) => r.request().method() === 'GET' && r.url().endsWith(`/preorders/${beaPre.json.id}/offers`)
-  );
-  await bea.page.getByRole('button', { name: 'Select' }).first().click();
-  assert.equal((await beaSelectRes).status(), 409);
-  const refreshedCandidates = await (await beaRefreshRes).json();
+  // Queue both browser POSTs at the same barrier, then release them together.
+  let release;
+  const barrier = new Promise(resolve => { release = resolve; });
+  let arrivals = 0;
+  const select = async (buyer, pre, offer, token) => {
+    const resource = `/preorders/${pre.json.id}/offers`;
+    const path = `${resource}/${offer.json.id}/select`;
+    await buyer.page.route('**' + path, async route => {
+      if (++arrivals === 2) release();
+      await barrier;
+      await route.continue();
+    });
+    const response = buyer.page.waitForResponse(r => r.url().endsWith(path));
+    const refresh = buyer.page.waitForResponse(r => r.url().endsWith(resource));
+    await buyer.page.getByRole('button', { name: 'Select' }).first().click();
+    return { ...buyer, path, token, id: offer.json.id, status: (await response).status(), rows: await (await refresh).json() };
+  };
+  const results = await Promise.all([
+    select(bao, baoPre, baoOffer, 'fixture-buyer'),
+    select(bea, beaPre, beaOffer, 'fixture-buyer-2'),
+  ]);
+  assert.equal(arrivals, 2);
+  const [winner, loser] = results.sort((a, b) => a.status - b.status);
+  assert.deepEqual([winner.status, loser.status], [200, 409]);
+  const refreshedCandidates = loser.rows;
   assert.equal(refreshedCandidates.length, 1);
   assert.equal(refreshedCandidates[0].selectable, false);
+  await loser.page.getByText('Full amount unavailable').waitFor();
+  await loser.page.getByText(/This offer was not selected/).waitFor();
+  assert.equal(await loser.page.getByText(/Could not load this/).count(), 0);
+  await capture(loser.page, 'stock-conflict');
+  assert(await loser.page.getByRole('button', { name: 'Select' }).first().isDisabled());
+  assert.match(await loser.page.locator('.aq-fm-mk-offer').nth(loser.idx).innerText(), /4 t|4,000/);
 
-  await bea.page.locator('[data-ui-panel="buyer"] [role="alert"]').waitFor();
-  await bea.page.getByText('Full amount unavailable').waitFor();
-  assert.equal(await bea.page.getByRole('button', { name: 'Select' }).first().isDisabled(), true);
-  assert.match(await bea.page.locator('.aq-fm-mk-offer').nth(bea.idx).innerText(), /4 t|4,000/);
-
-  // 6. Retry winner idempotently via API (200) and verify 1,000 kg residual
-  const retryWinner = await api(
-    seedCtx,
-    'POST',
-    `/market/preorders/${baoPre.json.id}/offers/${baoOffer.json.id}/select`,
-    'fixture-buyer',
-    {}
-  );
+  const retryWinner = await api(seedCtx, 'POST', '/market' + winner.path, winner.token, {});
   assert.equal(retryWinner.status, 200);
 
-  const sellerOffers = await api(seedCtx, 'GET', '/market/offers/mine', 'fixture-ops');
+  const sellerOffers = await api(seedCtx, 'GET', '/market/offers/mine', 'fixture-grower');
   assert.equal(sellerOffers.status, 200);
   const selectedOnLot = sellerOffers.json.filter(
     (row) => row.listing_id === listing.json.id && row.status === 'selected'
@@ -141,6 +152,7 @@ try {
   const committedKg = selectedOnLot.reduce((sum, row) => sum + row.qty_kg, 0);
   const remainingKg = listing.json.qty_kg - committedKg;
   assert.equal(selectedOnLot.length, 1, `Expected 1 selected offer, got ${JSON.stringify(selectedOnLot)}`);
+  assert.equal(selectedOnLot[0].id, winner.id);
   assert.equal(remainingKg, 1000, `Expected 1000 kg remaining, got ${remainingKg}`);
   assert.deepEqual(errors, []);
 
@@ -152,8 +164,8 @@ try {
       bao_offer_id: baoOffer.json.id,
       bea_preorder_id: beaPre.json.id,
       bea_offer_id: beaOffer.json.id,
-      winner_status: 200,
-      loser_status: 409,
+      winner_offer: winner.id, winner_status: winner.status,
+      loser_offer: loser.id, loser_status: loser.status,
       loser_refreshed_selectable: refreshedCandidates[0].selectable,
       retry_winner_status: retryWinner.status,
       committed_kg: committedKg,

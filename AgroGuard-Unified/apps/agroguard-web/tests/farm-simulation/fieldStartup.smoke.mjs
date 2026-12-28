@@ -1,11 +1,29 @@
 import assert from 'node:assert/strict';
+import { capture } from './fieldEvidence.mjs';
 import { chromium } from 'playwright-core';
 
 const url = (process.env.AQ_URL || 'http://127.0.0.1:15174/farmsim/') + '?story&farm=farm_b';
+assert(['localhost', '127.0.0.1'].includes(new URL(url).hostname));
 const browser = await chromium.launch({ channel: 'chrome' });
+// Z models the 640 CSS pixel layout at 200%. Browser zoom needs a separate desktop check.
+const surfaces = [['P', 360, 800], ['T', 768, 1024], ['K', 1440, 900], ['Z', 640, 400]];
 try {
-  for (const lang of ['en', 'my']) {
-    const page = await browser.newPage({ viewport: { width: 360, height: 800 }, hasTouch: true });
+  for (const [surface, width, height] of surfaces) for (const lang of ['en', 'my']) {
+    const touch = surface === 'P' || surface === 'T';
+    const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch, deviceScaleFactor: surface === 'Z' ? 2 : 1 });
+    const screen = async (state) => {
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), state + ' overflow');
+      await capture(page, [surface, lang, state].join('-'));
+    };
+    const activate = async (button) => {
+      await button.waitFor();
+      if (touch) return button.tap();
+      for (let n = 0; n < 25 && !(await button.evaluate(el => el === document.activeElement)); n++)
+        await page.keyboard.press('Tab');
+      assert(await button.evaluate(el => el.matches(':focus-visible') &&
+        (getComputedStyle(el).outlineStyle !== 'none' || getComputedStyle(el).boxShadow !== 'none')), 'focus missing');
+      await page.keyboard.press('Enter');
+    };
     const privateRequests = [],
       errors = [];
     let attempts = 0;
@@ -27,6 +45,10 @@ try {
           return route.fulfill({ status: 503, json: { detail: 'Synthetic outage' } });
         }
         if (attempts === 3) return route.fulfill({ status: 401, json: { detail: 'Expired' } });
+        if (attempts >= 4) return route.fulfill({ json: {
+          name: 'Ann', account: 'fixture', workspace: attempts === 4 ? 'farmer' : 'unassigned',
+          roles: [], sign_in_required: true, farms: attempts === 4 ? ['farm_a', 'farm_b'] : [],
+        } });
       } else privateRequests.push(path.pathname);
       return route.continue();
     });
@@ -44,22 +66,49 @@ try {
       .waitFor();
     const progressMs = await elapsed();
     assert(progressMs < 2500);
+    await screen('opening');
     await page.getByRole('alert').waitFor();
     assert.deepEqual(privateRequests, []);
     assert(!/farm_a|farm_b|F-01/.test(await page.locator('body').innerText()));
+    await screen('outage');
     const start = await elapsed();
-    await page.getByRole('button', { name: lang === 'en' ? 'Retry' : 'ထပ်စမ်းပါ' }).click();
-    await page.getByRole('button', { name: /F-01/ }).click();
+    await activate(page.getByRole('button', { name: lang === 'en' ? 'Retry' : 'ထပ်စမ်းပါ' }));
+    await activate(page.getByRole('button', { name: /F-01/ }));
     await page.locator('input[min="-40"]').waitFor();
     const retryMs = (await elapsed()) - start;
+    const depth = page.locator('input[min="-40"]');
+    if (surface === 'T') {
+      await depth.fill('7');
+      await page.setViewportSize({width: height, height: width});
+      assert.equal(await depth.inputValue(), '7');
+      assert(await depth.evaluate(el => el === document.activeElement));
+    }
+    await screen('field');
     assert.equal(attempts, 2);
     assert(!privateRequests.some((path) => path.includes('farm_b')));
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.locator('#si-name').waitFor();
     assert.equal(await page.evaluate(() => localStorage.getItem('agriquill.fieldSession.v1')), null);
     assert.equal(attempts, 3);
+    assert.equal(await page.locator('#si-code').inputValue(), '');
+    await screen('signin');
+    const reads = privateRequests.length;
+    await page.locator('.si-demo').click();
+    await page.locator('#example-farm:focus').waitFor();
+    await page.locator('#example-farm [role=button]').last().press('Enter');
+    assert.equal(attempts, 3);
+    assert.equal(privateRequests.length, reads);
+    if (surface === 'P') await screen('demo');
+    for (const state of ['conflict', 'unlinked']) {
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.getByText('FARM-ACCESS', {exact:true}).waitFor();
+      assert(!/farm_a|farm_b|F-01/.test(await page.locator('body').innerText()));
+      await screen(state);
+    }
+    assert.equal(privateRequests.length, reads);
+    assert.equal(attempts, 5);
     assert.deepEqual(errors, []);
-    console.log(lang, { progressMs, retryMs }, 'held session, 503, retry and 401 passed');
+    console.log(surface, lang, { progressMs, retryMs }, 'held, 503, retry, 401, conflict, unlinked');
     await page.close();
   }
 } finally {

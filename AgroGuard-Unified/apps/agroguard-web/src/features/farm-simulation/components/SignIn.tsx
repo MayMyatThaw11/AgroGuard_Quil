@@ -280,10 +280,9 @@ export const SignIn: React.FC<{ onSignedIn: () => void }> = ({ onSignedIn }) => 
                 <div className="si-offline-note">
                   <span>
                     {my
-                      ? 'လိုင်းပြတ်ချိန်တွင် ဤစက်ပေါ်၌ ဆက်လက်သိမ်းဆည်းနိုင်သည်'
-                      : 'Offline field session stays ready on this device'}
+                      ? 'ပထမဆုံး အင်တာနက်ချိတ်ပြီး ဝင်ပါ။ မျှဝေသုံးသော ဖုန်းတွင် အလုပ်ပြီးလျှင် ထွက်ပါ။'
+                      : 'Sign in online first. On a shared phone, sign out when you finish.'}
                   </span>
-                  <span className="si-mint-pill">72h cache</span>
                 </div>
 
                 {error ? (
@@ -300,13 +299,13 @@ export const SignIn: React.FC<{ onSignedIn: () => void }> = ({ onSignedIn }) => 
               </form>
             </div>
 
-            <a className="si-demo" href={`${window.location.pathname}?story`}>
+            <a className="si-demo" href="#example-farm">
               <span className="si-demo-icon" aria-hidden="true">
                 <Compass size={18} strokeWidth={1.9} />
               </span>
               <span className="si-demo-text">
                 <strong>{my ? 'နမူနာလယ်ယာကို ကြည့်ရန်' : 'Explore read-only demo farm'}</strong>
-                <small>{my ? 'ဝင်ရောက်ကုဒ်မလိုဘဲ လေ့လာနိုင်သည်' : 'Guided walkthrough · no access code needed'}</small>
+                <small>{my ? 'ဝင်ရောက်ကုဒ်မလိုဘဲ လေ့လာနိုင်သည်' : 'Compare sample water readings without signing in'}</small>
               </span>
               <ArrowRight size={17} strokeWidth={1.9} aria-hidden="true" />
             </a>
@@ -332,16 +331,16 @@ export const SignIn: React.FC<{ onSignedIn: () => void }> = ({ onSignedIn }) => 
               <h2 className="si-hero-title">
                 {my
                   ? 'လယ်ကွင်းမှတ်တမ်းနှင့် ဆုံးဖြတ်ချက်များကို တိကျစွာ ထိန်းသိမ်းပါ။'
-                  : 'Field records and farm decisions, grounded in measured evidence.'}
+                  : 'Check water levels by plot'}
               </h2>
               <p className="si-hero-sub">
                 {my
                   ? 'လိုင်းအားနည်းသော ဒေသများရှိ လယ်သမား၊ ဝယ်ယူသူနှင့် တာဝန်ခံများအတွက်။'
-                  : 'Built for growers, buyers, and operations teams working across low-connectivity paddy regions.'}
+                  : 'Select a plot below to see an example tube reading. These values are simulated.'}
               </p>
             </div>
 
-            <div className="si-showcase">
+            <div className="si-showcase" id="example-farm" tabIndex={-1}>
               <div className="si-showcase-head">
                 <span className="si-showcase-tag">
                   {my ? 'နမူနာပြသမှု · AWD ရေပြွန်' : 'Example preview · AWD tube'}
@@ -478,7 +477,6 @@ export const SignIn: React.FC<{ onSignedIn: () => void }> = ({ onSignedIn }) => 
 
         <footer className="si-footer">
           <span>AgriQill Field OS</span>
-          <span>Local-First Ready · Offline Capture</span>
         </footer>
       </div>
     </main>

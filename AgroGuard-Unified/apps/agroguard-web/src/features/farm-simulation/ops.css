@@ -154,6 +154,13 @@
   text-overflow: ellipsis;
 }
 
+.field-header .ops-btn,
+.field-header .ops-btn.is-icon,
+.field-header ~ * form .ops-btn {
+  min-height: 44px;
+  min-width: 44px;
+}
+
 .ops-chip {
   display: inline-flex;
   align-items: center;

@@ -12,7 +12,7 @@ import { AccessCodeField } from './AccessCodeField.tsx';
 import { ProposalList } from './ProposalList.tsx';
 import { TubeReadingForm } from './TubeReadingForm.tsx';
 import { useFarmField, type FarmField } from './useFarmField.ts';
-import { activeSession, fieldPlots, type CapturePlot } from '../../lib/session.ts';
+import { activeSession, fieldPlots, fieldVerifiedAt, type CapturePlot } from '../../lib/session.ts';
 import { archiveLegacyQueue } from '../../lib/fieldStore.ts';
 
 type Role = 'crew' | 'manager' | 'buyer';
@@ -302,12 +302,12 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
 
   return (
     <main className="min-h-screen bg-(--ops-haze) text-(--ops-ink) px-4 py-4 max-w-xl mx-auto">
-      <header className="flex flex-wrap items-center gap-2 mb-3">
+      <header className="field-header flex flex-wrap items-center gap-2 mb-3">
         <div className="flex-1 min-w-0">
           {restricted ? (
             <>
-              <h1 className="text-[18px] font-bold truncate">{farmId}</h1>
-              <p className="text-[12px] text-(--ops-ink-3) truncate">{t('app.title')}</p>
+              <h1 className="text-[18px] font-bold wrap-anywhere">{farmId}</h1>
+              <p className="text-[12px] text-(--ops-ink-3)">{t('app.title')}</p>
             </>
           ) : (
             <>
@@ -316,17 +316,17 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
             </>
           )}
         </div>
-        <span className={`ops-chip tabular-nums ${field.online ? 'is-green' : 'is-amber'}`} role="status">
+        <span className="order-last basis-full flex items-center gap-2 tabular-nums text-sm" role="status">
           {field.online ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
           {field.online ? t('net.online') : t('net.offline')}
-          {field.queued > 0
+          {field.rejected.length
+            ? ` · ${my ? 'ပြင်ရန်လိုသည်' : 'Needs correction'} (${field.rejected.length})`
+            : field.queued > 0
             ? field.queued === field.pendingPhotos
               ? ` · ${my ? 'လက်ခံပြီး · ဓာတ်ပုံပို့ရန်ကျန်' : 'Accepted · Photos pending'} (${t('net.waiting', { n: field.queued })})`
               : ` · ${my ? 'ဖုန်းတွင်သိမ်းထား' : 'Saved locally'} (${t('net.waiting', { n: field.queued })})`
-            : field.pendingPhotos > 0
-              ? ` · ${my ? 'ဓာတ်ပုံပို့ရန်ကျန်' : 'Photos pending'} (${field.pendingPhotos})`
-              : field.online && !field.lastError
-                ? ` · ${my ? 'ဆာဗာလက်ခံပြီး' : 'Synced'}`
+              : field.queueReady && field.online && !field.lastError && !field.held && !legacy
+                ? ` · ${my ? 'ပို့ရန် မကျန်ပါ' : 'No pending uploads'}`
                 : ''}
         </span>
         <SignOutButton className="ops-btn" />
@@ -340,6 +340,14 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
         </button>
       </header>
+      {restricted && !field.online && fieldVerifiedAt() > 0 && (
+        <p className="mb-3 text-sm" style={{ color: 'var(--ops-ink-3)' }}>
+          {my ? 'နောက်ဆုံး အတည်ပြုချိန်' : 'Access last verified'}{' '}
+          <time dateTime={new Date(fieldVerifiedAt()).toISOString()}>
+            {new Date(fieldVerifiedAt()).toLocaleString(my ? 'my-MM' : 'en-GB')}
+          </time>
+        </p>
+      )}
 
       <LanguagePicker />
       {field.held > 0 && (
@@ -411,7 +419,7 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
         />
       )}
 
-      {error && role !== 'buyer' && (
+      {error && role !== 'buyer' && !(restricted && plots.length > 0 && !plan?.paddies) && (
         <p className="mb-3 text-[13px] text-(--ops-amber)" role="status">
           {plan
             ? my
@@ -420,7 +428,7 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
             : error}
         </p>
       )}
-      {field.lastError && (
+      {field.lastError && field.queued > 0 && (
         <p className="mb-3 text-[12px] text-(--ops-amber)" role="status">
           {t('send.notSent', { error: field.lastError })}{' '}
           <button type="button" className="underline" onClick={() => void field.flush()}>
@@ -434,7 +442,7 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
         return (
           <section key={row.key} className="ops-task mb-3">
             <p className="text-[13px] text-(--ops-red)" role="alert">
-              {t('send.rejected', { reason: row.issue ?? '' })}
+              {t('send.rejected', { reason: (row.issue ?? '').replaceAll('wind_ms', t('tube.wind')).replaceAll('water_depth_cm', t('tube.depth')) })}
             </p>
             {item.kind === 'reading' && values.length > 0 && (
               <form

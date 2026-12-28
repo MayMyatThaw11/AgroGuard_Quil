@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { capture } from './fieldEvidence.mjs';
 import { chromium } from 'playwright-core';
 
 const url = process.env.AQ_URL || 'http://127.0.0.1:15174/farmsim/';
@@ -62,6 +63,8 @@ try {
   assert.equal(sent.length, 0);
   await signIn(farmer, 'Ann', 'a');
   await farmer.getByText(/Earlier assignment entries held for review/).waitFor();
+  await capture(it, 'it-revision');
+  await capture(farmer, 'revoked-draft');
   await farmer.getByRole('button', { name: /F-01/ }).click();
   await farmer.locator('input[min="-40"]').fill('10');
   const accepted = farmer.waitForResponse((r) => r.url().endsWith('/telemetry/readings'));

@@ -10,6 +10,7 @@ export const OFFLINE_UNSIGNED =
   'The farm service cannot be reached, and nobody has signed in on this device. Connect and try again.';
 
 export interface Session {
+  offlineExpired?: boolean;
   buyer_kind?: string | null;
   assignment_revision?: number;
   name: string;
@@ -22,6 +23,17 @@ export interface Session {
 export type SessionState = Session | { open: true } | null;
 
 let active: Session | null = null;
+export const FIELD_ACCESS_MS = 72 * 3600000;
+let checkedAt = 0;
+
+export function fieldVerifiedAt(): number {
+  return active?.workspace === 'farmer' ? checkedAt : 0;
+}
+
+function validTime(at: number) {
+  const age = Date.now() - at;
+  return Number.isSafeInteger(at) && age >= 0 && age < FIELD_ACCESS_MS;
+}
 const FIELD_SESSION = 'agriquill.fieldSession.v1';
 const PLOTS = 'agriquill.capturePlots.v1';
 
@@ -50,8 +62,7 @@ export function fieldPlots(farm: string, plots?: CapturePlot[]): CapturePlot[] {
       prior.revision === active.assignment_revision &&
       prior.farm === farm &&
       Array.isArray(prior.plots) &&
-      Date.now() >= prior.at &&
-      Date.now() - prior.at <= 72 * 3600000
+      validTime(prior.at)
     )
       return prior.plots;
   } catch {
@@ -63,6 +74,7 @@ export function fieldPlots(farm: string, plots?: CapturePlot[]): CapturePlot[] {
 function verified(name: string, me: AuthMe): Session {
   const { sign_in_required: _required, ...profile } = me;
   const session = { ...profile, name };
+  checkedAt = Date.now();
   setAssignment(me.account, me.assignment_revision);
   try {
     localStorage.removeItem(FIELD_SESSION);
@@ -84,7 +96,7 @@ function verified(name: string, me: AuthMe): Session {
           account: me.account,
           revision: me.assignment_revision,
           farm: me.farms[0],
-          at: Date.now(),
+          at: checkedAt,
         })
       );
     }
@@ -128,13 +140,13 @@ export function resumeStoredSession(): Session | null {
   if (!name || !accessCode()) return null;
   try {
     const entry = JSON.parse(localStorage.getItem(FIELD_SESSION) ?? 'null');
-    if (
-      entry?.name === name &&
-      entry.account &&
-      entry.farm &&
-      Date.now() >= entry.at &&
-      Date.now() - entry.at <= 72 * 3600000
-    ) {
+    if (entry?.name === name && entry.account && entry.farm) {
+      if (!validTime(entry.at)) {
+        setAssignment();
+        active = { name, roles: [], offlineExpired: true };
+        return active;
+      }
+      checkedAt = entry.at;
       setAssignment(entry.account, entry.revision);
       active = {
         name,

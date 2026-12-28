@@ -47,6 +47,8 @@ const Candidates: React.FC<{ order: MyPreorder; place?: BuyerPlace; onDirections
   const weight = useWeight();
   const [rows, setRows] = useState<Candidate[] | null>(null);
   const [error, setError] = useState('');
+  const [conflict, setConflict] = useState(false);
+  const [selecting, setSelecting] = useState(false);
   const offersAbort = useRef<AbortController | null>(null);
   const load = useCallback(() => {
     offersAbort.current?.abort();
@@ -70,6 +72,13 @@ const Candidates: React.FC<{ order: MyPreorder; place?: BuyerPlace; onDirections
   if (!rows.length && !error) return <p className="aq-fm-mk-quiet">{t('farmMap.buyer.noOffers')}</p>;
   return (
     <div className="aq-fm-mk-candidates" role="table" aria-label={t('farmMap.buyer.candidates')}>
+      {conflict ? (
+        <p className="aq-fm-mk-error" role="alert">
+          {my
+            ? 'ပမာဏ ပြောင်းလဲသွားသဖြင့် ဤကမ်းလှမ်းချက်ကို မရွေးချယ်ရသေးပါ။ ပမာဏအသစ်ကို ပြန်ညှိပါ။'
+            : 'Availability changed. This offer was not selected. Agree on a new quantity before trying again.'}
+        </p>
+      ) : null}
       {error ? <p className="aq-fm-mk-error" role="alert">{t('farmMap.market.error', { error })}</p> : null}
       {sortByLanded(rows).map((row) => (
         <div key={row.id} className="aq-fm-mk-cand">
@@ -93,15 +102,20 @@ const Candidates: React.FC<{ order: MyPreorder; place?: BuyerPlace; onDirections
                   <span className="aq-fm-mk-quiet">
                     {my ? 'ပမာဏအပြည့် မရနိုင်ပါ' : 'Full amount unavailable'}
                   </span>
-                  <AqButton onClick={load}>{my ? 'ပြန်စစ်ရန်' : 'Refresh'}</AqButton>
+                  <AqButton onClick={() => { setConflict(false); setError(''); load(); }}>{my ? 'ပြန်စစ်ရန်' : 'Refresh'}</AqButton>
                 </span>
               ) : (
-                <AqButton onClick={() => {
+                <AqButton disabled={selecting} onClick={() => {
                   setError('');
+                  setConflict(false);
+                  setSelecting(true);
                   void selectOffer(order.id, row.id).then(load, (e) => {
-                    setError(message(e));
-                    if (e instanceof ApiError && e.status === 409) load();
-                  });
+                    if (e instanceof ApiError && e.status === 409) {
+                      setConflict(true);
+                      setRows(current => current?.map(offer => offer.id === row.id ? { ...offer, selectable: false } : offer) ?? null);
+                      load();
+                    } else setError(message(e));
+                  }).finally(() => setSelecting(false));
                 }}>
                   <CheckCircle2 size={14} aria-hidden="true" />{t('farmMap.buyer.select')}
                 </AqButton>

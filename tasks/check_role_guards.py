@@ -6,7 +6,6 @@ from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-
 ROOT = Path(__file__).resolve().parent
 BACKEND = ROOT.parent / "AgroGuard-Unified/backend/agriquill"
 
@@ -16,6 +15,7 @@ def check():
     os.chdir(BACKEND)
     from fastapi.testclient import TestClient
     from pydantic import SecretStr
+
     from agriquill import store
     from agriquill.api.main import app
     from agriquill.config import get_settings
@@ -33,8 +33,11 @@ def check():
         settings.builtin_user = None
         settings.public_farms = ""
         settings.farm_market_enabled = True
+        settings.telemetry_webhook_token = SecretStr("fixture-hook")
+        settings.agroguard_jwt_secret = None
         settings.users = SecretStr(
-            "Ann:sample-a:farmer:farm_a;Bao:sample-b:buyer;Lee:sample-it:it"
+            "Ann:sample-a:farmer:farm_a;Bao:sample-b:buyer;Lee:sample-it:it;"
+            "Ben:sample-c:farmer:farm_b"
         )
         live.register("farm_a", contract_text("farm_a"), "fixture")
         live.register("farm_b", contract_text("farm_b"), "fixture")
@@ -48,24 +51,115 @@ def check():
         actors = {
             "F": {header: "sample-a", "X-AgriQuill-Assignment": stamp},
             "B": {header: "sample-b"},
+            "I": {header: "sample-it"},
+            "S": {},
         }
+
+        def changes():
+            # Count writes on this isolated store's shared SQLite connections and ledger.
+            ledger = Path(settings.ledger_path)
+            return (
+                sum(conn.total_changes for conn, _ in store._CONNS.values()),
+                ledger.stat().st_size if ledger.exists() else 0,
+            )
 
         results = []
         try:
-            for row in rows:
+            # Run revoked sessions last, after testing the original assigned user.
+            for row in sorted(rows, key=lambda r: r["ID"].endswith("-R")):
                 actor = row["ID"][-1]
-                if (
-                    actor not in actors
-                    or row["Proposed acceptance"] != "No access through this role"
+                method, template = row["Operation"].split(" ", 1)
+                public = template in {
+                    "/health",
+                    "/api/v1/agriquill/health",
+                    "/api/v1/agriquill/market/enabled",
+                }
+                # The simulator and planning endpoints are computations, not
+                # signatures. Their effects require a separate positive test.
+                if actor == "I" and template.endswith(
+                    ("/tasks", "/plan", "/persona-plan", "/season-run")
                 ):
                     continue
-                method, template = row["Operation"].split(" ", 1)
+                rule = row["Proposed acceptance"]
+                if (
+                    actor in {"F", "B", "I"}
+                    and not public
+                    and not (
+                        rule == "No access through this role"
+                        or actor == "I"
+                        and "IT status alone" in rule
+                    )
+                ):
+                    continue
                 path = re.sub(
                     r"\{[^}]+\}", "fixture", template.replace("{farm_id}", "farm_b")
                 )
-                response = client.request(method, path, headers=actors[actor], json={})
-                status = str(response.status_code)
-                results.append((row["ID"], row["Operation"], status))
+                if actor == "R" and actor not in actors:
+                    revoke = client.put(
+                        "/api/v1/agriquill/admin/assignments/" + identity,
+                        headers=actors["I"],
+                        json={
+                            "expected_revision": profile["assignment_revision"],
+                            "farm_id": None,
+                            "reason": "isolated revocation fixture",
+                        },
+                    )
+                    assert revoke.status_code == 200, revoke.status_code
+                    actors["R"] = actors["F"]
+                    actors["switch"] = {**actors["F"], header: "sample-c"}
+                for case in ["R", "switch"] if actor == "R" else [actor]:
+                    expected = 401 if case == "S" else 403
+                    if public:
+                        expected = 200
+                    elif case == "S" and path.endswith("/claim"):
+                        expected = 404  # Unknown grower. A valid claim needs separate credentials.
+                    elif case in {"R", "switch"} and path.endswith("/auth/me"):
+                        expected = 200
+                    before = changes()
+                    response = client.request(
+                        method, path, headers=actors[case], json={}
+                    )
+                    unchanged = before == changes()
+                    body = response.json()
+                    safe = "farm_a" not in response.text
+                    if public:
+                        safe = body == (
+                            {"status": "ok"}
+                            if path.endswith("/health")
+                            else {"enabled": True}
+                        )
+                    elif expected == 200:
+                        safe = safe and body.get("farms") == (
+                            [] if case == "R" else ["farm_b"]
+                        )
+                        safe = safe and (body["account"] == identity) == (case == "R")
+                    elif case in {"R", "switch"}:
+                        safe = (
+                            safe
+                            and body.get("detail")
+                            == "assignment changed, sign in again"
+                        )
+                    if expected >= 400:
+                        safe = safe and set(body) == {
+                            "code",
+                            "detail",
+                            "message",
+                            "request_id",
+                            "status",
+                            "timestamp",
+                        }
+                    results.append(
+                        (
+                            row["ID"],
+                            row["Operation"],
+                            case,
+                            expected,
+                            response.status_code,
+                            "|".join(sorted(body)),
+                            safe,
+                            unchanged,
+                        )
+                    )
         finally:
             client.close()
             store.close_all()
@@ -73,12 +167,28 @@ def check():
         "w", encoding="utf-8", newline=""
     ) as output:
         writer = csv.writer(output, lineterminator="\n")
-        writer.writerow(["ID", "Operation", "Guard result"])
+        writer.writerow(
+            [
+                "ID",
+                "Operation",
+                "Session",
+                "Expected",
+                "Actual",
+                "Fields",
+                "Scope",
+                "Unchanged",
+            ]
+        )
         writer.writerows(results)
-    print(Counter(status for _, _, status in results))
-    if not results or any(status != "403" for _, _, status in results):
+    print(Counter(row[4] for row in results))
+    failures = [row for row in results if row[3] != row[4] or not row[6] or not row[7]]
+    if not results or failures:
+        for row in failures[:35]:
+            print(*row)
         raise SystemExit("Missing or failed denial cases")
-    print("403 responses establish denial for these named fixtures only.")
+    print(
+        "Named fixtures only. Assignment replay checks use the old stamp on both accounts."
+    )
 
 
 if __name__ == "__main__":

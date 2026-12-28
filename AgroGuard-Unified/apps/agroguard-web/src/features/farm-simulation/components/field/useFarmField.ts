@@ -12,6 +12,7 @@ export interface FarmField {
   proposals: Proposal[];
   pendingIds: Set<string>;
   queued: number;
+  queueReady: boolean;
   held: number;
   pendingPhotos: number;
   online: boolean;
@@ -83,6 +84,7 @@ export function useFarmField(farmId: string, onChange?: () => void, readOnly = f
     proposals,
     pendingIds,
     queued: queue.items.length,
+    queueReady: queue.ready,
     held: queue.held,
     pendingPhotos:queue.items.filter(item=> item.kind==='photo').length,
     online: queue.online,

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { capture } from './fieldEvidence.mjs';
 import { chromium } from 'playwright-core';
 
-const url = 'http://127.0.0.1:15174/farmsim/';
+const url = process.env.AQ_URL || 'http://127.0.0.1:15174/farmsim/';
+assert(['localhost', '127.0.0.1'].includes(new URL(url).hostname));
 const browser = await chromium.launch({ channel: 'chrome' });
 const context = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true });
 context.setDefaultTimeout(45000);
@@ -97,11 +99,34 @@ try {
   const saved = await ids('entries');
   assert.equal(new Set(saved).size, 90);
   assert.equal(sent.length, 0);
+  await page.getByText(/Access last verified/).waitFor();
+  await capture(page, 'offline-90');
+  await page.evaluate(() => {
+    const now = Date.now();
+    Date.now = () => now + 72 * 3600000;
+    window.dispatchEvent(new Event('pageshow'));
+  });
+  await page.getByText(/Offline access expired/).waitFor();
+  await capture(page, 'offline-expired');
+  assert.equal(await page.getByRole('button', { name: /F-01/ }).count(), 0);
+  assert.deepEqual(await ids('entries'), saved);
+  await page.evaluate(() => {
+    const key = 'agriquill.fieldSession.v1';
+    const value = JSON.parse(localStorage.getItem(key));
+    localStorage.setItem(key, JSON.stringify({ ...value, at: value.at - 72 * 3600000 }));
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByText(/Offline access expired/).waitFor();
+  assert.deepEqual(await ids('entries'), saved);
   const start = Date.now();
   await context.setOffline(false);
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await page.getByRole('button', { name: /F-01/ }).waitFor();
+  await page.getByText(/waiting/).first().waitFor();
   await page.waitForFunction(() => !document.body.innerText.includes('waiting'), null, { timeout: 180000 });
   await page.waitForFunction(() => !document.body.innerText.includes('Photos pending'), null, { timeout: 180000 });
   assert.deepEqual(await ids('entries'), []);
+  await capture(page, 'offline-recovered');
   assert.deepEqual(sent.map((r) => r.submission_id).sort(), saved);
   assert.equal(media.length, 30);
   assert.deepEqual(
