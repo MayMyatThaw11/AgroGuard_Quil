@@ -1,0 +1,57 @@
+# Spiral 1 verification · 29 December 2026
+
+**Spiral 1 stays open.** The [previous run](spiral-1-verification.md) and [original failures](spiral-1-results.md) remain available. The register has 456 passes, 459 in progress, 142 open and 8 blocked out of 1,065 Spiral 1 rows. Some rows are test variants. The totals do not measure readiness as a percentage.
+
+Codex ran local checks on Windows from approximately 00:17 Myanmar time, with synthetic accounts and isolated temporary stores. Source commit `0539e4a` on `codex/agriqill-workflows` has web tree `8016b86a67701ef6bf1fe76f8c08f098233a2a04` and backend tree `ded4c1dcc5999b6a3dbdde708fcbaba90777ac5e`. No external dispatch, live trade, deployment or model promotion.
+
+## Defects reproduced and fixed
+
+| Case | Before at cc85899 | Verified result |
+|---|---|---|
+| E01-C seasonal demand | A January commitment of 8,000 kg against a 10,000 kg season still advertised 10,000 kg in February. | The remaining capacity is 2,000 kg. Overlapping demand windows count that remainder once. See test_agriquill_season_match.py. |
+| SYS-06 manual evidence | A mixed-case, padded reporter passed the name check but the binary upload received 409. | New assigned readings use the authenticated name. The restart test also reads a legacy receipt without rewriting it. The original device, time, content and event survive replay. Another reporter and altered evidence are refused. See test_agriquill_farm_access.py. |
+| AUTH-136-B buyer history | A second buyer received 200 for the first buyer's order and payment summary. | Buyer-only access to another company returns 403. The owner's count is one. The seller fixture still works. The wider seller authorization policy remains a separate review. |
+| UX-04 and UX-08 | 4,130 kg displayed as 4.1 t. A lost acknowledgement could be mistaken for failed delivery. | The [order](evidence/spiral-1-followup/P-en-buyer-order.png) shows 4.13 t. The [pending confirmation](evidence/spiral-1-followup/P-en-lost-reading.png) explains how to retry without entering a duplicate. Depth examples explain the soil reference and sign. |
+
+## Access and isolation
+
+- ER2-A links [158 method and path pairs](evidence/api-inventory.csv) to resource groups, intended purposes and specific [guard results](evidence/guard-checks.csv). The 830 requests returned 652 × 403, 154 × 401, 23 × 200 and one 404 for an unknown claim. The farmer column targets another farm wherever applicable. The fixtures checked response shape, scope, SQLite change counters and ledger size. These checks cannot prove all successful projections or all side effects.
+- Two sessions replayed the old assignment stamp for every operation. The [UTC trace](evidence/assignment-trace.csv) records Ann's revocation and the rejected submissions for Ann and Ben. SYS-01 also used fieldAssignment with [IT history](evidence/spiral-1-followup/it-revision.png) and a [held 9 cm draft](evidence/spiral-1-followup/revoked-draft.png). After restoration only 10 cm arrived, revision 3, submission `q_14eeea58-be90-42c3-83d0-01eb44cdfae3`.
+- AUTH-002 and 111 cover the identity and feature-flag shapes. AUTH-050, 051, 153, 154 and 158 have assigned-device, latest source/time, plot, wrong-owner and evidence cases. The assignment directory, history and update were exercised for AUTH-155–157 in test_it_assignment_revision_and_revocation_fence.
+- AUTH-115–117, 122–123, 128–129, 131–132, 136 and 138 use the market and season API suites and buyerProcurement. Bao posted 1,000 kg under `pre-7b4c774f70b1` with one own order and no map chunks. An unrelated buyer received no matching cue or season orders. Only the ordering buyer confirmed the test delivery of 380 kg received and 20 kg rejected for bruising. Separate inventory checks on searches, demand creation, consent and surplus remain incomplete.
+- The guard table leaves 104 IT and 14 buyer cells unresolved. These are omissions from that specific runner. The [role matrix](role-checks.csv) also uses separate positive tests. ER2-B/C/D remain open for permissible projections, delegated purposes, audit evidence and fresh authorized reads after switches. A stale stamp denial alone never proves a new account can safely use a resource.
+
+## Browser and recovery checks
+
+Use the [capture directory](evidence/spiral-1-followup/) for 163 PNGs. P is 360 × 800 touch, T is 768 × 1024 with rotation, K is 1440 × 900 keyboard and Z is 640 × 400 CSS pixels for a reflow check. Each ran in English and Burmese. Representative screenshots were visually inspected. Native zoom, full focus traversal on every form, rotation persistence across every transition and local Burmese comprehension still require evidence.
+
+| Card and scripts | Expected and observed |
+|---|---|
+| 07 and R3 · fieldStartup, fieldContinuity, connectedScenario | A held session showed [progress](evidence/spiral-1-followup/P-en-opening.png), 401 opened [sign-in](evidence/spiral-1-followup/P-en-signin.png), 503 allowed [recovery](evidence/spiral-1-followup/P-en-outage.png). Two online events and a late injected 401 did not replace the authorized session. A cached manager role and unrelated farm link loaded no map for Ann. [Back after sign-out](evidence/spiral-1-followup/P-en-back.png) hid the field. Bea saw [cleared search and orders](evidence/spiral-1-followup/P-en-buyer-switch.png). IT opened the simulation. Repeated on fresh fixtures. |
+| 02 and 03 · fieldCapture | Controlled API replies with real browser storage. The 2 and 3 cm entries had distinct IDs. [Quota failure](evidence/spiral-1-followup/P-en-quota.png) kept 4 cm and its photo editable. After removal and retry only one record arrived. A partially accepted 7 cm entry retained [wind 5](evidence/spiral-1-followup/P-en-correction.png). Only wind 4 was resent with the original time and a new ID. A changed assignment [held the prior work](evidence/spiral-1-followup/P-en-sealed.png). |
+| 02 and SYS-06 · fieldInterruptions | The local API accepted 6 cm before the browser dropped its reply. Reload returned the identical receipt. With a [7 cm photo held](evidence/spiral-1-followup/P-en-photo-held.png), 8 cm reached the server. A dropped final photo response recovered the original ID and digest, and the local queue emptied. Sample P-en submissions were `q_553a9f00-3371-4d2b-8172-584c6b646c9c`, `q_f01cee9b-7e1e-440c-9884-81cb40f270c2` and `q_9c676f2b-a730-47bb-813d-13a207dcb8d8`. |
+| E02-C/D decision retry | On P-en an injected first approval response arrived after replacement with rejection. Only the later decision remained in IndexedDB and retried on reload. This test seeds the queue and mocks the decision endpoint. Actual reviewer authority and server conflict handling remain unverified together. |
+| SYS-03 · fieldRecovery, fieldOffline, fieldInterruptions | Ben saw none of Ann's queued entries. Ann received 5 and 6 cm once with latest 6. One emulated phone recovered 90 IDs and 30 small photos through three restarts in 9,638 ms after reconnect. The eight profiles also showed [last verification offline](evidence/spiral-1-followup/P-my-offline.png) and [expiry](evidence/spiral-1-followup/P-en-locked.png) on a clock jump, keeping a 9 cm submission through reconnect. No elapsed 72-hour claim. |
+
+## Timing and repeatability
+
+[20 cold Chrome contexts](evidence/spiral-1-followup/startup.json) at 375 × 812 with 4 Mbps down, 1 Mbps up, 120 ms latency and no CPU throttle measured p75 1,601 ms to sign-in and 1,008 ms from submission to the enabled plot. Budgets were 2,500 and 2,000 ms. The [Burmese equipment view](evidence/spiral-1-followup/equipment-my.png) measured 438 pixels immediately during resize and 375 for the next four frames. The test now checks both final frames. Forty warm switches per width measured p95 68, 61 and 59 ms at 1440, 876 and 375 pixels with no recorded long tasks. These are lab observations.
+
+Run the [prior reproduction steps](spiral-1-verification.md#verification-and-remaining-work) with the backend Python 3.12 environment. TestClient used isolated production settings. For browser tests Uvicorn ran tests.field_capture_server behind Vite preview on loopback, API 18110 and web 15180 or API 18113 and web 15183. Confirm market/enabled before each run. Use fresh market fixtures for buyerProcurement, fieldContinuity, fieldAssignment and stockConflict. Use disabled-market fixtures for fieldOffline, fieldRecovery, fieldInterruptions and fieldBudget. fieldCapture uses controlled responses. Run tasks/check_role_guards.py before tasks/verify_spiral.py --live.
+
+The final preview shell was `a95d13d658193b03111ac32f253f295f4fe5c6dd25f0f0d61d1b7809823bc123`. Earlier startup and assignment screens used `3aeb430fa32f149d68a9e3400af4a5dc0f74568affc855cd1082a838ce16137d` before the confirmation and depth copy edits. The later buyer-only permission change was rerun against the market API, procurement and stock race. Other field captures predate that backend-only change.
+
+## Stock durability and regression totals
+
+Two clean repeats on the latest API used loopback preview/API ports 15183/18113 and 15184/18114. [Saved results](evidence/spiral-1-followup/stock-reopen.jsonl) and [the refusal screen](evidence/spiral-1-followup/stock-conflict.png) show a 5,000 kg lot, two competing 4,000 kg offers, one 200, one 409, disabled selection on refresh and a 200 retry for the winner. After stopping Uvicorn and closing pooled connections, each store had just the original winning ID selected and 1,000 kg left. The seller used the claimed producer fixture. The IT-only guard and separate IT plus manager fixture both refused trading. In market_api._farmer, crew or manager can normally enter the seller path. The IT restriction in api.main._workspace_access runs first. These fixtures do not establish commercial delegation.
+
+| Local check | Result |
+|---|---|
+| Python 3.12 full backend rerun after buyer change | 1,021 passed in 332.06 seconds. The separate market and season API rerun passed 33. Pytest warned about future asyncio fixture loop scope. Ruff passed on backend code, tests and the two register scripts. |
+| Web | Production build and TypeScript passed. Node farm unit run with concurrency 2 passed 882, excluding Acceptance Test 4 as configured. Provider integration passed 9. The separate network acceptance run passed 1. |
+| Inventory | Live OpenAPI matched 158 operations. All 2,118 register rows were checked. Six in-memory negative checks rejected missing, duplicate, mismatched, incorrectly scoped, state-changing and inconsistent evidence. Only Spiral 1 states and evidence links changed. |
+| Screens | All 163 PNGs decoded. None of the eight sign-in images contained an exact magenta pixel. The original pink rectangle came from screenshot masking. The empty input is visible in the new evidence. |
+
+## Remaining acceptance work
+
+The [journey register](journey-cases.csv) retains the saved parcel and crop, township and unlocated-farm map cases, IT-to-farmer transition, and remaining decision scenarios. The [engineering](engineering.csv) and [systems](systems.csv) registers track unresolved checks. Keep physical airplane-mode launch, actual storage exhaustion, gateway replay, maximum-size photos, human comprehension and the elapsed 72-hour test separate from accelerated browser checks. No 500-phone and 100-sensor recovery, production recovery time, farm yield, model accuracy or commercial outcomes were established. Keep Spiral 2 on hold.

@@ -1,4 +1,4 @@
-> Historical baseline. [Current verification](spiral-1-verification.md) covers the updated inventory of 158 operations across 144 paths.
+> Historical baseline. [Current verification](spiral-1-followup.md) covers the updated inventory of 158 operations across 144 paths.
 
 # Farm map review | Observations and reproduction
 

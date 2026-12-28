@@ -12,3 +12,11 @@ Working-tree snapshot, 2026-12-28. Base path `/api/v1/agriquill`. Check the [API
 - **Procurement.** Respect `GET /market/enabled`. A buyer's `buyer_kind` may be null. Never infer cooperative authority. Use `POST /market/preorders` and `GET /market/preorders/mine` for the buyer's orders. On an allocation conflict (409), refresh availability and show the refusal. Never silently reduce the order. IT access alone does not authorize trading.
 
 Use synthetic records for verification. Keep field measurements, simulations and unknown values distinct. Report route, status, redacted fixture ID and persisted result for discrepancies.
+
+## 2026-12-29T00:17+06:30 Spiral 1 receipt and stock corrections
+
+Keep request and response shapes. An assigned reading uses the authenticated name after ownership validation. Mixed-case and padded forms match the same receipt and attachment. For existing receipts verify account, revision, farms, device and submission before reuse. Monthly demand is limited by both local and shared seasonal balances. Count one remainder per season in overlapping town windows.
+
+## 2026-12-29T00:40+06:30 Spiral 1 buyer account boundary
+
+GET /api/v1/agriquill/market/buyers/{account}/reliability returns 403 for another account in a buyer-only session, including cooperative buyers. The buyer's own summary stays available. Existing seller response shapes are unchanged.

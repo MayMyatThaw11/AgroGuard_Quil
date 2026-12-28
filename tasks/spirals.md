@@ -29,7 +29,7 @@ Start each spiral with a small fixture. A later dependency can use a recorded te
 
 ## First working session
 
-[Current results and remaining work](spiral-1-verification.md) · Repeat the register check with `python tasks/verify_spiral.py` from the repository root. Add `--live` when the isolated API is listening on port 18110.
+[Current results and remaining work](spiral-1-followup.md) · Repeat the register check with `python tasks/verify_spiral.py` from the repository root. Add `--live` when the isolated API is listening on port 18110.
 
 | Work | Evidence to save before moving on |
 |---|---|

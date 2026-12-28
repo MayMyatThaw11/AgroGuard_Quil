@@ -138,3 +138,19 @@ Two independent simultaneous browser races each returned 200 and 409. After clos
 ## 2026-12-28T20:17+06:30 · Spiral 1 evidence and limits
 
 Current results are in tasks/spiral-1-verification.md with 58 synthetic browser screenshots and 20 fresh startup samples. The corrected timing harness required verified identity and farm_a before accepting the field target. It measured p75 1,645 ms sign-in and 996 ms to the assigned plot on one throttled Chrome profile. The API inventory and register checker passed. Of 1,065 Spiral 1 rows, 407 passed, 244 remain in progress, 406 are open and 8 are blocked. No physical-device or comprehension evidence. Stay in Spiral 1. No publication.
+
+## 2026-12-29T00:17+06:30 Spiral 1 red tests
+
+Independent branch review identified two specific errors. Reproduced both against cc85899. Binary upload returned 409 after a padded reporter name. February still offered 10,000 kg after an 8,000 kg January selection. Working on SYS-06 and E01-C regressions. Hold Spiral 2.
+
+## 2026-12-29T00:30+06:30 Spiral 1 receipt fixes and browser checks
+
+SYS-06 and E01-C now pass the reported cases, including mixed spelling on historical receipts. Full backend returned 1,019 passes. The eight browser profiles exercised lost responses after server acceptance, a held photo with the next reading, late session cancellation, history after sign-out and company switching. The field screen now reports unconfirmed delivery accurately and the buyer screen preserves kg precision. QA continues on exact role outcomes and offline reopen. No Spiral 2 work.
+
+## 2026-12-29T00:40+06:30 Spiral 1 AUTH-136-B and access evidence
+
+Reproduced a second company getting 200 on the first buyer's reliability summary. Buyer-only callers now receive 403 there. Own summary and existing seller route verified, 33 market API checks passed. Matched farmer, revoked and switched session outcomes for 158 operations. The full rerun and updated register are pending. No release or Spiral 2.
+
+## 2026-12-29T00:46+06:30 Spiral 1 verification checkpoint at 0539e4a
+
+See tasks/spiral-1-followup.md and tasks/evidence/spiral-1-followup. All 1,021 backend tests passed. Web passed build, typecheck, 882 unit cases, 9 provider checks and one network case. Local schema matched 158 operations. 830 guards matched. Two post-restart stock races left 1,000 kg each. All 163 PNGs decoded, eight empty sign-ins had no magenta. The register has 456 passes, 459 in progress, 142 open and 8 blocked for Spiral 1. Positive role projections, reviewer decision conflicts, restored plot and map journeys, physical outage and language review remain incomplete. No handoff, publication or Spiral 2.

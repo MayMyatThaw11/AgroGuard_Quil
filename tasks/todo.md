@@ -1,6 +1,6 @@
 # Farm map delivery checklist
 
-Spiral 1 is underway. [Verified work and remaining risks](spiral-1-verification.md) · [Plan](plan.md) · [Review and replay instructions](review.md) · [Calculation cases](impact.md)
+Spiral 1 is underway. [Verified work and remaining risks](spiral-1-followup.md) · [Plan](plan.md) · [Review and replay instructions](review.md) · [Calculation cases](impact.md)
 
 Use the [spiral sequence](spirals.md) to order the work. Filter [engineering tasks](engineering.csv), [systems work](systems.csv), [role checks](role-checks.csv) and [journey cases](journey-cases.csv) by parent. All begin open.
 
@@ -14,7 +14,7 @@ Start each card with a failing behavior test. S covers one or two files and M co
 |---|---|---|---|
 | [x] | R1 · Verify account assignments · Backend · M · none | B/api/main.py, account assignment store, session contract and tests. Separate IT administration from crew, manager, buyer and demo identities. | A. Two growers resolve to distinct verified farms. Missing, public-only, ambiguous and revoked assignments grant no farm workspace. An IT administrator can link and unlink accounts with a recorded actor and reason. |
 | [ ] | R2 · Enforce farm scope · Backend · M · R1 | Shared B/api/main.py checks, B/api/scenario.py, B/market_api.py and access matrix tests. Use the API inventory to classify each operation by resource owner. | A. Test list, direct ID, device, export, market, job and report paths with two growers, a buyer and an admin. No unrelated row or aggregate leaks. Public demo access never grants a real assignment. Fail closed on any unclassified private operation. |
-| [ ] | R3 · Open only the entitled app · Web · M · R2 | F/lib/session.ts, F/main.tsx, C/field/FieldApp.tsx, role-specific browser and session tests. Lazy-load the admin shell separately. | W/Cx. Check deep links, browser history, story, cached role, sign-out and reconnect. Farmer loads no full map or other farm index and cannot toggle to admin or buyer. Buyer opens procurement. Only IT opens country tools. |
+| [x] | R3 · Open only the entitled app · Web · M · R2 | F/lib/session.ts, F/main.tsx, C/field/FieldApp.tsx, role-specific browser and session tests. Lazy-load the admin shell separately. | W/Cx. Check deep links, browser history, story, cached role, sign-out and reconnect. Farmer loads no full map or other farm index and cannot toggle to admin or buyer. Buyer opens procurement. Only IT opens country tools. |
 
 - [ ] **Access checkpoint.** Keep the previous Dev walkthrough as a separate training fixture. Run actual restricted accounts in an isolated test store. Revoke one while offline, switch the device user and verify queued work stays private. Block rollout on any cross-farm access. A rollback must preserve server restrictions.
 
@@ -61,7 +61,7 @@ The following checks extend cards R3, 02 and 03. Use the [agreed outage profile]
 
 | Done | Card, owner, size and dependency | Owned work and boundary | Acceptance and proof |
 |---|---|---|---|
-| [ ] | 07 · Explain the wait · Web · M · 01 | Web farmsim/index.html, F/main.tsx, lib/sessionGate.ts, lib/api.ts and test. Preserve access checks. | W/Cx. With a held session request show translated progress, no farm data, and bounded retry. A 401 reaches login. A 503 reaches retry. A late result cannot replace a newer session. |
+| [x] | 07 · Explain the wait · Web · M · 01 | Web farmsim/index.html, F/main.tsx, lib/sessionGate.ts, lib/api.ts and test. Preserve access checks. | W/Cx. With a held session request show translated progress, no farm data, and bounded retry. A 401 reaches login. A 503 reaches retry. A late result cannot replace a newer session. |
 | [ ] | 08 · Delay expensive views · Web · M · 07 | F/main.tsx, App.tsx, C/SignIn.tsx, CSS entry and build check. Preserve the renderer. | W/Cx. Measure the built entry graph, first useful form and first working task on the review profiles. Meet the proposed budgets or document a measured exception. Failed map chunks leave field list and sign-out available. |
 | [ ] | 09 · Keep the farm consistent · Web · M · 04, 08, R3 | C/GlobalTopBar.tsx, ScenarioDesk.tsx, F/App.tsx, Mapp/useOwnFarms.ts and smoke. Restrict independent presets to training. | W/Cx. No false empty state during a slow contract list. Header, case, parcel and export target agree. A farmer returns from an order to the assigned farm. |
 | [ ] | 10 · Recover interrupted comparisons · Web · M · 03, 09 | C/Hybrid.tsx, ScenarioDesk.tsx, F/lib/scenario.ts and tests. No shared drafts across users. | W/Cx. Save 4.1, reload, reauthorize and offer restore to the same parcel and revision. A changed contract requires review. Explicit discard and sign-out remove access to local private drafts. |

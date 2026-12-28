@@ -1,5 +1,7 @@
 # Spiral 1 verification · 28 December 2026
 
+> Historical run. See the [29 December follow-up](spiral-1-followup.md) for current counts and regenerated access evidence. The original CSV snapshots remain available at commit cc85899.
+
 **Keep Spiral 1 open.** Codex checked the local Windows build on branch `codex/agriqill-workflows`, implementation `306f39a` over `85c5671`. No deployment, trade, model promotion or physical trial. The [27 December failure report](spiral-1-results.md) records the original regression.
 
 The final production build has field shell version `a696471f3e7df71540a86afca83f0eed239ea02e557bf038eb3b42b0e6840866`. Startup layout captures used `3fc1953f58a155f146ca29dce1f21293f82e4151b1a12eaaa2e519277c6e6ee0` before the buyer conflict message changed. Codex reviewed synthetic evidence from 19:50 onward, Myanmar local time. Chrome on Windows used Playwright with Vite preview 15180 and a temporary production-mode Uvicorn fixture on 18110. Repeated stock races used 15183 and 18113. No real users or physical devices were involved.
