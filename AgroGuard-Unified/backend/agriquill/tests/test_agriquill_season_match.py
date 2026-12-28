@@ -158,6 +158,36 @@ def test_matches_skip_other_produce_and_closed_lists_are_validated() -> None:
         season_match.matches(STRANGER, pid, TODAY)
 
 
+def test_monthly_demand_shares_season_cap_across_delivery_windows():
+    season = order(delivery_months=[1, 2])
+    with market._STORE.transaction() as tx:
+        jan, feb = [
+            season_match._month_preorder(tx, season, date(2027, month, 1)) for month in (1, 2)
+        ]
+    lot = market.post_listing(
+        FARMER,
+        {
+            "produce": "tomato",
+            "qty_kg": 10000,
+            "ready_on": "2027-01-30",
+            "town": "Taikkyi",
+            "lat": TAIKKYI[0],
+            "lon": TAIKKYI[1],
+        },
+    )
+    market.mark_buyer_verified(BUYER)
+    for month, kg in [(jan, 8000), (feb, 2000)]:
+        offer = market.apply(FARMER, month["id"], {"listing_id": lot["id"], "qty_kg": kg})
+        market.select(BUYER, month["id"], offer["id"])
+        store.close_all()
+        left = 2000 if month is jan else 0
+        assert [p["available_kg"] for p in market.preorders()] == [left, left]
+        for day in (14, 28):
+            balance = market._balance("Taikkyi", "tomato", date(2027, 2, day))
+            assert balance["demand_kg"] == left
+    assert market.list_preorders() == []
+
+
 def test_concurrent_season_intent_and_activation():
     pid = profile()["id"]
     so = order()

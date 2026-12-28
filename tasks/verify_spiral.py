@@ -21,6 +21,36 @@ def verify(live):
     operations = {row["Method"] + " " + row["Path"] for row in inventory}
     if len(operations) != len(inventory):
         raise ValueError("Duplicate operation in inventory")
+    guards = read_rows("evidence/guard-checks.csv")
+    sessions = {
+        "F": "Farmer (other farm)",
+        "B": "Buyer",
+        "I": "IT",
+        "S": "Signed out",
+        "R": "Revoked",
+        "switch": "Switched with stale stamp",
+    }
+    measured = {}
+    for guard in guards:
+        key = guard["Operation"], guard["Session"]
+        if (
+            key in measured
+            or guard["Actual"] != guard["Expected"]
+            or guard["Scope"] != "True"
+            or guard["Unchanged"] != "True"
+        ):
+            raise ValueError(f"Failed or duplicate guard {key}")
+        measured[key] = guard["Actual"]
+    for item in inventory:
+        op = item["Method"] + " " + item["Path"]
+        for session, column in sessions.items():
+            status = measured.pop((op, session), None)
+            if status is None and session not in {"B", "I"}:
+                raise ValueError(f"Missing guard for {op} {session}")
+            if item[column] != (status or "Unresolved"):
+                raise ValueError(f"Guard mismatch for {op} {session}")
+    if measured:
+        raise ValueError(f"Unknown guard keys {list(measured)}")
     if live:
         with urlopen("http://127.0.0.1:18110/openapi.json", timeout=15) as response:
             paths = json.load(response)["paths"]
@@ -28,7 +58,8 @@ def verify(live):
             method.upper() + " " + path
             for path, spec in paths.items()
             for method in spec
-            if method in {"get", "post", "put", "patch", "delete", "head", "options", "trace"}
+            if method
+            in {"get", "post", "put", "patch", "delete", "head", "options", "trace"}
         }
         if actual != operations:
             raise ValueError(f"API inventory mismatch {actual ^ operations}")
@@ -41,7 +72,9 @@ def verify(live):
         if name == "role-checks":
             cases = Counter((r["Operation"], r["Actor case"]) for r in batch)
             actors = {r["Actor case"] for r in batch}
-            if len(actors) != 5 or cases != Counter((op, a) for op in operations for a in actors):
+            if len(actors) != 5 or cases != Counter(
+                (op, a) for op in operations for a in actors
+            ):
                 raise ValueError("Incomplete or duplicated role matrix")
         if name == "journey-cases":
             dimensions = ("Journey", "Condition", "Language", "Surface")
@@ -54,7 +87,10 @@ def verify(live):
     for row in rows:
         if row["State"] not in {"Open", "In progress", "Pass", "Fail", "Blocked"}:
             raise ValueError(row["ID"])
-        if row["State"] != "Open" and not (ROOT / row["Evidence link"].split("#")[0]).is_file():
+        if (
+            row["State"] != "Open"
+            and not (ROOT / row["Evidence link"].split("#")[0]).is_file()
+        ):
             raise ValueError(f"Missing local evidence for {row['ID']}")
     for spiral in range(1, 7):
         group = [r for r in rows if r["Spiral"] == str(spiral)]
@@ -66,4 +102,3 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--live", action="store_true")
     verify(parser.parse_args().live)
-

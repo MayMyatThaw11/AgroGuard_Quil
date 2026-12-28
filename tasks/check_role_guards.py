@@ -3,6 +3,7 @@ import os
 import re
 import sys
 from collections import Counter
+from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -10,12 +11,100 @@ ROOT = Path(__file__).resolve().parent
 BACKEND = ROOT.parent / "AgroGuard-Unified/backend/agriquill"
 
 
+def write_inventory(rows, results):
+    owners = {
+        "Service": {"Public health", "Administration", "Training and scripts"},
+        "Account": {"Identity", "IT assignment administration"},
+        "Reference publisher": {
+            "Agronomy reference",
+            "Regional reference",
+            "Market reference",
+        },
+        "Farm": {
+            "Farm context",
+            "Farm change",
+            "Farm workflow",
+            "Restricted decisions",
+            "Evidence processing",
+            "Technique comparison",
+            "Field capture",
+            "Field capture evidence",
+            "Field capture plots",
+            "Sensor history",
+            "Sensor ingestion",
+        },
+        "Buyer": {
+            "Buyer command",
+            "Buyer history",
+            "Demand board",
+            "Request",
+            "Saved search",
+            "Season demand",
+            "Supply search",
+        },
+        "Producer": {
+            "Producer administration",
+            "Seller command",
+            "Seller history",
+            "Surplus",
+        },
+        "Trade parties": {"Counterparty", "Delivery", "Payment report", "Pickup"},
+    }
+    owner = {
+        purpose: group for group, purposes in owners.items() for purpose in purposes
+    }
+    purposes = {row["Operation"]: row["Purpose"] for row in rows}
+    outcomes = {(r[1], r[2]): r[4] for r in results}
+    if len(outcomes) != len(results) or any(
+        r["Purpose"] != purposes[r["Operation"]] for r in rows
+    ):
+        raise ValueError("Duplicate session or inconsistent resource classification")
+    path = ROOT / "evidence/api-inventory.csv"
+    with path.open(encoding="utf-8-sig", newline="") as source:
+        operations = [(r["Method"], r["Path"]) for r in csv.DictReader(source)]
+    if Counter(f"{m} {p}" for m, p in operations) != Counter(purposes.keys()):
+        raise ValueError("Role matrix differs from API inventory")
+    sessions = ("F", "B", "I", "S", "R", "switch")
+    inventory = []
+    for method, route in operations:
+        op = f"{method} {route}"
+        purpose = purposes[op]
+        inventory.append(
+            [
+                method,
+                route,
+                owner[purpose],
+                purpose,
+                *(outcomes.get((op, session), "Unresolved") for session in sessions),
+                "guard-checks.csv",
+            ]
+        )
+    with path.open("w", encoding="utf-8", newline="") as output:
+        writer = csv.writer(output, quoting=csv.QUOTE_ALL, lineterminator="\n")
+        writer.writerow(
+            [
+                "Method",
+                "Path",
+                "Resource owner",
+                "Purpose",
+                "Farmer (other farm)",
+                "Buyer",
+                "IT",
+                "Signed out",
+                "Revoked",
+                "Switched with stale stamp",
+                "Evidence",
+            ]
+        )
+        writer.writerows(inventory)
+
+
 def check():
-    sys.path.insert(0, str(BACKEND))
-    os.chdir(BACKEND)
     from fastapi.testclient import TestClient
     from pydantic import SecretStr
 
+    sys.path.insert(0, str(BACKEND))
+    os.chdir(BACKEND)
     from agriquill import store
     from agriquill.api.main import app
     from agriquill.config import get_settings
@@ -64,6 +153,7 @@ def check():
             )
 
         results = []
+        timeline = []
         try:
             # Run revoked sessions last, after testing the original assigned user.
             for row in sorted(rows, key=lambda r: r["ID"].endswith("-R")):
@@ -81,9 +171,36 @@ def check():
                 ):
                     continue
                 rule = row["Proposed acceptance"]
+                identity_route = template.endswith("/auth/me")
+                market_restricted = (
+                    actor == "I"
+                    and "/market/" in template
+                    and not (
+                        method == "GET"
+                        and template.rsplit("/market/", 1)[1]
+                        in {
+                            "enabled",
+                            "benchmarks",
+                            "status",
+                            "outlook",
+                            "outlook/towns",
+                            "preorders",
+                        }
+                    )
+                )
                 if (
-                    actor in {"F", "B", "I"}
+                    actor in {"B", "I"}
                     and not public
+                    and not identity_route
+                    and not market_restricted
+                    and not (
+                        actor == "B"
+                        and row["Operation"]
+                        in {
+                            "GET /api/v1/agriquill/market/preorders",
+                            "GET /api/v1/agriquill/market/buyers/{account}/reliability",
+                        }
+                    )
                     and not (
                         rule == "No access through this role"
                         or actor == "I"
@@ -94,6 +211,33 @@ def check():
                 path = re.sub(
                     r"\{[^}]+\}", "fixture", template.replace("{farm_id}", "farm_b")
                 )
+                data = {"json": {}}
+                if actor == "F":
+                    device = "farm_b-F-01-tube"
+                    field = {
+                        "device_id": device,
+                        "submission_id": "other-farm",
+                        "reporter": "Ann",
+                    }
+                    if path.endswith("/telemetry/latest"):
+                        data = {
+                            "params": {"device_id": device, "metric": "water_depth_cm"}
+                        }
+                    elif path.endswith("/telemetry/readings"):
+                        data = {
+                            "json": {
+                                **field,
+                                "observed_at": datetime.now(UTC).isoformat(),
+                                "values": {"water_depth_cm": 7},
+                            }
+                        }
+                    elif path.endswith("/telemetry/readings/photo"):
+                        if method == "POST":
+                            data = {"json": {**field, "photo_base64": "/9j/AA=="}}
+                        else:
+                            data = {"content": b"\xff\xd8\xff\x00"}
+                    elif path.endswith("/proposals"):
+                        data = {"params": {"farm_id": "farm_b"}}
                 if actor == "R" and actor not in actors:
                     revoke = client.put(
                         "/api/v1/agriquill/admin/assignments/" + identity,
@@ -105,6 +249,24 @@ def check():
                         },
                     )
                     assert revoke.status_code == 200, revoke.status_code
+                    history = client.get(
+                        "/api/v1/agriquill/admin/assignments/" + identity + "/history",
+                        headers=actors["I"],
+                    ).json()["changes"]
+                    latest, original = history
+                    assert latest["revision"] == original["revision"] + 1
+                    assert latest["previous"] == original["farm"] == "farm_a"
+                    assert latest["farm"] is None
+                    for change in (original, latest):
+                        timeline.append(
+                            (
+                                change["at"],
+                                "Ann",
+                                "assignment",
+                                change["revision"],
+                                change["farm"] or "unassigned",
+                            )
+                        )
                     actors["R"] = actors["F"]
                     actors["switch"] = {**actors["F"], header: "sample-c"}
                 for case in ["R", "switch"] if actor == "R" else [actor]:
@@ -113,14 +275,35 @@ def check():
                         expected = 200
                     elif case == "S" and path.endswith("/claim"):
                         expected = 404  # Unknown grower. A valid claim needs separate credentials.
-                    elif case in {"R", "switch"} and path.endswith("/auth/me"):
+                    elif case != "S" and identity_route:
                         expected = 200
+                    headers = actors[case]
+                    if "content" in data:
+                        headers = {
+                            **headers,
+                            "Content-Type": "application/octet-stream",
+                            "X-Submission": "other-farm",
+                            "X-Device": device,
+                            "X-Digest": store.sha256(data["content"]),
+                            "X-Photo-Size": "4",
+                            "X-Photo-Offset": "0",
+                        }
                     before = changes()
-                    response = client.request(
-                        method, path, headers=actors[case], json={}
-                    )
+                    response = client.request(method, path, headers=headers, **data)
                     unchanged = before == changes()
                     body = response.json()
+                    if case in {"R", "switch"} and template.endswith(
+                        "/telemetry/readings"
+                    ):
+                        timeline.append(
+                            (
+                                datetime.now(UTC).isoformat(),
+                                "Ann" if case == "R" else "Ben",
+                                "stale reading",
+                                profile["assignment_revision"],
+                                response.status_code,
+                            )
+                        )
                     safe = "farm_a" not in response.text
                     if public:
                         safe = body == (
@@ -129,10 +312,29 @@ def check():
                             else {"enabled": True}
                         )
                     elif expected == 200:
-                        safe = safe and body.get("farms") == (
-                            [] if case == "R" else ["farm_b"]
+                        name, workspace, farms = {
+                            "F": ("Ann", "farmer", ["farm_a"]),
+                            "B": ("Bao", "buyer", []),
+                            "I": ("Lee", "it", None),
+                            "R": ("Ann", "unassigned", []),
+                            "switch": ("Ben", "farmer", ["farm_b"]),
+                        }[case]
+                        safe = (body["name"], body["workspace"], body["farms"]) == (
+                            name,
+                            workspace,
+                            farms,
                         )
-                        safe = safe and (body["account"] == identity) == (case == "R")
+                        safe = safe and (body["account"] == identity) == (name == "Ann")
+                        safe = safe and set(body) <= {
+                            "name",
+                            "workspace",
+                            "farms",
+                            "account",
+                            "roles",
+                            "sign_in_required",
+                            "buyer_kind",
+                            "assignment_revision",
+                        }
                     elif case in {"R", "switch"}:
                         safe = (
                             safe
@@ -186,6 +388,15 @@ def check():
         for row in failures[:35]:
             print(*row)
         raise SystemExit("Missing or failed denial cases")
+    write_inventory(rows, results)
+    if len(timeline) != 4:
+        raise ValueError("Incomplete revocation trace")
+    with (ROOT / "evidence/assignment-trace.csv").open(
+        "w", encoding="utf-8", newline=""
+    ) as output:
+        writer = csv.writer(output, lineterminator="\n")
+        writer.writerow(["Time", "Fixture", "Event", "Assignment revision", "Outcome"])
+        writer.writerows(timeline)
     print(
         "Named fixtures only. Assignment replay checks use the old stamp on both accounts."
     )

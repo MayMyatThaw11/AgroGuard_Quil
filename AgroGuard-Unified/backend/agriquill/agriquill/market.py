@@ -318,11 +318,23 @@ def _balances(source: str) -> list[dict[str, Any]]:
         for offer in tx.items(OFFER):
             if offer["status"] in ("selected", "delivered"):
                 used[offer[key]] += _kg(offer)
+        seasons = {s["id"]: s for s in tx.items("season_order")} if source == PREORDER else {}
+    seasonal_use: Counter[str] = Counter()
+    for row in rows:
+        if season_id := row.get("season_order_id"):
+            seasonal_use[season_id] += used[row["id"]]
     for row in rows:
         committed = used[row["id"]]
         row["committed_kg"] = committed
         row["available_kg"] = max(0, row["qty_kg"] - committed)
         row["needs_reconciliation"] = committed > row["qty_kg"]
+        if season_id := row.get("season_order_id"):
+            season = seasons.get(season_id)
+            remaining = season["total_kg"] - seasonal_use[season_id] if season else 0
+            row["needs_reconciliation"] |= season is None or remaining < 0
+            if not season or season["status"] != "open":
+                remaining = 0
+            row["available_kg"] = min(row["available_kg"], max(0, remaining))
     return rows
 
 
@@ -516,6 +528,12 @@ def _balance(town: str, produce: str, on: date) -> dict[str, Any]:
         and x["produce"] == produce
         and _in_window(x["needed_by"], on)
     ]
+    unique = {}
+    for order in demand:
+        key = order.get("season_order_id") or order["id"]
+        if key not in unique or order["available_kg"] > unique[key]["available_kg"]:
+            unique[key] = order
+    demand = list(unique.values())
     supply_kg = sum(min(x["counted_kg"], x["available_kg"]) for x in supply)
     demand_kg = int(
         sum(

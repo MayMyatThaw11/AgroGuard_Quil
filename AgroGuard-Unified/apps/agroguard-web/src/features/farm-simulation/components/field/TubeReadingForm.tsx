@@ -153,10 +153,10 @@ export const TubeReadingForm: React.FC<TubeReadingFormProps> = ({
           </p>
         )}
         <p className="text-[11px] text-(--ops-ink-3) tabular-nums">
-          {t('tube.hint', { device: deviceId })}{' '}
           {my
-            ? '0 cm = မြေမျက်နှာပြင်၊ + ကွင်းပြင်ပေါ်ရေ၊ − မြေအောက်ရေနက်။'
-            : '0 cm = soil surface; + standing surface water, − subsurface depth below soil.'}
+            ? 'မြေမျက်နှာပြင်တွင် 0 cm၊ မြေပြင်အောက် 5 cm ဆိုလျှင် −5၊ မြေပြင်အထက် 5 cm ဆိုလျှင် 5 ထည့်ပါ။'
+            : 'Enter 0 at soil level, −5 for 5 cm below the soil, or 5 for 5 cm above it.'}
+          <span className="block wrap-anywhere">{my ? 'ကိရိယာ' : 'Gauge'} {deviceId}</span>
           {reporter.trim() ? '' : ` ${t('tube.nameFirst')}`}
         </p>
         <button type="submit" className="ops-btn is-primary w-full" disabled={!ready}>

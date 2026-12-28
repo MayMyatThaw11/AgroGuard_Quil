@@ -358,7 +358,7 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
           ({field.held})
         </p>
       )}
-      {field.pendingPhotos > 0 && (
+      {field.pendingPhotos > 0 && field.queued !== field.pendingPhotos && (
         <p role="status" className="tabular-nums">
           {my ? 'ပို့ရန်ကျန်သည့် ဓာတ်ပုံ' : 'Photos pending'} · {field.pendingPhotos}
         </p>
@@ -429,9 +429,13 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
         </p>
       )}
       {field.lastError && field.queued > 0 && (
-        <p className="mb-3 text-[12px] text-(--ops-amber)" role="status">
-          {t('send.notSent', { error: field.lastError })}{' '}
-          <button type="button" className="underline" onClick={() => void field.flush()}>
+        <p className="mb-3 text-sm text-(--ops-ink)" role="status">
+          {/failed to fetch|network|timeout|timed out|load failed/i.test(field.lastError)
+            ? my
+              ? 'လက်ခံရရှိကြောင်း အတည်ပြုချက် မရသေးပါ။ ထပ်မဖြည့်ဘဲ ပြန်ပို့ပါ။'
+              : 'Confirmation is still pending. Retry here without entering the reading again.'
+            : t('send.notSent', { error: field.lastError })}{' '}
+          <button type="button" className="ops-btn" onClick={() => void field.flush()}>
             {t('send.retry')}
           </button>
         </p>

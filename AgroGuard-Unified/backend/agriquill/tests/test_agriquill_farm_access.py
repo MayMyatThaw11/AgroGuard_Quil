@@ -1,3 +1,4 @@
+import hashlib
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -74,6 +75,74 @@ def denied(response, farm_id: str) -> bool:
     return response.status_code == 403 and farm_id in response.json()["detail"]
 
 
+@pytest.mark.parametrize("legacy", [False, True])
+def test_assigned_reporter_matches_binary_attachment_after_restart(legacy, monkeypatch):
+    get_settings().users = SecretStr("Ann:code-a:farmer:farm_a;Ben:code-b:farmer:farm_a")
+    account = client.get(f"{BASE}/auth/me", headers=ANN).json()
+    headers = {**ANN, "X-AgriQuill-Assignment": f"{account['account']}@1"}
+    url = f"{BASE}/telemetry/readings"
+    reading = {
+        "device_id": "farm_a-F-01-tube",
+        "reporter": " aNN ",
+        "submission_id": "entry-with-photo",
+        "observed_at": datetime.now(UTC).isoformat(),
+        "values": {"water_depth_cm": 7},
+        "photo_pending": True,
+    }
+    with monkeypatch.context() as patch:
+        if legacy:
+            patch.setattr("agriquill.api.main._assigned_reporter", lambda req, _: req.reporter)
+        first = client.post(url, headers=headers, json=reading)
+    assert first.status_code == 200
+    store.close_all()
+    data = b"\xff\xd8\xff\x00"
+    digest = "sha256:" + hashlib.sha256(data).hexdigest()
+    binary = {
+        **headers,
+        "X-Submission": reading["submission_id"],
+        "X-Device": reading["device_id"],
+        "Content-Type": "application/octet-stream",
+        "X-Digest": digest,
+        "X-Photo-Size": str(len(data)),
+        "X-Photo-Offset": "0",
+    }
+    other = client.get(f"{BASE}/auth/me", headers=BEN).json()
+    other_headers = {**BEN, "X-AgriQuill-Assignment": f"{other['account']}@1"}
+    assert other["account"] != account["account"]
+    denied_upload = client.put(url + "/photo", headers={**binary, **other_headers}, content=data)
+    assert denied_upload.status_code == 409
+    assert "evidence" not in denied_upload.json()
+    media = {
+        "submission_id": reading["submission_id"],
+        "device_id": reading["device_id"],
+        "reporter": "Ben",
+        "photo_base64": "/9j/AA==",
+    }
+    assert client.post(url + "/photo", headers=other_headers, json=media).status_code == 409
+    latest = client.get(
+        f"{BASE}/telemetry/latest",
+        headers=headers,
+        params={"device_id": reading["device_id"], "metric": "water_depth_cm"},
+    )
+    assert latest.status_code == 200
+    recorded = latest.json()["reading"]
+    assert recorded["source"] == "manual" and recorded["device_id"] == reading["device_id"]
+    assert recorded["observed_at"] == first.json()["observed_at"]
+    assert recorded["value"] == 7 and recorded["evidence"] is None
+    attached = client.put(url + "/photo", headers=binary, content=data)
+    assert attached.status_code == 200, attached.text
+    assert attached.json()["evidence"] == digest
+    media["reporter"] = "ann"
+    assert client.post(url + "/photo", headers=headers, json=media).json() == attached.json()
+    media["photo_base64"] = "/9j/AQ=="
+    assert client.post(url + "/photo", headers=headers, json=media).status_code == 409
+    assert first.json()["stored"][0]["reporter"] == (" aNN " if legacy else "Ann")
+    replay = client.post(url, headers=headers, json={**reading, "reporter": "Ann"})
+    assert replay.json()["event_id"] == first.json()["event_id"]
+    assert len(telemetry.series(reading["device_id"], "water_depth_cm")) == 1
+    assert client.post(url, headers=headers, json={**reading, "reporter": "Ben"}).status_code == 403
+
+
 def test_it_assignment_revision_and_revocation_fence():
     settings = get_settings()
     settings.users = SecretStr(
@@ -83,6 +152,7 @@ def test_it_assignment_revision_and_revocation_fence():
     for actor in (ANN, BEN, {}):
         assert client.get(directory, headers=actor).status_code in {401, 403}
     [account] = client.get(directory, headers=ADMIN).json()["accounts"]
+    assert set(account) == {"account", "name", "farm_id", "revision", "eligible"}
     assert account["name"] == "Ann" and account["revision"] == 1
     url = directory + "/" + account["account"]
 
@@ -127,6 +197,7 @@ def test_it_assignment_revision_and_revocation_fence():
     assert receipt["assignment_revision"] == 4
     assert submit(stamp(4)).json() == receipt
     history = client.get(url + "/history", headers=ADMIN).json()["changes"]
+    assert all(change["account"] == account["account"] for change in history)
     assert [e["revision"] for e in history] == [4, 3, 2, 1]
     assert history[0]["actor"] == "code:Admin" and history[0]["reason"] == "reviewed"
     assert history[0]["previous"] == B and history[0]["farm"] == A

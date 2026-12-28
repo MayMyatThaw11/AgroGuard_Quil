@@ -334,6 +334,8 @@ def build(caller_dep: Any, reader_dep: Any) -> APIRouter:
 
     @r.get("/buyers/{account}/reliability")
     def buyer_record(account: str, caller: Any = caller_dep) -> dict[str, Any]:
+        if caller.roles == {"buyer"} and account != account_of(caller):
+            raise HTTPException(status_code=403, detail="only your own buyer record is available")
         return season_match.buyer_reliability(account)
 
     @r.get("/offers/{offer_id}/trip")

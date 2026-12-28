@@ -1235,6 +1235,20 @@ def _reading_event(req: ManualReadingReq | PhotoIdentity, caller: Caller) -> str
     return hashlib.sha256(json.dumps(identity).encode()).hexdigest()
 
 
+def _assigned_reporter(req: ManualReadingReq | PhotoIdentity, caller: Caller) -> str:
+    if caller.revision is None or not caller.name or not req.submission_id:
+        return req.reporter
+    names = {
+        reporter
+        for event, reporter in telemetry.submission_reporters(req.submission_id, req.device_id)
+        if reporter.strip().casefold() == caller.name.casefold()
+        and _reading_event(req.model_copy(update={"reporter": reporter}), caller) == event
+    }
+    if len(names) > 1:
+        raise telemetry.ReceiptConflict("multiple receipts for this submission, review required")
+    return next(iter(names), caller.name)
+
+
 def _manual_reading(req: ManualReadingReq, caller: Caller) -> dict[str, Any]:
     if req.photo_pending and (not req.submission_id or req.photo_base64):
         raise telemetry.TelemetryError("pending evidence needs a separate submission ID")
@@ -1289,6 +1303,7 @@ async def telemetry_binary_photo(
         with assignments.authorize(caller.account, caller.revision):
             if not _device_farms(device).intersection(caller.farms or ()):
                 raise HTTPException(403, "device not assigned")
+            identity.reporter = _assigned_reporter(identity, caller)
             return telemetry.upload_photo(
                 _reading_event(identity, caller), digest, total, offset, bytes(content)
             )
@@ -1322,6 +1337,7 @@ async def _field_submission(
 
     def commit() -> dict[str, Any]:
         with assignments.authorize(caller.account, caller.revision):
+            req.reporter = _assigned_reporter(req, caller)
             if isinstance(req, FieldPhotoReq):
                 photo = base64.b64decode(req.photo_base64, validate=True)
                 return telemetry.attach_photo(_reading_event(req, caller), photo)

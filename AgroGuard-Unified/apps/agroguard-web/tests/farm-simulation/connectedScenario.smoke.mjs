@@ -324,7 +324,22 @@ try {
   await button('အကြိုကြည့်ရန်').click();
   await button('ပြင်ဆင်ပြီး').waitFor();
   await page.setViewportSize({width:375,height:812});
-  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  const layout = await page.evaluate(async () => {
+    const widths = [document.documentElement.scrollWidth];
+    await document.fonts.ready;
+    for (let i = 0; i < 4; i++) {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      widths.push(document.documentElement.scrollWidth);
+    }
+    const overflow = Array.from(document.querySelectorAll('body *'))
+      .filter(el => el.getBoundingClientRect().right > innerWidth + 1)
+      .slice(0, 6).map(el => [el.tagName, el.getAttribute('class'), Math.round(el.getBoundingClientRect().right)]);
+    return { widths, overflow, viewport: innerWidth };
+  });
+  console.log('Burmese equipment resize', JSON.stringify(layout));
+  assert.equal(layout.viewport, 375);
+  assert(layout.widths.slice(-2).every(width => width <= layout.viewport), JSON.stringify(layout));
+  await shot('equipment-my');
   await button('ထွက်ရန်').click();
   await page.locator('#si-name').waitFor();
   assert.equal(await form.count(),0);

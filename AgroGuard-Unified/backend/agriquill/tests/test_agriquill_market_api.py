@@ -105,6 +105,30 @@ def offer_flow():
     return listing, order, offer.json()
 
 
+def test_buyer_reliability_is_self_only_for_procurement():
+    _, order, offer = offer_flow()
+    select = f"{BASE}/preorders/{order['id']}/offers/{offer['id']}/select"
+    assert client.post(select, headers=BUYER).status_code == 200
+    url = f"{BASE}/buyers/ag:3/reliability"
+    assert client.get(url, headers=BUYER).json()["orders"] == 1
+    denied = client.get(url, headers=BUYER_B)
+    assert denied.status_code == 403
+    assert "orders" not in denied.json() and "median_days_to_pay" not in denied.json()
+    assert client.get(url, headers=FARMER).json()["orders"] == 1
+
+
+def test_saved_search_and_daily_cue_follow_the_signed_in_buyer():
+    assert post_listing().status_code == 201
+    search = {"produce": "tomato", "lat": 17.12, "lon": 96.07, "buyer": "ag:4"}
+    saved = client.post(f"{BASE}/saved-searches", headers=BUYER, json=search)
+    assert saved.status_code == 201 and saved.json()["buyer"] == "ag:3"
+    url = f"{BASE}/cues/buyer"
+    [cue] = client.get(url, headers=BUYER).json()
+    assert cue["params"] == {"produce": "tomato", "n": 1, "kg": 500}
+    assert client.get(url, headers=BUYER_B).json() == []
+    assert client.get(url, headers=BUYER).json() == [cue]
+
+
 def test_candidate_refresh_refuses_short_stock_without_exposing_other_orders():
     lot, order, first = offer_flow()
     other = post_preorder(BUYER_B).json()

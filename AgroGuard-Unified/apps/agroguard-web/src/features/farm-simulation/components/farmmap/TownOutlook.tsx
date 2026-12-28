@@ -39,7 +39,9 @@ export function useWeight(): (kg: number) => string {
   const t = useT();
   const burmese = activeLocale().startsWith('my');
   return (kg: number) => {
-    const main = kg >= 1000 ? t('farmMap.market.tShort', { n: (kg / 1000).toLocaleString(activeLocale(), { maximumFractionDigits: 1 }) }) : t('farmMap.market.kgShort', { n: kg.toLocaleString(activeLocale()) });
+    const main = kg >= 1000
+      ? t('farmMap.market.tShort', { n: (kg / 1000).toLocaleString(activeLocale(), { maximumFractionDigits: 3 }) })
+      : t('farmMap.market.kgShort', { n: kg.toLocaleString(activeLocale()) });
     return burmese ? `${main} (${t('farmMap.market.viss', { n: viss(kg).toLocaleString(activeLocale()) })})` : main;
   };
 }

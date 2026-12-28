@@ -96,6 +96,10 @@ def _conn() -> Any:
         conn.execute(FIELD_SCHEMA)
         conn.execute(RECEIPTS)
         conn.execute(
+            "CREATE INDEX IF NOT EXISTS receipt_submission ON field_receipts("
+            "json_extract(receipt,'$.submission_id'), json_extract(receipt,'$.device_id'))"
+        )
+        conn.execute(
             "CREATE TABLE IF NOT EXISTS audit_work (event TEXT PRIMARY KEY, "
             "claim TEXT, expires REAL NOT NULL DEFAULT 0, attempts INTEGER NOT NULL DEFAULT 0, "
             "due REAL NOT NULL DEFAULT 0, review TEXT)"
@@ -221,6 +225,18 @@ def recover_audits(now: float | None = None) -> int:
         except Exception:
             failed += 1
     return failed
+
+
+def submission_reporters(submission: str, device: str) -> list[tuple[str, str]]:
+    conn, lock = _conn()
+    with lock:
+        rows = conn.execute(
+            "SELECT event, json_extract(receipt,'$.stored[0].reporter') AS reporter "
+            "FROM field_receipts WHERE json_extract(receipt,'$.submission_id')=? "
+            "AND json_extract(receipt,'$.device_id')=?",
+            (submission, device),
+        ).fetchall()
+    return [(row["event"], row["reporter"]) for row in rows if row["reporter"]]
 
 
 def _save_submission(event: str, fingerprint: str, receipt: dict[str, Any]) -> dict[str, Any]:
