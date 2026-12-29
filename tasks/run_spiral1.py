@@ -117,7 +117,18 @@ def verify_storage(name, log):
 
     store.close_all()
     result = json.loads(log.read_text(encoding="utf8").strip().splitlines()[-1])
-    if name == "fieldDecisions":
+    if name == "fieldReviewerSwitch":
+        ledger = Ledger(get_settings().ledger_path)
+        rows = live.proposals()
+        if (
+            len(rows) != 4
+            or any(p["status"] != "proposed" for p in rows)
+            or any(e["kind"] == "proposal_decided" for e in ledger.entries())
+            or not ledger.verify()
+        ):
+            raise ValueError("Unexpected decision after reviewer transfer")
+        result.update(reopened=len(rows), ledger_decisions=0)
+    elif name == "fieldDecisions":
         reopened = sorted(
             [p["proposal_id"], p["status"], p["decided_by"]]
             for p in live.proposals("farm_a")
@@ -160,6 +171,10 @@ def verify_storage(name, log):
 
 
 def cases(suite):
+    if suite in ("switch", "full"):
+        yield "fieldReviewerSwitch", False, "", ""
+        if suite == "switch":
+            return
     if suite == "market":
         for name in ("fieldContinuity", "buyerProcurement", "stockConflict"):
             yield name, True, "", ""
@@ -223,7 +238,10 @@ def execute(suite, output, manifest):
                 AQ_PASS="fixture-ops",
                 AGRIQUILL_API_TARGET=f"http://{HOST}:{PORT}",
             )
-            with fixture(market=market, decisions=name == "fieldDecisions"):
+            with fixture(
+                market=market,
+                decisions=name in ("fieldDecisions", "fieldReviewerSwitch"),
+            ):
                 with serve(app, build, env, market, output / "preview.log"):
                     if index == 0:
                         run(
@@ -238,7 +256,7 @@ def execute(suite, output, manifest):
                         log,
                         env,
                     )
-                if name in ("fieldDecisions", "stockConflict"):
+                if name in ("fieldDecisions", "fieldReviewerSwitch", "stockConflict"):
                     verify_storage(name, log)
             manifest["passed"].append(label)
 
@@ -246,7 +264,9 @@ def execute(suite, output, manifest):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--suite", choices=("quick", "decisions", "market", "full"), default="quick"
+        "--suite",
+        choices=("quick", "decisions", "switch", "market", "full"),
+        default="quick",
     )
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
