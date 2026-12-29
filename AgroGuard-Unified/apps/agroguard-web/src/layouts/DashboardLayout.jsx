@@ -23,7 +23,7 @@ function DashboardLayout() {
   const { theme } = useTheme()
   // Farm Simulation has its own toolbars, so it takes the whole screen with no
   // AgroGuard sidebar; its page carries a "Back to dashboard" bar instead.
-  const fullScreen = location.pathname === '/farm-simulation'
+  const fullScreen = ['/farm-simulation', '/crop-rotation'].includes(location.pathname)
 
   useEffect(() => {
     setMobileSidebarOpen(false)
