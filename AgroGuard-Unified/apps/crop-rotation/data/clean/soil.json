@@ -1,0 +1,46 @@
+{
+  "F-01": {
+    "values": {
+      "cec_cmol_per_kg": 23.3,
+      "clay_pct": 32.6,
+      "ph": 6.4,
+      "sand_pct": 26.5,
+      "silt_pct": 40.9,
+      "soc_g_per_kg": 36.4
+    },
+    "retrieved_at": "2026-11-14T03:30:54Z"
+  },
+  "F-02": {
+    "values": {
+      "cec_cmol_per_kg": 26.9,
+      "clay_pct": 35.1,
+      "ph": 6.4,
+      "sand_pct": 27.0,
+      "silt_pct": 37.9,
+      "soc_g_per_kg": 33.9
+    },
+    "retrieved_at": "2026-11-14T03:31:13Z"
+  },
+  "F-03": {
+    "values": {
+      "cec_cmol_per_kg": 28.4,
+      "clay_pct": 30.3,
+      "ph": 6.4,
+      "sand_pct": 28.9,
+      "silt_pct": 40.7,
+      "soc_g_per_kg": 77.8
+    },
+    "retrieved_at": "2026-11-14T03:31:45Z"
+  },
+  "F-04": {
+    "values": {
+      "cec_cmol_per_kg": 25.3,
+      "clay_pct": 33.5,
+      "ph": 6.5,
+      "sand_pct": 28.6,
+      "silt_pct": 37.9,
+      "soc_g_per_kg": 36.3
+    },
+    "retrieved_at": "2026-11-14T03:32:04Z"
+  }
+}
