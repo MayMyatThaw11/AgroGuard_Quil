@@ -342,6 +342,10 @@ def listings() -> list[dict[str, Any]]:
     return _balances(LISTING)
 
 
+def buyer_listings() -> list[dict[str, Any]]:
+    return [row for row in listings() if row.get("visible_to_buyers", True)]
+
+
 def preorders() -> list[dict[str, Any]]:
     return _balances(PREORDER)
 
@@ -509,11 +513,13 @@ def _in_window(day: str, on: date) -> bool:
     return abs((date.fromisoformat(day) - on).days) <= WINDOW_DAYS
 
 
-def _balance(town: str, produce: str, on: date) -> dict[str, Any]:
+def _balance(
+    town: str, produce: str, on: date, stock: list[dict[str, Any]] | None = None
+) -> dict[str, Any]:
     town_l = town.lower()
     supply = [
         x
-        for x in listings()
+        for x in (listings() if stock is None else stock)
         if x["available_kg"]
         and x["town"].lower() == town_l
         and x["produce"] == produce
@@ -567,20 +573,23 @@ def _balance(town: str, produce: str, on: date) -> dict[str, Any]:
     }
 
 
-def towns_balance(produce: str, on: str, today: date | None = None) -> list[dict[str, Any]]:
+def towns_balance(
+    produce: str, on: str, today: date | None = None, *, buyer_view: bool = False
+) -> list[dict[str, Any]]:
     produce = produce.strip().lower()
     if produce not in PRODUCE:
         raise ValueError(f"produce must be one of {', '.join(sorted(PRODUCE))}")
     on_day = _day(on, "on")
     key = f"towns|{produce}|{on_day.isoformat()}"
-    hit = _OUTLOOKS.get(key)
+    hit = None if buyer_view else _OUTLOOKS.get(key)
     if hit and hit[0] > time.time():
         return hit[1]
-    names = {x["town"] for x in listings() if x["produce"] == produce}
+    stock = buyer_listings() if buyer_view else listings()
+    names = {x["town"] for x in stock if x["produce"] == produce}
     names |= {p["town"] for p in preorders() if p["produce"] == produce and p["status"] == "open"}
     rows = []
     for town in sorted(names):
-        here = _balance(town, produce, on_day)
+        here = _balance(town, produce, on_day, stock)
         if here["level"] == "no-data" or not here["centre"]:
             continue
         rows.append(
@@ -595,7 +604,8 @@ def towns_balance(produce: str, on: str, today: date | None = None) -> list[dict
                 "lon": round(here["centre"][1], 2),
             }
         )
-    _remember(key, rows)
+    if not buyer_view:
+        _remember(key, rows)
     return rows
 
 
@@ -605,26 +615,29 @@ def coverage(listing_count: int, buyer_count: int) -> str:
     return "some" if listing_count <= 30 else "good"
 
 
-def outlook(town: str, produce: str, on: str, today: date | None = None) -> dict[str, Any]:
+def outlook(
+    town: str, produce: str, on: str, today: date | None = None, *, buyer_view: bool = False
+) -> dict[str, Any]:
     produce = produce.strip().lower()
     if produce not in PRODUCE:
         raise ValueError(f"produce must be one of {', '.join(sorted(PRODUCE))}")
     on_day, today = _day(on, "on"), today or date.today()
     key = f"{town.lower()}|{produce}|{on_day.isoformat()}|{today.isoformat()}"
-    hit = _OUTLOOKS.get(key)
+    hit = None if buyer_view else _OUTLOOKS.get(key)
     if hit and hit[0] > time.time():
         return hit[1]
 
-    here = _balance(town, produce, on_day)
+    stock = buyer_listings() if buyer_view else listings()
+    here = _balance(town, produce, on_day, stock)
     towns = {
         x["town"]
-        for x in listings() + preorders()
+        for x in stock + preorders()
         if x["produce"] == produce and x["town"].lower() != town.lower()
     }
     nearby = []
     if here["centre"]:
         for other in sorted(towns):
-            there = _balance(other, produce, on_day)
+            there = _balance(other, produce, on_day, stock)
             if not there["centre"]:
                 continue
             km = km_between(*here["centre"], *there["centre"])
@@ -704,7 +717,8 @@ def outlook(town: str, produce: str, on: str, today: date | None = None) -> dict
         **({"no_reach": no_reach} if no_reach else {}),
         "yield_status": YIELD_STATUS,
     }
-    _remember(key, result)
+    if not buyer_view:
+        _remember(key, result)
     return result
 
 

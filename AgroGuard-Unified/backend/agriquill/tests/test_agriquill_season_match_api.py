@@ -38,6 +38,12 @@ def setup() -> tuple[str, str]:
 
 
 def test_only_buyers_post_season_orders_and_lists_are_validated() -> None:
+    from agriquill import market
+
+    created = client.post(f"{BASE}/season-orders", json={**ORDER, "buyer": "ag:4"}, headers=BUYER)
+    assert created.status_code == 201 and created.json()["buyer"] == "ag:3"
+    assert client.get(f"{BASE}/season-orders/mine", headers=BUYER_B).json() == []
+    assert market.listings() == [] and market.offers() == []
     assert client.post(f"{BASE}/season-orders", json=ORDER, headers=FARMER).status_code == 403
     bad = client.post(
         f"{BASE}/season-orders", json={**ORDER, "offers": ["free-money"]}, headers=BUYER

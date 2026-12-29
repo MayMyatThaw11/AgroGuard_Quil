@@ -119,6 +119,7 @@ def test_buyer_reliability_is_self_only_for_procurement():
 
 def test_saved_search_and_daily_cue_follow_the_signed_in_buyer():
     assert post_listing().status_code == 201
+    before = market.listings()
     search = {"produce": "tomato", "lat": 17.12, "lon": 96.07, "buyer": "ag:4"}
     saved = client.post(f"{BASE}/saved-searches", headers=BUYER, json=search)
     assert saved.status_code == 201 and saved.json()["buyer"] == "ag:3"
@@ -127,6 +128,78 @@ def test_saved_search_and_daily_cue_follow_the_signed_in_buyer():
     assert cue["params"] == {"produce": "tomato", "n": 1, "kg": 500}
     assert client.get(url, headers=BUYER_B).json() == []
     assert client.get(url, headers=BUYER).json() == [cue]
+    assert market.listings() == before and market.offers() == []
+
+
+def test_buyer_benchmark_is_a_public_reference_without_private_trade_fields(monkeypatch):
+    from agriquill.data import pinksheet
+
+    payload = {"updated": "2026-01", "series": {"Rice, Thai 5%": {"unit": "$/mt", "value": 500}}}
+    cached = {
+        "stale": False,
+        "payload": payload,
+        "sha256": "fixture",
+        "retrieved_at": "2026-02-01T00:00:00Z",
+    }
+    monkeypatch.setattr(pinksheet._CACHE, "get", lambda *_: cached)
+    before = client.get(f"{BASE}/benchmarks", headers=BUYER)
+    assert before.status_code == 200
+    assert before.json()["crops"]["rice"]["usd_per_tonne"] == 500
+    assert "not farm-gate prices" in before.json()["note"]
+    offer_flow()
+    after = client.get(f"{BASE}/benchmarks", headers=BUYER_B)
+    assert before.json() == after.json()
+    assert set(after.json()) == {
+        "provider",
+        "provenance",
+        "updated",
+        "note",
+        "crops",
+        "missing",
+        "source",
+    }
+
+
+def test_buyer_visibility_applies_before_town_totals_and_after_cache_warmup():
+    site = {"produce": "tomato", "lat": 17.12345, "lon": 96.05432}
+    payload = {**site, "town": "Hmawbi", "qty_kg": 730, "ready_on": READY}
+    town = {"produce": "tomato", "on": READY}
+    query = {**town, "town": "Hmawbi"}
+    private = {**payload, "town": "Private", "visible_to_buyers": False}
+    assert client.post(f"{BASE}/listings", headers=FARMER_B, json=private).status_code == 201
+
+    def read(path, params, actor=BUYER):
+        res = client.get(f"{BASE}/{path}", params=params, headers=actor)
+        assert res.status_code == 200, res.text
+        assert "17.12345" not in res.text and "96.05432" not in res.text
+        if actor == BUYER:
+            assert "Private" not in res.text
+        return res.json()
+
+    for visible in (True, False, True):
+        made = client.post(
+            f"{BASE}/listings", headers=FARMER, json={**payload, "visible_to_buyers": visible}
+        )
+        assert made.status_code == 201
+        assert read("outlook", query, FARMER)["supply_kg"] == 730
+        read("outlook/towns", town, FARMER)
+        assert read("outlook", query)["supply_kg"] == (730 if visible else 0)
+        towns = read("outlook/towns", town)
+        groups = read("supply", site)["groups"]
+        surplus = read("surplus", {**site, "on": READY})
+        if visible:
+            assert towns[0]["supply_kg"] == groups[0]["kg_ready"] == 730
+            assert surplus[0]["supply_kg"] == 730
+            assert set(surplus[0]) == {"town", "km", "level", "supply_kg", "listings"}
+        else:
+            assert towns == groups == surplus == []
+    bulk = token(9, "Bulk", role="buyer", buyer_kind="bulk")
+    assert (
+        client.get(f"{BASE}/surplus", params={**site, "on": READY}, headers=bulk).status_code == 403
+    )
+    before = market.listings()
+    assert post_preorder().status_code == 201
+    assert market.listings() == before and market.offers() == []
 
 
 def test_candidate_refresh_refuses_short_stock_without_exposing_other_orders():

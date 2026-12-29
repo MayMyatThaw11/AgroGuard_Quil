@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import { capture } from './fieldEvidence.mjs';
 
 const url = process.env.AQ_URL || 'http://127.0.0.1:15175/farmsim/';
+assert(['localhost', '127.0.0.1'].includes(new URL(url).hostname));
 const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] });
 const errors = [];
 const modules = [];
@@ -114,6 +116,30 @@ try {
     throw new Error(`Created order ${JSON.stringify(created)} missing from /market/preorders/mine: ${JSON.stringify(mine)}`);
   }
   await page.locator('.aq-fm-mk-offer').first().waitFor();
+  await capture(page, 'buyer-own-order');
+
+  const market = new URL('/api/v1/agriquill/market/', url);
+  const seller = { 'X-AgriQuill-Producer-Token': 'fixture-grower' };
+  const buyer = { 'X-AgriQuill-Write-Token': 'fixture-buyer' };
+  const [producer] = await (await page.request.get(new URL('producers/mine', market).href, { headers: seller })).json();
+  const params = { produce: 'rice', on: created.needed_by };
+  const totals = async headers => {
+    const res = await page.request.get(new URL('outlook/towns', market).href, { params, headers });
+    assert.equal(res.status(), 200);
+    return (await res.json()).find(row => row.town === 'Pathein')?.supply_kg ?? 0;
+  };
+  const buyerKg = [];
+  for (const visible of [true, false]) {
+    const lot = await page.request.post(new URL('listings', market).href, {
+      headers: seller,
+      data: { produce: 'rice', town: 'Pathein', producer_id: producer.id, lat: 16.78, lon: 94.73,
+        qty_kg: 730, ready_on: created.needed_by, visible_to_buyers: visible },
+    });
+    assert.equal(lot.status(), 201);
+    assert.equal(await totals(seller), 730);
+    buyerKg.push(await totals(buyer));
+  }
+  assert.deepEqual(buyerKg, [730, 0]);
 
   assert(!modules.some((file) => /FarmMapView|\/App-|maplibre/.test(file)), 'Loaded producer/admin map chunks');
   assert(!apiPaths.some((p) => /\/admin\/|\/producers|\/contracts\/|\/telemetry\//.test(p)), `Unexpected API paths: ${apiPaths.join(', ')}`);
@@ -125,6 +151,7 @@ try {
       account: me.account,
       buyer_kind: me.buyer_kind ?? null,
       order_id: created.id,
+      buyerKg,
       produce: created.produce,
       qty_kg: created.qty_kg,
       channel: created.channel,

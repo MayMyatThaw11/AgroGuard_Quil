@@ -142,7 +142,7 @@ def build(caller_dep: Any, reader_dep: Any) -> APIRouter:
         on: str = Query(..., max_length=10),
         caller: Any = caller_dep,
     ) -> dict[str, Any]:
-        return _run(market.outlook, town, produce, on)
+        return _run(lambda: market.outlook(town, produce, on, buyer_view=caller.roles == {"buyer"}))
 
     @r.get("/outlook/towns")
     def outlook_towns(
@@ -150,7 +150,7 @@ def build(caller_dep: Any, reader_dep: Any) -> APIRouter:
         on: str = Query(..., max_length=10),
         caller: Any = caller_dep,
     ) -> list[dict[str, Any]]:
-        return _run(market.towns_balance, produce, on)
+        return _run(lambda: market.towns_balance(produce, on, buyer_view=caller.roles == {"buyer"}))
 
     @r.get("/preorders")
     def preorders(

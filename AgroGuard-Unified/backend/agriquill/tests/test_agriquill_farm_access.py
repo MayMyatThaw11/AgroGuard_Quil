@@ -263,6 +263,9 @@ def test_assigned_proposal_scope_and_decision_replay(monkeypatch):
         return headers
 
     ann, ben, tin, aye, bao = map(signed, ("code-a", "code-b", "tin-code", "aye-code", "bao-code"))
+    capture = f"{BASE}/contracts/{A}/capture"
+    assert client.get(capture, headers=ADMIN).status_code == 403
+    assert client.get(capture, headers=aye).json()["farm_id"] == A
     pid, other = seed_review(A, "Canal"), seed_review(B, "Private")
     patch_id = add_proposal(A)
     url = f"{BASE}/proposals"

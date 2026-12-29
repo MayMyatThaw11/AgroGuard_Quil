@@ -92,8 +92,8 @@ def supply(
         raise ValueError(f"produce must be one of {', '.join(sorted(market.PRODUCE))}")
     reference = prices.trend(produce, lat, lon).get("latest_mmk_kg")
     towns: dict[str, list[dict[str, Any]]] = {}
-    for listing in market.listings():
-        if listing["produce"] != produce or not listing.get("visible_to_buyers", True):
+    for listing in market.buyer_listings():
+        if listing["produce"] != produce:
             continue
         if by_date and listing["ready_on"] > by_date.isoformat():
             continue

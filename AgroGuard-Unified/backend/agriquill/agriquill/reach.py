@@ -87,10 +87,11 @@ def surplus(
     today: date | None = None,
     radius_km: float = REACH_KM,
 ) -> list[dict[str, Any]]:
-    towns = {x["town"] for x in market.listings() if x["produce"] == produce}
+    stock = market.buyer_listings()
+    towns = {x["town"] for x in stock if x["produce"] == produce}
     rows = []
     for town in towns:
-        here = market._balance(town, produce, on)
+        here = market._balance(town, produce, on, stock)
         if here["level"] not in ("glut", "no-buyers") or not here["centre"]:
             continue
         km = _road_km(lat, lon, {"lat": here["centre"][0], "lon": here["centre"][1]})

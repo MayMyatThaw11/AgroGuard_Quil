@@ -96,9 +96,44 @@ def verify(live):
         group = [r for r in rows if r["Spiral"] == str(spiral)]
         print("Spiral", spiral, len(group), dict(Counter(r["State"] for r in group)))
     print(len(rows), "rows checked. This verifies the register, not the product.")
+    return rows
+
+
+def require_first(rows):
+    expected = {
+        f"E{card}-{step}"
+        for card in ("01", "R1", "R2", "R3", "07", "02", "03")
+        for step in "ABCD"
+    }
+    expected.update(f"SYS-{number:02}" for number in range(1, 8))
+    expected.update(
+        f"UX-{journey:02}-{condition}-{surface}-{lang}"
+        for journey in range(1, 11)
+        for condition in range(1, 4)
+        for surface in "PKTZ"
+        for lang in ("en", "my")
+    )
+    expected.update(r["ID"] for r in rows if r["ID"].startswith("AUTH-"))
+    first = [r for r in rows if r["Spiral"] == "1"]
+    missing = expected.difference(r["ID"] for r in first)
+    if missing:
+        raise SystemExit(f"Missing Spiral 1 cases: {sorted(missing)}")
+    pending = [r for r in first if r["State"] != "Pass"]
+    if pending:
+        groups = Counter(r["Parent"] for r in pending)
+        raise SystemExit(
+            f"Spiral 1 remains open. {len(pending)} incomplete rows {dict(groups)}"
+        )
+    print(
+        "Spiral 1 register is green. Review physical evidence and sign-off separately."
+    )
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--live", action="store_true")
-    verify(parser.parse_args().live)
+    parser.add_argument("--require-spiral-1", action="store_true")
+    args = parser.parse_args()
+    records = verify(args.live)
+    if args.require_spiral_1:
+        require_first(records)

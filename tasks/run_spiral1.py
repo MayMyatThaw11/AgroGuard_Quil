@@ -160,6 +160,10 @@ def verify_storage(name, log):
 
 
 def cases(suite):
+    if suite == "market":
+        for name in ("fieldContinuity", "buyerProcurement", "stockConflict"):
+            yield name, True, "", ""
+        return
     for surface in "P" if suite == "quick" else "PKTZ":
         for lang in ["en"] if suite == "quick" else ["en", "my"]:
             yield "fieldDecisions", False, surface, lang
@@ -242,7 +246,7 @@ def execute(suite, output, manifest):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--suite", choices=("quick", "decisions", "full"), default="quick"
+        "--suite", choices=("quick", "decisions", "market", "full"), default="quick"
     )
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
