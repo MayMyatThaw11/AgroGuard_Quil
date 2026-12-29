@@ -1,0 +1,18 @@
+{
+  "revision": "2d7841e14f3fae2c317457e38d6d4ff03da21e20",
+  "source_changes": [],
+  "suite": "market",
+  "started": "2026-12-29T06:13:46.717737+00:00",
+  "api": 18110,
+  "preview": "http://127.0.0.1:15180",
+  "passed": [
+    "role guards",
+    "live inventory",
+    "fieldContinuity",
+    "buyerProcurement",
+    "stockConflict"
+  ],
+  "completed": true,
+  "shell": "5afe4d1eddfd23b7837600179b9a426a87ed8877180f386ed67252c8f8a27701",
+  "finished": "2026-12-29T06:15:35.157342+00:00"
+}

@@ -1,0 +1,28 @@
+Warm switches 1440 {
+  switches: 40,
+  p95Ms: 49,
+  longTasks: 0,
+  longestTaskMs: 0,
+  heapChangeKiB: 211
+}
+Warm switches 876 {
+  switches: 40,
+  p95Ms: 49,
+  longTasks: 0,
+  longestTaskMs: 0,
+  heapChangeKiB: 45
+}
+Warm switches 375 {
+  switches: 40,
+  p95Ms: 53,
+  longTasks: 0,
+  longestTaskMs: 0,
+  heapChangeKiB: 43
+}
+Burmese equipment resize {"widths":[438,375,375,375,375],"overflow":[],"viewport":375}
+Connected replay, benchmark, undo, comparison and navigation passed [
+  '/api/v1/agriquill/dsl/lint',
+  '/api/v1/agriquill/simulations/water',
+  '/api/v1/agriquill/simulations/compare',
+  '/api/v1/agriquill/sim/run'
+]

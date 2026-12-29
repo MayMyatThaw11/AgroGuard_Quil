@@ -1,0 +1,4 @@
+interface:
+  display_name: "Farm map Spiral 1 verification"
+  short_description: "Check farm roles, offline decisions and storage proof"
+  default_prompt: "Use $spiral-one-verification to verify current Spiral 1 claims against the isolated API, browser and persisted receipts."

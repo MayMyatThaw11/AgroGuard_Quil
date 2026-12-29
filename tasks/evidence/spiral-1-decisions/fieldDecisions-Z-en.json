@@ -1,0 +1,86 @@
+{
+  "surface": "Z",
+  "lang": "en",
+  "v1": [
+    "q_aea2ec71-bedd-4135-a880-21d4577c7026",
+    "review_farm_a_Canal",
+    "approved",
+    false
+  ],
+  "v2": [
+    "q_94e9e9ef-4d19-4174-b5de-610d6d2b672f",
+    "review_farm_a_Canal",
+    "rejected",
+    true
+  ],
+  "after": [
+    "q_79eb9966-67b5-4d56-98a5-ba96439e1ef9",
+    "review_farm_a_Pump",
+    "rejected",
+    true
+  ],
+  "stored": [
+    [
+      "review_farm_a_Canal",
+      "approved",
+      "Mya"
+    ],
+    [
+      "review_farm_a_Drain",
+      "rejected",
+      "Tin"
+    ],
+    [
+      "review_farm_a_Pump",
+      "rejected",
+      "Mya"
+    ]
+  ],
+  "sent": [
+    "approved",
+    "rejected",
+    "rejected",
+    "rejected",
+    "approved"
+  ],
+  "reopened": [
+    [
+      "review_farm_a_Canal",
+      "approved",
+      "Mya"
+    ],
+    [
+      "review_farm_a_Drain",
+      "rejected",
+      "Tin"
+    ],
+    [
+      "review_farm_a_Pump",
+      "rejected",
+      "Mya"
+    ]
+  ],
+  "ledger": [
+    {
+      "proposal_id": "review_farm_a_Canal",
+      "farm_id": "farm_a",
+      "decision": "approved",
+      "decided_by": "Mya",
+      "actuation_emitted": false
+    },
+    {
+      "proposal_id": "review_farm_a_Pump",
+      "farm_id": "farm_a",
+      "decision": "rejected",
+      "decided_by": "Mya",
+      "actuation_emitted": false
+    },
+    {
+      "proposal_id": "review_farm_a_Drain",
+      "farm_id": "farm_a",
+      "decision": "rejected",
+      "decided_by": "Tin",
+      "actuation_emitted": false
+    }
+  ]
+}

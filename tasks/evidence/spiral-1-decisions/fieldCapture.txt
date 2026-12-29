@@ -1,0 +1,32 @@
+Recorded depths after delayed reply [ 2, 3 ] submission IDs q_2fa2c3fb-360e-4cb5-bba3-c8010812fb2d q_2fcf803e-f204-4354-b6cf-15023a0860aa
+After quota failure, input contains "4"
+Rejected wind survived reload, corrected without resending accepted depth
+Scoped field, retained entry and reload passed
+Recorded depths after delayed reply [ 2, 3 ] submission IDs q_b185a4e0-7527-4c4d-8fc1-2a9f06f77237 q_4bddb504-80c1-4162-9980-481edba854d0
+After quota failure, input contains "4"
+Rejected wind survived reload, corrected without resending accepted depth
+Scoped field, retained entry and reload passed
+Recorded depths after delayed reply [ 2, 3 ] submission IDs q_5b554817-fdd0-4431-8d5f-c4a00290bcd3 q_5fe09115-0ad1-4257-bd0d-2386e940f170
+After quota failure, input contains "4"
+Rejected wind survived reload, corrected without resending accepted depth
+Scoped field, retained entry and reload passed
+Recorded depths after delayed reply [ 2, 3 ] submission IDs q_b82d8a19-83f6-4d2e-b352-80c48017fd98 q_a4914e8d-b6cc-4a9b-a690-86554b2d0b5c
+After quota failure, input contains "4"
+Rejected wind survived reload, corrected without resending accepted depth
+Scoped field, retained entry and reload passed
+Recorded depths after delayed reply [ 2, 3 ] submission IDs q_0d17e464-a106-423d-8548-43f51226898d q_34c6f364-a6a2-47d0-b545-f972008a3a44
+After quota failure, input contains "4"
+Rejected wind survived reload, corrected without resending accepted depth
+Scoped field, retained entry and reload passed
+Recorded depths after delayed reply [ 2, 3 ] submission IDs q_5f0daa40-632e-4399-9629-6ed2e27e8d85 q_d1bd1620-746a-4bc7-98ed-bd9c52be91cc
+After quota failure, input contains "4"
+Rejected wind survived reload, corrected without resending accepted depth
+Scoped field, retained entry and reload passed
+Recorded depths after delayed reply [ 2, 3 ] submission IDs q_05772f1b-8223-42c3-bf0f-fb55fc361bc3 q_1ba35520-7d00-4055-a3ee-ed6d96420dfe
+After quota failure, input contains "4"
+Rejected wind survived reload, corrected without resending accepted depth
+Scoped field, retained entry and reload passed
+Recorded depths after delayed reply [ 2, 3 ] submission IDs q_347b3d5d-6392-48e4-88ae-902af7469e28 q_43feae23-e96b-4b53-b4ff-acad5219147a
+After quota failure, input contains "4"
+Rejected wind survived reload, corrected without resending accepted depth
+Scoped field, retained entry and reload passed

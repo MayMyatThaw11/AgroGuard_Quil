@@ -1,0 +1,1 @@
+{"role":"buyer","account":"code:Bao","buyer_kind":null,"order_id":"pre-58d835afc792","produce":"rice","qty_kg":1000,"channel":"bulk","town":"Pathein","mine_count":1,"map_chunks_loaded":false,"page_errors":0}

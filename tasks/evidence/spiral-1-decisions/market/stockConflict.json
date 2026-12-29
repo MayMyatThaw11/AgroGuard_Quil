@@ -1,0 +1,20 @@
+{
+  "ledger_signed_out_status": 401,
+  "listing_id": "lst-da9728c9daef",
+  "bao_preorder_id": "pre-9a2cbc5aa882",
+  "bao_offer_id": "off-edf6b80f338d",
+  "bea_preorder_id": "pre-62bae802de04",
+  "bea_offer_id": "off-b6dc79c903ac",
+  "winner_offer": "off-b6dc79c903ac",
+  "winner_status": 200,
+  "loser_offer": "off-edf6b80f338d",
+  "loser_status": 409,
+  "loser_refreshed_selectable": false,
+  "retry_winner_status": 200,
+  "committed_kg": 4000,
+  "remaining_kg": 1000,
+  "page_errors": 0,
+  "reopened_selected": [
+    "off-b6dc79c903ac"
+  ]
+}

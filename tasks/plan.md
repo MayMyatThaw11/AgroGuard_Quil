@@ -1,6 +1,6 @@
 # Farm map upgrade plan | My farm, bulk buying and national operations
 
-[Current Spiral 1 verification](spiral-1-followup.md) · [Original failure record](spiral-1-results.md)
+[Current Spiral 1 verification](spiral-1-decisions.md) · [Original failure record](spiral-1-results.md)
 
 Keep Spiral 1 open. The latest isolated runs preserved the assigned farm and prevented overselling after simultaneous orders and a database reopen. Complete the remaining actor, journey, device and comprehension checks before any transition. Keep live sales and unattended collection disabled.
 
@@ -33,7 +33,7 @@ Review the original 34 work cards and the [offline acceptance checks](todo.md#of
 - Trace a reading from local save through sync, retries, server confirmation and reporting. Specify what the farmer sees during an outage and after a partial failure.
 - Trace competing orders against one lot. Identify who can commit stock and how to recover if the cache, worker or database fails.
 - Plan for bursts of device data and country reports. Record the assumptions behind capacity estimates and the tests that would prove them.
-- Track [136 engineering steps](engineering.csv), [40 systems tasks](systems.csv), [790 role checks](role-checks.csv) and [1,152 journey cases](journey-cases.csv) separately. See the [current evidence and remaining work](spiral-1-followup.md) for the 2,118 rows.
+- Track [136 engineering steps](engineering.csv), [40 systems tasks](systems.csv), [790 role checks](role-checks.csv) and [1,152 journey cases](journey-cases.csv) separately. See the [current evidence and remaining work](spiral-1-decisions.md) for the 2,118 rows.
 
 ## Three people, one chain of evidence
 

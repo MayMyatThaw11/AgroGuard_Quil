@@ -1,5 +1,7 @@
 # AgriQill Farm Sim | Teamwork prompt
 
+[Project memory](../MEMORY.md) · [Runbook](../SKILLS.md) · [Latest verification](../tasks/spiral-1-decisions.md) · [Field review](../tasks/myanmar-field-review.md)
+
 ## Current assignment
 
 The user reassigned Spiral 1 to Codex on 28 December 2026. Codex owns frontend, backend, security, simulation, contracts, tests, evidence and registers. Antigravity, pause edits and report any uncommitted work in your log. Stay in Spiral 1. Do not start Spiral 2, deploy, trade, dispatch, move funds or promote a model.

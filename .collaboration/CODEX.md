@@ -154,3 +154,15 @@ Reproduced a second company getting 200 on the first buyer's reliability summary
 ## 2026-12-29T00:46+06:30 Spiral 1 verification checkpoint at 0539e4a
 
 See tasks/spiral-1-followup.md and tasks/evidence/spiral-1-followup. All 1,021 backend tests passed. Web passed build, typecheck, 882 unit cases, 9 provider checks and one network case. Local schema matched 158 operations. 830 guards matched. Two post-restart stock races left 1,000 kg each. All 163 PNGs decoded, eight empty sign-ins had no magenta. The register has 456 passes, 459 in progress, 142 open and 8 blocked for Spiral 1. Positive role projections, reviewer decision conflicts, restored plot and map journeys, physical outage and language review remain incomplete. No handoff, publication or Spiral 2.
+
+## 2026-12-29T00:53+06:30 Spiral 1 AUTH-104/105 and E02
+
+The initial assigned list exposed patched_text. A mismatched 200 also cleared a queued decision. Both reproduced and the focused API and receipt tests passed after restricting projections and verifying the receipt. 831 local guards matched, including pure IT decision denial. The browser now compares saved and final outcomes before offering to remove just the local attempt. Real manager race and loss tests underway.
+
+## 2026-12-29T12:49+06:30 Spiral 1 E02, market access and contributor workflow
+
+595f2f6 passed the eight-profile decision matrix, three ledger entries per fixture, no equipment actions and the wider browser replay. 2d7841e fixed the 730 kg hidden listing included in procurement totals. A clean market repeat left buyer kg [730, 0] before and after hiding it. Full backend 1,026 passed. Frontend 883 local, 9 integration and 1 network passed. ed01cb6 adds the reviewer-switch suite and negative register checks. Root AGENTS.md, MEMORY.md, SKILLS.md and the local spiral-one-verification skill document the workflow. The switch proof is being checked. No Spiral 2.
+
+## 2026-12-29T12:50+06:30 Spiral 1 reviewer switch passed twice, gate open
+
+AUTH-104-R and AUTH-105-R were rerun at ed01cb6 on two disposable stores using named managers. No cross-farm draft was displayed, no decision was sent, four proposals stayed proposed in each reopened database, and both ledgers verified. See tasks/spiral-1-decisions.md. Current register 474 Pass, 452 In progress, 131 Open, 8 Blocked. Strict mode returns 1 for 591 incomplete rows. Next work starts at AUTH-104-I, ER2-B/C/D, UX-03-1 and UX-05. Hardware and language review are outstanding. Codex retains ownership. No Spiral 2, publication or deployment.

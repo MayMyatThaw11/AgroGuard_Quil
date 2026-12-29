@@ -1,0 +1,56 @@
+# Farm map verification runbook
+
+The [repository skill](.agents/skills/spiral-one-verification/SKILL.md) follows this runbook. A human can use the same commands in PowerShell from the repository root. The existing Windows checkout has Python 3.12 in the backend virtual environment, Node, the web dependencies including Playwright Core, and Chrome. Use a Node version supporting native TypeScript stripping. No new agent tools are required.
+
+## Pick the scope
+
+```powershell
+$api = 'AgroGuard-Unified/backend/agriquill'
+$web = 'AgroGuard-Unified/apps/agroguard-web'
+$python = (Resolve-Path "$api/.venv312/Scripts/python.exe").Path
+& $python tasks/verify_spiral.py
+& $python tasks/run_spiral1.py --suite quick
+```
+
+The quick run checks role fixtures, builds the web app, compares the running API with the inventory and runs the English phone decision scenarios. The runner prints a fresh output directory. Use `--output` with a new path to retain a named run. Leave ports 18110 and 15180 available. Never stop another contributor's services without agreement.
+
+| Scope | Command | Coverage |
+|---|---|---|
+| Decision matrix | `& $python tasks/run_spiral1.py --suite decisions` | Four profiles × English and Burmese. Each gets a new temporary store. |
+| Reviewer switch | `& $python tasks/run_spiral1.py --suite switch` | Pending decision, offline revocation, same phone and reassignment. |
+| Market repeat | `& $python tasks/run_spiral1.py --suite market` | Session continuity, hidden supply, buyer order and stock race. |
+| Browser regression | `& $python tasks/run_spiral1.py --suite full` | Reviewer switch, matrix, interruptions, restart, offline clock jump, budget, startup, assignment, capture, navigation, procurement, stock and connected simulation. |
+| Register integrity | `& $python tasks/verify_spiral.py` | References, dimensions, actor coverage and recorded guard outcomes. |
+| Open work gate | `& $python tasks/verify_spiral.py --require-spiral-1` | Exits nonzero for missing required IDs or any incomplete Spiral 1 row. Physical evidence and reviewer sign-off are separate. |
+
+## Regression commands
+
+Run these independently of the browser suite. Record the result of each command. Stop a failing command sequence and preserve its output before retrying.
+
+```powershell
+Push-Location $api
+try {
+  & $python -m pytest --tb=short
+  & $python -m ruff check agriquill tests
+} finally { Pop-Location }
+& $python -m ruff check tasks/check_role_guards.py tasks/verify_spiral.py tasks/run_spiral1.py tasks/test_verify_spiral.py
+& $python tasks/test_verify_spiral.py
+Push-Location $web
+try {
+  npm run typecheck
+  node --test --test-concurrency=2 --experimental-strip-types --test-skip-pattern "Acceptance Test 4" "tests/farm-simulation/*.test.ts"
+  npm run test:farm-sim:integration
+  npm run test:farm-sim:network
+} finally { Pop-Location }
+```
+
+The last two commands use providers. Use the public fixtures only. Preserve a failed or unavailable provider check separately from the local results. The standalone unit command excludes Acceptance Test 4 because the network command runs it explicitly.
+
+## Inspect the evidence
+
+- Read `run.json` first. Match the Git revision, source changes, UTC interval, shell fingerprint and completed cases to the claim. Review stderr in the failing case's log. Run a new directory after a correction. A failure stops the runner, so later cases are unverified until repeated.
+- Review `guard-checks.csv` alongside `api-inventory.csv`. A missing positive fixture is unresolved. On intentional access changes, inspect the diff and coordinate the register owner before regenerating tracked evidence with `& $python tasks/check_role_guards.py`. The browser runner writes its own copy and fails on drift.
+- Inspect the three decision PNGs per profile and corresponding JSON. Compare the two local IDs, actor, final status, reopened rows and ledger. Each fixture should produce exactly three decisions and zero equipment actions. Inspect the losing buyer screen and the reopened stock result separately.
+- A browser screenshot can verify layout. Match it with the queue, API and reopened store to establish durability. Use invented names, remove sensitive details and never put credentials or local runtime stores into Git.
+- P is touch at 360 × 800. T starts at 768 × 1024 and rotates. K uses keyboard at 1440 × 900. Z emulates reflow at 640 × 400 CSS pixels. Verify native browser zoom, screen reader behavior, physical devices and Burmese comprehension separately.
+- Preserve failures and the corrected repeat in the case report. Use the register's exact condition. Do not treat access to a feature, use of a feature and a measured farming outcome as interchangeable.

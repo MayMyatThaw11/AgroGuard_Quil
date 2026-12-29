@@ -20,3 +20,11 @@ Keep request and response shapes. An assigned reading uses the authenticated nam
 ## 2026-12-29T00:40+06:30 Spiral 1 buyer account boundary
 
 GET /api/v1/agriquill/market/buyers/{account}/reliability returns 403 for another account in a buyer-only session, including cooperative buyers. The buyer's own summary stays available. Existing seller response shapes are unchanged.
+
+## 2026-12-29T00:49+06:30 Spiral 1 proposal review
+
+For assigned farmers, omit the complete patched contract from proposal lists, watch results and decision responses. Retain the review summary and patch metadata. Existing decision POST keeps its status codes. An accepted response must identify the proposal, farm, decision, reviewer and ledger commitment. A 409 never authorizes a replacement. Reconcile against the authorized farm's proposal list. Only the local failed attempt can be acknowledged.
+
+## 2026-12-29T12:40+06:30 Spiral 1 AUTH-113/114/121/124 buyer visibility
+
+No new response fields. A buyer-only outlook, nearby comparison, town balance and food-business surplus must exclude listings hidden from buyers before aggregation. The grower view keeps its own planning context. Never reuse its cached totals for a procurement session.

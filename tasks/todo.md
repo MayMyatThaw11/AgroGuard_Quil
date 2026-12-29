@@ -1,6 +1,6 @@
 # Farm map delivery checklist
 
-Spiral 1 is underway. [Verified work and remaining risks](spiral-1-followup.md) · [Plan](plan.md) · [Review and replay instructions](review.md) · [Calculation cases](impact.md)
+Spiral 1 is underway. [Verified work and remaining risks](spiral-1-decisions.md) · [Plan](plan.md) · [Review and replay instructions](review.md) · [Calculation cases](impact.md)
 
 Use the [spiral sequence](spirals.md) to order the work. Filter [engineering tasks](engineering.csv), [systems work](systems.csv), [role checks](role-checks.csv) and [journey cases](journey-cases.csv) by parent. All begin open.
 
@@ -23,7 +23,7 @@ Start each card with a failing behavior test. S covers one or two files and M co
 | Done | Card, owner, size and dependency | Owned work and boundary | Acceptance and proof |
 |---|---|---|---|
 | [x] | 01 · Preserve the failing cases · QA · M · none | New field queue and market regression tests, connected smoke fixtures. No live writes. | W/A/Cx. Demonstrate A held while B queues, storage failure, and two 4,000 kg selections from 5,000 kg. Assert final identities, server totals and persisted state. Keep failures visible until the relevant fix. |
-| [ ] | 02 · Keep new observations during sync · Web · M · 01 | F/lib/useFieldQueue.ts, fieldQueue.ts, focused tests. Acknowledge exact item ID and version against the latest queue. | W/Cx. Delay A, add B, acknowledge A. B remains recoverable or sends once. Repeat for a changed decision and a reconnect. Never replay under another account. |
+| [x] | 02 · Keep new observations during sync · Web · M · 01 | F/lib/useFieldQueue.ts, fieldQueue.ts, focused tests. Acknowledge exact item ID and version against the latest queue. | W/Cx. Delay A, add B, acknowledge A. B remains recoverable or sends once. Repeat for a changed decision and a reconnect. Never replay under another account. |
 | [x] | 03 · Confirm durable field saves · Web · M · 02 | F/lib/fieldQueue.ts, useFieldQueue.ts, C/field/TubeReadingForm.tsx and tests. Preserve old queue reader. | W/Cx. Quota failure keeps photo and values visible. No saved message. Partial depth acceptance keeps rejected wind and reason after reopening. Retry only unresolved fields. |
 
 ### Offline acceptance checks

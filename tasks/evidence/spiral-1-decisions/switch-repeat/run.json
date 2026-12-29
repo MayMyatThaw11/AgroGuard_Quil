@@ -1,0 +1,16 @@
+{
+  "revision": "ed01cb6e3bc86e43bb6cd5b6b084fef0e140c792",
+  "source_changes": [],
+  "suite": "switch",
+  "started": "2026-12-29T06:19:28.565960+00:00",
+  "api": 18110,
+  "preview": "http://127.0.0.1:15180",
+  "passed": [
+    "role guards",
+    "live inventory",
+    "fieldReviewerSwitch"
+  ],
+  "completed": true,
+  "shell": "5afe4d1eddfd23b7837600179b9a426a87ed8877180f386ed67252c8f8a27701",
+  "finished": "2026-12-29T06:20:03.953774+00:00"
+}

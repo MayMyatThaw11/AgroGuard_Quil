@@ -1,6 +1,6 @@
 # Spiral 1 verification · 28 December 2026
 
-> Historical run. See the [29 December follow-up](spiral-1-followup.md) for current counts and regenerated access evidence. The original CSV snapshots remain available at commit cc85899.
+> Historical run. See the [29 December follow-up](spiral-1-decisions.md) for current counts and regenerated access evidence. The original CSV snapshots remain available at commit cc85899.
 
 **Keep Spiral 1 open.** Codex checked the local Windows build on branch `codex/agriqill-workflows`, implementation `306f39a` over `85c5671`. No deployment, trade, model promotion or physical trial. The [27 December failure report](spiral-1-results.md) records the original regression.
 

@@ -1,0 +1,2 @@
+Counter({403: 653, 401: 154, 200: 23, 404: 1})
+Named fixtures only. Assignment replay checks use the old stamp on both accounts.

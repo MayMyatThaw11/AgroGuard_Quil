@@ -1,0 +1,12 @@
+158 operations verified against the local schema
+engineering 136 {'Pass': 23, 'In progress': 5, 'Open': 108}
+systems 40 {'Pass': 6, 'In progress': 1, 'Open': 33}
+role-checks 790 {'Pass': 392, 'In progress': 295, 'Open': 103}
+journey-cases 1152 {'Pass': 35, 'In progress': 158, 'Open': 951, 'Blocked': 8}
+Spiral 1 1065 {'Pass': 456, 'In progress': 459, 'Open': 142, 'Blocked': 8}
+Spiral 2 198 {'Open': 198}
+Spiral 3 323 {'Open': 323}
+Spiral 4 299 {'Open': 299}
+Spiral 5 178 {'Open': 178}
+Spiral 6 55 {'Open': 55}
+2118 rows checked. This verifies the register, not the product.

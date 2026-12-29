@@ -1,5 +1,7 @@
 # AgroGuard_Quil
 
+For the farm map, start with [team responsibilities](AGENTS.md), [current project memory](MEMORY.md) and the [verification runbook](SKILLS.md). Spiral 1 is still open.
+
 Two folders, published together:
 
 - **[`AgroGuard-Unified/`](AgroGuard-Unified/)** — the active project: AgroGuard

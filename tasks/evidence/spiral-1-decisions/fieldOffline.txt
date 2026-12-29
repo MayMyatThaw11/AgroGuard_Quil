@@ -1,0 +1,2 @@
+Interrupted archive rolled back, two source IDs recovered once and isolated after two restarts
+90 records, 30 linked small photos, three offline tab restarts, one simulated phone. Reconnect ms 4405
