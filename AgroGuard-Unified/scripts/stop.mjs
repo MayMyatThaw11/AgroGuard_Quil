@@ -11,6 +11,8 @@ const PORTS = {
   8000: 'agroguard-api',
   8010: 'agriquill-api',
   8001: 'disease-api',
+  5174: 'crop-rotation-web',
+  8020: 'crop-rotation-api',
 }
 
 const win = process.platform === 'win32'
@@ -62,4 +64,4 @@ for (const [port, name] of Object.entries(PORTS)) {
   }
 }
 
-console.log(stoppedAny ? '[stop] done' : '[stop] nothing was running on ports 4000/5173/8000/8010')
+console.log(stoppedAny ? '[stop] done' : '[stop] nothing was running on ports 4000/5173/5174/8000/8001/8010/8020')

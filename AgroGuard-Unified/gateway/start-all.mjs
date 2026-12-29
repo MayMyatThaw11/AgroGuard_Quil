@@ -87,7 +87,7 @@ function portOpen(port, host = '127.0.0.1') {
 // ports — otherwise one child dies with a raw EADDRINUSE stack trace and
 // takes the rest down with it. Vite's "localhost" may bind IPv6 only, so
 // check both loopback addresses.
-const OWN_PORTS = { 5173: 'agroguard-web', 8000: 'agroguard-api', [apps.agriquill.apiPort]: 'agriquill-api', 4000: 'gateway' }
+const OWN_PORTS = { 5173: 'agroguard-web', 8000: 'agroguard-api', [apps.agriquill.apiPort]: 'agriquill-api', 4000: 'gateway', 5174: 'crop-rotation-web' }
 const busy = []
 for (const [port, name] of Object.entries(OWN_PORTS)) {
   if ((await portOpen(Number(port))) || (await portOpen(Number(port), '::1'))) busy.push(`${port} (${name})`)
@@ -101,6 +101,20 @@ if (busy.length) {
   process.exit(1)
 }
 
+// Crop Rotation (Garvesty) has its own Vite server on :5174, shown by AgroGuard at /rotation/.
+// Its FastAPI backend (:8020) is optional: without a .venv the app runs on its snapshot data.
+const rotation = apps.cropRotation
+const rotationPython = resolve(rotation.backendDir, '..', '.venv', win ? 'Scripts/python.exe' : 'bin/python')
+const rotationApiPort = String(rotation.apiPort)
+const startRotationApi = existsSync(rotationPython) && !(await portOpen(rotation.apiPort))
+if (!existsSync(resolve(rotation.frontendDir, 'node_modules'))) {
+  console.log(`[setup] WARNING Crop Rotation has no node_modules. Run: cd apps/crop-rotation/frontend && npm install`)
+}
+console.log(
+  startRotationApi
+    ? `[setup] crop rotation interpreter: ${rotationPython} (starting it on :${rotationApiPort})`
+    : `[setup] crop rotation API not started (no ${rotationPython} or :${rotationApiPort} in use); the tab runs offline on its snapshot`,
+)
 // Health updates (photos + K-means masks) live in MongoDB. Like the disease
 // service it runs outside these processes, so warn instead of failing.
 const mongoUp = await portOpen(27017)
@@ -134,7 +148,17 @@ const processes = [
     env: { AGRIQUILL_ENVIRONMENT: process.env.AGRIQUILL_ENVIRONMENT ?? 'development' },
   },
   { name: 'gateway', command: process.execPath, args: [join(here, 'server.mjs')], cwd: here },
+  { name: 'crop-rotation-web', command: 'npm', args: ['run', 'dev'], cwd: rotation.frontendDir, shell: win, optional: true },
 ]
+if (startRotationApi) {
+  processes.push({
+    name: 'crop-rotation-api',
+    command: rotationPython,
+    args: ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', rotationApiPort],
+    cwd: rotation.backendDir,
+    optional: true,
+  })
+}
 if (startDisease) {
   processes.push({
     name: 'disease-api',
