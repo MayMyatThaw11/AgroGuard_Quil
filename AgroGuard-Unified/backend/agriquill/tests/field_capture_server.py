@@ -1,4 +1,7 @@
 import argparse
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -11,14 +14,40 @@ from agriquill.api.main import app
 from agriquill.config import get_settings
 
 
-def serve(*, market: bool = False, port: int | None = None) -> None:
+def seed_review(farm: str, name: str) -> str:
+    now = datetime.now(UTC)
+    pid = f"review_{farm}_{name}"
+    row = {
+        "proposal_id": pid,
+        "farm_id": farm,
+        "status": "proposed",
+        "created_at": now.isoformat(),
+        "utc_offset_seconds": 0,
+        "contract_sha256": "sha256:" + live.load(farm)[1]["sha256"],
+        "expires_at": (now + timedelta(days=1)).strftime("%Y-%m-%dT%H:00"),
+        "task": {"title": name, "actuation": None},
+        "text": "Check the water gauge at F-01.",
+        "agri_patch": None,
+    }
+    live._STORE.put("proposal", pid, row, f"agriquill:proposal/{pid}", pid, None)
+    return pid
+
+
+@contextmanager
+def fixture(*, market: bool = False, decisions: bool = False) -> Iterator[None]:
     settings = get_settings()
     with TemporaryDirectory(prefix="field-capture-") as tmp:
         settings.data_dir = tmp
         settings.ledger_path = str(Path(tmp) / "ledger.jsonl")
+        reviewers = (
+            ";Mya:fixture-mya:farmer,manager:farm_a;Tin:fixture-tin:farmer,manager:farm_a"
+            if decisions
+            else ""
+        )
         settings.users = SecretStr(
             "Ann:fixture-a:farmer:farm_a;Ben:fixture-b:farmer:farm_b;"
             "Bao:fixture-buyer:buyer;Bea:fixture-buyer-2:buyer;Lee:fixture-ops:it,manager;Unlinked:fixture-none:farmer:*"
+            + reviewers
         )
         settings.environment = "production"
         settings.builtin_user = None
@@ -47,6 +76,10 @@ def serve(*, market: bool = False, port: int | None = None) -> None:
                 standard="",
             )
             live.register(farm, text, "fixture")
+        if decisions:
+            for name in ("Canal", "Pump", "Drain"):
+                seed_review("farm_a", name)
+            seed_review("farm_b", "Private")
         try:
             if market:
                 profile = producers.create(
@@ -67,14 +100,20 @@ def serve(*, market: bool = False, port: int | None = None) -> None:
                     producers.secrets, "token_urlsafe", return_value="fixture-grower"
                 ):
                     producers.claim(None, profile["id"], profile["claim_code"], "4321")
-            bind_port = port or (18111 if market else 18110)
-            uvicorn.run(app, host="127.0.0.1", port=bind_port, access_log=False)
+            yield
         finally:
             store.close_all()
+
+
+def serve(*, market: bool = False, port: int | None = None, decisions: bool = False) -> None:
+    with fixture(market=market, decisions=decisions):
+        bind_port = port or (18111 if market else 18110)
+        uvicorn.run(app, host="127.0.0.1", port=bind_port, access_log=False)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--market", action="store_true")
+    parser.add_argument("--decisions", action="store_true")
     parser.add_argument("--port", type=int, default=None)
     serve(**vars(parser.parse_args()))

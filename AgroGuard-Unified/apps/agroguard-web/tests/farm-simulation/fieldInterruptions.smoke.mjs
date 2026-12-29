@@ -131,33 +131,6 @@ async function exercise(surface, width, height, lang) {
   await plot.waitFor();
   assert.deepEqual(await queue(page), []);
   await shot('photo-recovered');
-  if (surface === 'P' && lang === 'en') {
-    const decision = '**/proposals/fixture/decision';
-    const decisions = [];
-    let finish;
-    const hold = new Promise(resolve => { finish = resolve; });
-    await page.route(decision, async route => {
-      decisions.push(route.request().postDataJSON().decision);
-      if (decisions.length === 1) await hold;
-      await route.fulfill({ json: { id: 'fixture' } });
-    });
-    await queue(page, 'approved');
-    const request = page.waitForRequest(decision);
-    await page.evaluate(() => dispatchEvent(new Event('online')));
-    await request;
-    await queue(page, 'rejected');
-    const done = page.waitForResponse(decision);
-    finish();
-    await done;
-    await waiting.waitFor();
-    assert.deepEqual(await queue(page), [['decision', 'rejected']]);
-    const second = page.waitForResponse(decision);
-    await page.reload({waitUntil: 'domcontentloaded'});
-    await second;
-    await waiting.waitFor({state:'hidden'});
-    assert.deepEqual(decisions, ['approved', 'rejected']);
-    assert.deepEqual(await queue(page), []);
-  }
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   await plot.waitFor();
   await page.context().setOffline(true);
@@ -191,6 +164,19 @@ async function exercise(surface, width, height, lang) {
   await waiting.waitFor({state: 'hidden'});
   await plot.waitFor();
   assert.deepEqual(await queue(page), []);
+  if (surface === 'P' && lang === 'en') {
+    const attempts = [];
+    page.on('request', req => {
+      if (req.url().endsWith('/decision')) attempts.push(req.url());
+    });
+    await queue(page, 'approved');
+    const next = page.waitForResponse(r => r.url().endsWith('/telemetry/readings'));
+    await submit(10);
+    assert.equal((await (await next).json()).stored[0].value, 10);
+    await page.getByText(/Manager access is required/).waitFor();
+    assert.deepEqual(attempts, []);
+    assert.deepEqual(await queue(page), [['decision', 'approved']]);
+  }
   assert.deepEqual(errors, []);
   console.log(surface, lang, 'recovered', lost.submission_id, pending.submission_id, later.submission_id);
   await page.close();

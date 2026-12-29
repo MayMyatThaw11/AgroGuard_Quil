@@ -103,7 +103,7 @@
 "GET","/api/v1/agriquill/contracts/{farm_id}/check","Farm","Farm context","403","403","Unresolved","401","403","403","guard-checks.csv"
 "POST","/api/v1/agriquill/contracts/{farm_id}/watch","Farm","Farm change","403","403","403","401","403","403","guard-checks.csv"
 "GET","/api/v1/agriquill/proposals","Farm","Farm workflow","403","403","Unresolved","401","403","403","guard-checks.csv"
-"POST","/api/v1/agriquill/proposals/{proposal_id}/decision","Farm","Restricted decisions","403","403","Unresolved","401","403","403","guard-checks.csv"
+"POST","/api/v1/agriquill/proposals/{proposal_id}/decision","Farm","Restricted decisions","403","403","403","401","403","403","guard-checks.csv"
 "GET","/api/v1/agriquill/market/benchmarks","Reference publisher","Market reference","403","Unresolved","Unresolved","401","403","403","guard-checks.csv"
 "GET","/api/v1/agriquill/knowledge/search","Reference publisher","Agronomy reference","403","403","Unresolved","401","403","403","guard-checks.csv"
 "GET","/api/v1/agriquill/regional/benchmarks","Reference publisher","Regional reference","403","403","Unresolved","401","403","403","guard-checks.csv"

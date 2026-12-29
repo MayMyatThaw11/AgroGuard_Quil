@@ -33,6 +33,22 @@ test('a stale approval is a conflict, not a retry', async () => {
   assert.deepEqual(await sendItem(decision), { result: 'conflict', message: 'proposal window has passed' });
 });
 
+test('a decision needs a matching farm, reviewer, outcome and ledger receipt', async () => {
+  const receipt = {
+    proposal_id: 'prop_1', farm_id: 'farm_a', status: 'approved', decided_by: 'U Aung',
+    ledger_commit_hash: 'fixture-hash',
+  };
+  for (const broken of [
+    { proposal_id: 'prop_2' }, { farm_id: 'farm_b' }, { status: 'rejected' },
+    { decided_by: 'Another reviewer' }, { ledger_commit_hash: '' },
+  ]) {
+    answer(200, { ...receipt, ...broken });
+    assert.equal((await sendItem(decision, 'farm_a')).result, 'retry');
+  }
+  answer(200, receipt);
+  assert.equal((await sendItem(decision, 'farm_a')).result, 'done');
+});
+
 test('a network failure keeps the item queued', async () => {
   globalThis.fetch = async () => {
     throw new TypeError('Failed to fetch');

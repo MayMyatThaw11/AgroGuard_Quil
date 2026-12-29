@@ -2391,11 +2391,21 @@ async def contracts_check(farm_id: str, caller: Caller = _CALLER) -> dict[str, A
     return await asyncio.to_thread(_live_call, onboard.records_check, farm_id)
 
 
+def _proposal_view(row: dict[str, Any], caller: Caller | None) -> dict[str, Any]:
+    if caller and "farmer" in caller.roles:
+        return {key: value for key, value in row.items() if key != "patched_text"}
+    return row
+
+
 @router.post("/contracts/{farm_id}/watch")
 async def contracts_watch(farm_id: str, caller: Caller = _AS_MANAGER) -> dict[str, Any]:
     _own(caller, farm_id)
     out = await asyncio.to_thread(_live_call, live.watch, farm_id)
-    return {"farm_id": farm_id, "proposals": out["proposals"], "status": out["live"]["status"]}
+    return {
+        "farm_id": farm_id,
+        "proposals": [_proposal_view(row, caller) for row in out["proposals"]],
+        "status": out["live"]["status"],
+    }
 
 
 @router.get("/proposals")
@@ -2405,7 +2415,7 @@ async def proposals_list(
     if farm_id is not None:
         _see(caller, farm_id)
     rows = await asyncio.to_thread(live.proposals, farm_id)
-    return {"proposals": [r for r in rows if visible(caller, r["farm_id"])]}
+    return {"proposals": [_proposal_view(r, caller) for r in rows if visible(caller, r["farm_id"])]}
 
 
 class ProposalDecisionReq(BaseModel):
@@ -2426,7 +2436,7 @@ async def proposals_decide(
 
     def commit() -> dict[str, Any]:
         with assignments.authorize(caller.account, caller.revision):
-            return live.decide(proposal_id, req.decision, req.decided_by)
+            return _proposal_view(live.decide(proposal_id, req.decision, req.decided_by), caller)
 
     try:
         return await asyncio.to_thread(commit)

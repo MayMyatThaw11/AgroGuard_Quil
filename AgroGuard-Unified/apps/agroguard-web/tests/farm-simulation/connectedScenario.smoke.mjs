@@ -13,7 +13,7 @@ const errors = [],
 page.setDefaultTimeout(12000);
 const button = (name) => page.getByRole('button', { name, exact: true });
 const nav = (name) => page.locator('button[aria-label="' + name + '"]').click();
-const shot = (name) => page.screenshot({ path: join(tmpdir(), 'aq-connected-' + name + '.png') });
+const shot = (name) => page.screenshot({ path: join(process.env.AQ_EVIDENCE || tmpdir(), 'aq-connected-' + name + '.png') });
 page.on('pageerror', (err) => errors.push(err.message));
 page.on('request', (r) => {
   const path = new URL(r.url()).pathname;

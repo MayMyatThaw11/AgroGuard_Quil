@@ -1,3 +1,4 @@
+import argparse
 import csv
 import os
 import re
@@ -11,7 +12,7 @@ ROOT = Path(__file__).resolve().parent
 BACKEND = ROOT.parent / "AgroGuard-Unified/backend/agriquill"
 
 
-def write_inventory(rows, results):
+def write_inventory(rows, results, evidence):
     owners = {
         "Service": {"Public health", "Administration", "Training and scripts"},
         "Account": {"Identity", "IT assignment administration"},
@@ -79,7 +80,7 @@ def write_inventory(rows, results):
                 "guard-checks.csv",
             ]
         )
-    with path.open("w", encoding="utf-8", newline="") as output:
+    with (evidence / path.name).open("w", encoding="utf-8", newline="") as output:
         writer = csv.writer(output, quoting=csv.QUOTE_ALL, lineterminator="\n")
         writer.writerow(
             [
@@ -99,7 +100,7 @@ def write_inventory(rows, results):
         writer.writerows(inventory)
 
 
-def check():
+def check(evidence):
     from fastapi.testclient import TestClient
     from pydantic import SecretStr
 
@@ -204,7 +205,9 @@ def check():
                     and not (
                         rule == "No access through this role"
                         or actor == "I"
-                        and "IT status alone" in rule
+                        and (
+                            "IT status alone" in rule or template.endswith("/decision")
+                        )
                     )
                 ):
                     continue
@@ -212,6 +215,13 @@ def check():
                     r"\{[^}]+\}", "fixture", template.replace("{farm_id}", "farm_b")
                 )
                 data = {"json": {}}
+                if template.endswith("/proposals/{proposal_id}/decision"):
+                    data = {
+                        "json": {
+                            "decision": "rejected",
+                            "decided_by": "Lee" if actor == "I" else "Ann",
+                        }
+                    }
                 if actor == "F":
                     device = "farm_b-F-01-tube"
                     field = {
@@ -365,7 +375,7 @@ def check():
         finally:
             client.close()
             store.close_all()
-    with (ROOT / "evidence/guard-checks.csv").open(
+    with (evidence / "guard-checks.csv").open(
         "w", encoding="utf-8", newline=""
     ) as output:
         writer = csv.writer(output, lineterminator="\n")
@@ -388,10 +398,10 @@ def check():
         for row in failures[:35]:
             print(*row)
         raise SystemExit("Missing or failed denial cases")
-    write_inventory(rows, results)
+    write_inventory(rows, results, evidence)
     if len(timeline) != 4:
         raise ValueError("Incomplete revocation trace")
-    with (ROOT / "evidence/assignment-trace.csv").open(
+    with (evidence / "assignment-trace.csv").open(
         "w", encoding="utf-8", newline=""
     ) as output:
         writer = csv.writer(output, lineterminator="\n")
@@ -403,4 +413,8 @@ def check():
 
 
 if __name__ == "__main__":
-    check()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", type=Path, default=ROOT / "evidence")
+    target = parser.parse_args().output.resolve()
+    target.mkdir(exist_ok=True, parents=True)
+    check(target)

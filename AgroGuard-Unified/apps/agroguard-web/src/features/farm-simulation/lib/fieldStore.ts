@@ -133,7 +133,19 @@ export function persist(scope: string, item: QueuedItem) {
   const key = item.kind === 'reading' ? item.id : itemKey(item);
   return edit(scope, key, (current) => {
     if (current && item.kind === 'reading') throw new Error('Reading ID already stored');
+    if (current?.issue && item.kind === 'decision') throw new Error('Review the existing decision first');
     return { scope, key, item };
+  });
+}
+
+export function clearReviewedDecision(row: Entry) {
+  return edit(row.scope, row.key, (current) => {
+    if (current?.issue && current.item.kind === 'decision' && row.item.kind === 'decision' &&
+        current.item.id === row.item.id && current.item.body.proposal_id === row.item.body.proposal_id &&
+        current.item.body.decision === row.item.body.decision && current.issue === row.issue) {
+      return undefined;
+    }
+    return current;
   });
 }
 

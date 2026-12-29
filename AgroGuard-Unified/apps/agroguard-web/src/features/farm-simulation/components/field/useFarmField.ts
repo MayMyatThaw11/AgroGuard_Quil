@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Proposal } from '../../data/ops/types.ts';
 import { getProposals, runWatch } from '../../lib/api.ts';
 import { writeErrorText } from '../../lib/apiError.ts';
@@ -20,6 +20,7 @@ export interface FarmField {
   conflicts: string[];
   rejected: ReturnType<typeof useFieldQueue>['rejected'];
   correct: ReturnType<typeof useFieldQueue>['correct'];
+  acceptRecorded: ReturnType<typeof useFieldQueue>['acceptRecorded'];
   watching: boolean;
   watchError: string | null;
   add: ReturnType<typeof useFieldQueue>['add'];
@@ -35,14 +36,17 @@ export function useFarmField(farmId: string, onChange?: () => void, readOnly = f
   const [watchError, setWatchError] = useState<string | null>(null);
 
   const canManage = !restricted || Boolean(activeSession()?.roles.includes('manager'));
+  const requestId = useRef(0);
 
   const refresh = useCallback(async () => {
+    const id = ++requestId.current;
     if (!canManage) {
       setProposals([]);
       return;
     }
     try {
-      setProposals((await getProposals(farmId)).proposals);
+      const result = await getProposals(farmId);
+      if (id === requestId.current) setProposals(result.proposals);
     } catch {
       return;
     }
@@ -81,7 +85,7 @@ export function useFarmField(farmId: string, onChange?: () => void, readOnly = f
     readOnly,
     reporter: activeSession()?.workspace === 'farmer' ? activeSession()!.name : reporter,
     setReporter,
-    proposals,
+    proposals: canManage ? proposals.filter((p) => p.farm_id === farmId) : [],
     pendingIds,
     queued: queue.items.length,
     queueReady: queue.ready,
@@ -92,6 +96,7 @@ export function useFarmField(farmId: string, onChange?: () => void, readOnly = f
     conflicts: queue.report?.conflicts.map((c) => c.message) ?? [],
     rejected: queue.rejected,
     correct: queue.correct,
+    acceptRecorded: queue.acceptRecorded,
     watching,
     watchError,
     add: queue.add,

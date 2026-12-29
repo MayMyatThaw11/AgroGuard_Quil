@@ -9,7 +9,7 @@ import { HerdPanel } from './HerdPanel.tsx';
 import { LanguagePicker } from './LanguagePicker.tsx';
 import { SignOutButton } from '../SignOutButton.tsx';
 import { AccessCodeField } from './AccessCodeField.tsx';
-import { ProposalList } from './ProposalList.tsx';
+import { DecisionReview, ProposalList } from './ProposalList.tsx';
 import { TubeReadingForm } from './TubeReadingForm.tsx';
 import { useFarmField, type FarmField } from './useFarmField.ts';
 import { activeSession, fieldPlots, fieldVerifiedAt, type CapturePlot } from '../../lib/session.ts';
@@ -320,7 +320,9 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
           {field.online ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
           {field.online ? t('net.online') : t('net.offline')}
           {field.rejected.length
-            ? ` · ${my ? 'ပြင်ရန်လိုသည်' : 'Needs correction'} (${field.rejected.length})`
+            ? field.rejected.some(row => row.item.kind === 'decision')
+              ? ` · ${my ? 'ပြန်စစ်ရန်' : 'Review needed'} (${field.rejected.length})`
+              : ` · ${my ? 'ပြင်ရန်လိုသည်' : 'Needs correction'} (${field.rejected.length})`
             : field.queued > 0
             ? field.queued === field.pendingPhotos
               ? ` · ${my ? 'လက်ခံပြီး · ဓာတ်ပုံပို့ရန်ကျန်' : 'Accepted · Photos pending'} (${t('net.waiting', { n: field.queued })})`
@@ -442,6 +444,7 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
       )}
       {field.rejected.map((row) => {
         const item = row.item;
+        if (item.kind === 'decision') return <DecisionReview key={row.key} field={field} row={row} />;
         const values = item.kind === 'reading' ? Object.entries(item.body.values) : [];
         return (
           <section key={row.key} className="ops-task mb-3">

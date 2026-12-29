@@ -11,6 +11,7 @@ from agriquill import jobs, live, store, telemetry
 from agriquill.api.main import create_app
 from agriquill.config import get_settings
 from agriquill.ledger import get_ledger
+from tests.field_capture_server import seed_review
 
 client = TestClient(create_app())
 BASE = "/api/v1/agriquill"
@@ -244,6 +245,95 @@ def test_private_workspaces_do_not_confer_market_or_anonymous_access(monkeypatch
     from agriquill import market
 
     assert not market.listings() and not market.offers() and not market.preorders()
+
+
+def test_assigned_proposal_scope_and_decision_replay(monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "environment", "production")
+    settings.users = SecretStr(
+        "Admin:admin-code:it;Ann:code-a:farmer,manager:farm_a;Ben:code-b:farmer,manager:farm_b;"
+        "Tin:tin-code:farmer,manager:farm_a;Aye:aye-code:farmer:farm_a;Bao:bao-code:buyer"
+    )
+
+    def signed(code):
+        headers = {"X-AgriQuill-Write-Token": code}
+        me = client.get(f"{BASE}/auth/me", headers=headers).json()
+        if "assignment_revision" in me:
+            headers["X-AgriQuill-Assignment"] = f"{me['account']}@{me['assignment_revision']}"
+        return headers
+
+    ann, ben, tin, aye, bao = map(signed, ("code-a", "code-b", "tin-code", "aye-code", "bao-code"))
+    pid, other = seed_review(A, "Canal"), seed_review(B, "Private")
+    patch_id = add_proposal(A)
+    url = f"{BASE}/proposals"
+    for actor, expected in ((ann, {pid, patch_id}), (aye, {pid, patch_id}), (ben, {other})):
+        result = client.get(url, headers=actor)
+        assert {p["proposal_id"] for p in result.json()["proposals"]} == expected
+        assert "patched_text" not in result.text
+    assert client.get(url, params={"farm_id": B}, headers=ann).status_code == 403
+    assert client.get(url, headers=bao).status_code == 403
+    path = f"{url}/{pid}/decision"
+
+    def choose(actor, name, decision="approved"):
+        return client.post(path, headers=actor, json={"decision": decision, "decided_by": name})
+
+    ledger = get_ledger(settings.ledger_path)
+    before = ledger.entries()
+    for actor, name in (
+        (ann, "Tin"),
+        (ben, "Ben"),
+        (ADMIN, "Admin"),
+        (aye, "Aye"),
+        (bao, "Bao"),
+        (ANN, "Ann"),
+    ):
+        assert choose(actor, name).status_code == 403
+    assert choose({}, "Ann").status_code == 401
+    assert ledger.entries() == before and live.proposal(pid)["status"] == "proposed"
+    saved = choose(ann, "Ann")
+    assert saved.status_code == 200 and saved.json()["ledger_commit_hash"]
+    assert choose(ann, "Ann").status_code == choose(tin, "Tin", "rejected").status_code == 409
+    store.close_all()
+    assert live.proposal(pid)["decided_by"] == "Ann" and live.proposal(pid)["status"] == "approved"
+    assert live.proposal(other)["status"] == "proposed"
+    assert len(ledger.entries()) == len(before) + 1
+    assert ledger.entries()[-1]["kind"] == "proposal_decided"
+    account = client.get(f"{BASE}/auth/me", headers=ann).json()["account"]
+    moved = client.put(
+        f"{BASE}/admin/assignments/{account}",
+        headers=ADMIN,
+        json={"farm_id": B, "expected_revision": 1, "reason": "fixture transfer"},
+    )
+    assert moved.status_code == 200
+    assert client.get(url, headers=ann).status_code == 403
+    assert choose(ann, "Ann").status_code == 403
+    fresh = signed("code-a")
+    [visible] = client.get(url, headers=fresh).json()["proposals"]
+    assert visible["proposal_id"] == other
+    assert choose(fresh, "Ann").status_code == 403
+    assert live.proposal(other)["status"] == "proposed"
+    assert live.proposal(pid)["decided_by"] == "Ann"
+
+
+@pytest.mark.parametrize("cause", ["expired", "changed"])
+def test_review_must_still_match_the_current_contract_and_window(cause):
+    pid = seed_review(A, cause)
+    proposal = live.proposal(pid)
+    if cause == "expired":
+        proposal["expires_at"] = "2000-01-01T00:00"
+    else:
+        proposal["contract_sha256"] = "stale"
+    live._STORE.put("proposal", pid, proposal, f"agriquill:proposal/{pid}", pid, None)
+    ledger = get_ledger(get_settings().ledger_path)
+    before = ledger.entries()
+    result = client.post(
+        f"{BASE}/proposals/{pid}/decision",
+        headers=ANN,
+        json={"decision": "approved", "decided_by": "Ann"},
+    )
+    assert result.status_code == 409
+    assert live.proposal(pid)["status"] == "proposed"
+    assert ledger.entries() == before
 
 
 def test_named_buyer_has_only_procurement_access(monkeypatch):

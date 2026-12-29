@@ -333,6 +333,7 @@ AUTH-104-B,GET /api/v1/agriquill/proposals,B,403,403,code|detail|message|request
 AUTH-104-S,GET /api/v1/agriquill/proposals,S,401,401,code|detail|message|request_id|status|timestamp,True,True
 AUTH-105-F,POST /api/v1/agriquill/proposals/{proposal_id}/decision,F,403,403,code|detail|message|request_id|status|timestamp,True,True
 AUTH-105-B,POST /api/v1/agriquill/proposals/{proposal_id}/decision,B,403,403,code|detail|message|request_id|status|timestamp,True,True
+AUTH-105-I,POST /api/v1/agriquill/proposals/{proposal_id}/decision,I,403,403,code|detail|message|request_id|status|timestamp,True,True
 AUTH-105-S,POST /api/v1/agriquill/proposals/{proposal_id}/decision,S,401,401,code|detail|message|request_id|status|timestamp,True,True
 AUTH-106-F,GET /api/v1/agriquill/market/benchmarks,F,403,403,code|detail|message|request_id|status|timestamp,True,True
 AUTH-106-S,GET /api/v1/agriquill/market/benchmarks,S,401,401,code|detail|message|request_id|status|timestamp,True,True

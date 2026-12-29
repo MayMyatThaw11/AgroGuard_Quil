@@ -371,7 +371,8 @@ export async function runWatch(farmId: string) {
 
 export async function getProposals(farmId: string) {
   return request<{ proposals: Proposal[] }>(
-    `/api/v1/agriquill/proposals?farm_id=${encodeURIComponent(farmId)}`
+    `/api/v1/agriquill/proposals?farm_id=${encodeURIComponent(farmId)}`,
+    { cache: 'no-store' }
   );
 }
 

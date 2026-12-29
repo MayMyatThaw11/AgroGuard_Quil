@@ -4,16 +4,24 @@ import { planToken } from './quota.ts';
 import { createProducer } from './farmmap/producers.ts';
 import { ApiError } from './apiError.ts';
 import { type QueuedItem, type SendOutcome, type FlushReport } from './fieldQueue.ts';
-import { acknowledge, correctReading, earlierDrafts, entries, isCurrent, persist, type Entry } from './fieldStore.ts';
+import { acknowledge, clearReviewedDecision, correctReading, earlierDrafts, entries, isCurrent, persist, type Entry } from './fieldStore.ts';
 import { activeSession, REPORTER_KEY } from './session.ts';
 import { useLang } from './i18n.ts';
 
-export async function sendItem(item: QueuedItem): Promise<SendOutcome> {
+export async function sendItem(item: QueuedItem, farmId?: string): Promise<SendOutcome> {
   try {
     if (item.kind === 'producer') {
       await createProducer(item.body);
     } else if (item.kind === 'decision') {
-      await decideProposal(item.body.proposal_id, item.body.decision, item.body.decided_by);
+      const { proposal_id, decision, decided_by } = item.body;
+      const receipt = await decideProposal(proposal_id, decision, decided_by);
+      if (
+        !farmId || receipt.farm_id !== farmId || receipt.proposal_id !== proposal_id ||
+        receipt.status !== decision || receipt.decided_by !== decided_by ||
+        !receipt.ledger_commit_hash?.trim()
+      ) {
+        return { result: 'retry', message: 'Decision receipt could not be verified' };
+      }
     } else {
       const { photo_base64, ...data } = item.body;
       const photo = item.kind === 'photo';
@@ -180,7 +188,11 @@ export function useFieldQueue(onSent?: () => void, farmId?: string) {
           if (next.issue || (next.item.kind === 'photo') !== photos) continue;
           if (!(await isCurrent(next))) continue;
           if (!queue.active || !navigator.onLine || activeSession() !== session || identity() !== checked) break;
-          const result = await sendItem(next.item);
+          if (next.item.kind === 'decision' && me.workspace === 'farmer' && !me.roles.includes('manager')) {
+            failure = my ? 'ဆုံးဖြတ်ချက်ပို့ရန် မန်နေဂျာခွင့် လိုအပ်ပါသည်။' : 'Manager access is required to send a decision.';
+            continue;
+          }
+          const result = await sendItem(next.item, farmId);
           if (result.result === 'retry') {
             failure = result.message;
             break;
@@ -219,7 +231,7 @@ export function useFieldQueue(onSent?: () => void, farmId?: string) {
         void flush();
       }
     }
-  }, [account, farmId, queue, refresh, scope, session, storageFailure]);
+  }, [account, farmId, my, queue, refresh, scope, session, storageFailure]);
 
   const add = useCallback(
     async (item: QueuedItem) => {
@@ -255,6 +267,15 @@ export function useFieldQueue(onSent?: () => void, farmId?: string) {
   }, [flush, queue]);
 
   const rows = state.scope === scope ? state.rows : [];
+  const acceptRecorded = async (row: Entry) => {
+    if (row.scope !== scope || !queue.active || activeSession() !== session) return;
+    try {
+      await clearReviewedDecision(row);
+      await refresh();
+    } catch {
+      setState((prev) => ({ ...prev, error: storageFailure }));
+    }
+  };
   const correct = async (row: Entry, values: Record<string, number>) => {
     if (row.scope !== scope || !queue.active || activeSession() !== session) return;
     try {
@@ -271,7 +292,7 @@ export function useFieldQueue(onSent?: () => void, farmId?: string) {
     lastError: state.scope === scope ? state.error : null,
     conflicts: rows.flatMap((r) => (r.issue ? [{ item: r.item, message: r.issue }] : [])),
   };
-  return { ready: state.scope === scope, items, report, online, add, flush, correct, held, rejected: rows.filter((row) => row.issue) };
+  return { ready: state.scope === scope, items, report, online, add, flush, correct, acceptRecorded, held, rejected: rows.filter((row) => row.issue) };
 }
 
 export function useReporter(): [string, (name: string) => void] {

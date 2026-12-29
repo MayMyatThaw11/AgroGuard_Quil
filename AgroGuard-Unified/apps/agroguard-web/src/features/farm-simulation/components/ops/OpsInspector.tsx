@@ -11,7 +11,7 @@ import { assetCaption } from './OpsMarkers.tsx';
 import { CREW_META, formatDay, methodLabel, observedDates } from './crewMeta.ts';
 import { HerdPanel } from '../field/HerdPanel.tsx';
 import { AccessCodeField } from '../field/AccessCodeField.tsx';
-import { ProposalList } from '../field/ProposalList.tsx';
+import { DecisionReview, ProposalList } from '../field/ProposalList.tsx';
 import { TubeReadingForm } from '../field/TubeReadingForm.tsx';
 import type { FarmField } from '../field/useFarmField.ts';
 import { SIGN_IN_TO_APPROVE } from '../../lib/apiError.ts';
@@ -48,18 +48,20 @@ function QueueStatus({ field }: { field: FarmField }) {
   if (field.queued === 0 && field.conflicts.length === 0) return null;
   return (
     <div className="mt-2 text-[11px]" role="status">
-      {field.queued > 0 && (
+      {field.queued > field.rejected.length && (
         <p className="text-(--ops-amber)">
-          {field.queued} waiting to send{field.online ? '' : ' (offline)'}
+          {field.queued - field.rejected.length} waiting to send{field.online ? '' : ' (offline)'}
           {field.lastError ? `: ${field.lastError}` : ''}.{' '}
           <button type="button" className="underline" onClick={() => void field.flush()}>
             Retry now
           </button>
         </p>
       )}
-      {field.conflicts.map((message) => (
-        <p key={message} className="text-(--ops-red)">
-          Not accepted: {message}
+      {field.rejected.map((row) => row.item.kind === 'decision' ? (
+        <DecisionReview key={row.key} field={field} row={row} />
+      ) : (
+        <p key={row.key} className="text-(--ops-red)">
+          Not accepted: {row.issue}
         </p>
       ))}
     </div>
