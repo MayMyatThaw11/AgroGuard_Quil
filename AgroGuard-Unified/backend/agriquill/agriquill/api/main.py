@@ -10,6 +10,7 @@ import json
 import logging
 import math
 import re
+import sqlite3
 import tempfile
 import time
 import uuid
@@ -348,7 +349,7 @@ async def auth_me(caller: Caller = _CALLER) -> dict[str, Any]:
         workspace = "buyer"
     elif farms is not None and len(farms) == 1 and caller.roles.intersection({"crew", "manager"}):
         workspace = "farmer"
-    elif farms is None and ("it" in caller.roles or (caller.account or "").startswith("ag:")):
+    elif farms is None and "it" in caller.roles:
         workspace = "it"
     elif (
         farms is None
@@ -379,6 +380,24 @@ def _it(caller: Caller = _CALLER) -> Caller:
 
 
 _IT = Depends(_it)
+
+
+async def _audit_review(
+    caller: Caller | None, purpose: str, count: int, farm_id: str | None = None
+) -> None:
+    if not caller or "it" not in caller.roles:
+        return
+    actor = _it(caller).account
+    path = Path(get_settings().data_dir) / "access-audit.jsonl"
+    payload = {"actor": actor, "purpose": purpose, "farm_id": farm_id, "rows": count}
+
+    def record() -> None:
+        get_ledger(path).append("it_review", payload)
+
+    try:
+        await asyncio.to_thread(record)
+    except (OSError, sqlite3.Error, ValueError, TypeError) as exc:
+        raise HTTPException(503, "IT review could not be recorded") from exc
 
 
 class AssignmentChange(BaseModel):
@@ -663,6 +682,7 @@ async def ledger(caller: Caller | None = _READER) -> dict[str, Any]:
         raise HTTPException(401, "sign in to view the ledger")
     chain = _ledger()
     entries = [e for e in chain.entries() if _entry_visible(caller, e)]
+    await _audit_review(caller, "activity review", len(entries))
     return {"valid": chain.verify(), "head": chain.head_hash(), "entries": entries}
 
 
@@ -1422,9 +1442,13 @@ def _live_call(fn: Any, farm_id: str) -> dict[str, Any]:
 
 
 @router.get("/contracts/{farm_id}/capture")
-async def capture_plots(farm_id: str, caller: Caller = _AS_CREW) -> dict[str, Any]:
+async def capture_plots(
+    farm_id: str, caller: Caller = _AS_CREW, include_crop: bool = False
+) -> dict[str, Any]:
     _own(caller, farm_id)
-    return await asyncio.to_thread(_live_call, live.capture_plots, farm_id)
+    return await asyncio.to_thread(
+        _live_call, lambda f: live.capture_plots(f, include_crop), farm_id
+    )
 
 
 @router.post("/contracts/{farm_id}/plan")
@@ -1451,17 +1475,17 @@ async def contracts_plan(farm_id: str, caller: Caller | None = _READER) -> dict[
 @router.get("/contracts")
 async def contracts_list(caller: Caller | None = _READER) -> dict[str, Any]:
     rows = await asyncio.to_thread(live.listing)
-    return {
-        "contracts": [
-            dict(
-                r,
-                scenario_access=caller is not None
-                and (caller.farms is None or r["farm_id"] in caller.farms),
-            )
-            for r in rows
-            if visible(caller, r["farm_id"])
-        ]
-    }
+    contracts = [
+        dict(
+            r,
+            scenario_access=caller is not None
+            and (caller.farms is None or r["farm_id"] in caller.farms),
+        )
+        for r in rows
+        if visible(caller, r["farm_id"])
+    ]
+    await _audit_review(caller, "farm directory", len(contracts))
+    return {"contracts": contracts}
 
 
 class SiteContractReq(BaseModel):
@@ -2012,7 +2036,9 @@ class ParcelLinkReq(BaseModel):
 
 @router.get("/sites")
 async def sites_list(caller: Caller | None = _READER) -> dict[str, Any]:
-    return {"sites": await asyncio.to_thread(sites.listing)}
+    rows = await asyncio.to_thread(sites.listing)
+    await _audit_review(caller, "site directory", len(rows))
+    return {"sites": rows}
 
 
 @router.post("/sites")
@@ -2392,7 +2418,7 @@ async def contracts_check(farm_id: str, caller: Caller = _CALLER) -> dict[str, A
 
 
 def _proposal_view(row: dict[str, Any], caller: Caller | None) -> dict[str, Any]:
-    if caller and "farmer" in caller.roles:
+    if caller and caller.roles.intersection({"farmer", "it"}):
         return {key: value for key, value in row.items() if key != "patched_text"}
     return row
 
@@ -2415,7 +2441,9 @@ async def proposals_list(
     if farm_id is not None:
         _see(caller, farm_id)
     rows = await asyncio.to_thread(live.proposals, farm_id)
-    return {"proposals": [_proposal_view(r, caller) for r in rows if visible(caller, r["farm_id"])]}
+    proposals = [_proposal_view(r, caller) for r in rows if visible(caller, r["farm_id"])]
+    await _audit_review(caller, "proposal review", len(proposals), farm_id)
+    return {"proposals": proposals}
 
 
 class ProposalDecisionReq(BaseModel):
@@ -2602,7 +2630,7 @@ def _workspace_access(request: Request, caller: Caller | None = _READER) -> None
             endpoint.__module__ == market_api.__name__ and endpoint.__name__ == "claim"
         ):
             return
-        if not get_settings().is_development and not _public_farms():
+        if not get_settings().is_development and (endpoint is sites_list or not _public_farms()):
             raise HTTPException(401, "sign in to access this workspace")
         return
     if path == "/auth/me":
@@ -2611,6 +2639,11 @@ def _workspace_access(request: Request, caller: Caller | None = _READER) -> None
     check = stamp or (caller.revision is not None and request.method != "GET")
     if check and (caller.revision is None or stamp != f"{caller.account}@{caller.revision}"):
         raise HTTPException(403, "assignment changed, sign in again")
+    if not get_settings().is_development and (
+        endpoint is sites_list
+        or (_all_farms(caller) and endpoint in {contracts_list, ledger, proposals_list})
+    ):
+        _it(caller)
     if "it" in caller.roles and path.startswith("/market/"):
         if request.method == "GET" and path in {
             "/market/benchmarks",

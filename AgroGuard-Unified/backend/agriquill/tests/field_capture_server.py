@@ -34,7 +34,9 @@ def seed_review(farm: str, name: str) -> str:
 
 
 @contextmanager
-def fixture(*, market: bool = False, decisions: bool = False) -> Iterator[None]:
+def fixture(
+    *, market: bool = False, decisions: bool = False, map_case: bool = False
+) -> Iterator[None]:
     settings = get_settings()
     with TemporaryDirectory(prefix="field-capture-") as tmp:
         settings.data_dir = tmp
@@ -46,8 +48,8 @@ def fixture(*, market: bool = False, decisions: bool = False) -> Iterator[None]:
         )
         settings.users = SecretStr(
             "Ann:fixture-a:farmer:farm_a;Ben:fixture-b:farmer:farm_b;"
-            "Bao:fixture-buyer:buyer;Bea:fixture-buyer-2:buyer;Lee:fixture-ops:it,manager;Unlinked:fixture-none:farmer:*"
-            + reviewers
+            "Bao:fixture-buyer:buyer;Bea:fixture-buyer-2:buyer;Lee:fixture-ops:it,manager;"
+            "Unlinked:fixture-none:farmer:*;May:fixture-review:it" + reviewers
         )
         settings.environment = "production"
         settings.builtin_user = None
@@ -75,6 +77,8 @@ def fixture(*, market: bool = False, decisions: bool = False) -> Iterator[None]:
                 crop_id="rice_lowland",
                 standard="",
             )
+            if map_case and farm == "farm_b":
+                text = text.replace("    location: [16.7, 95.6]\n", "")
             live.register(farm, text, "fixture")
         if decisions:
             for name in ("Canal", "Pump", "Drain"):

@@ -586,6 +586,9 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
               <i className={`aq-fm-flag is-${f.status}`} aria-hidden="true" />
               <span className="aq-fm-near-copy">
                 <span className="aq-fm-near-name">{f.spec.farm.name ?? f.id}</span>
+                <span className="aq-fm-near-sub">
+                  {f.id}{!farmCentroid(f.spec) && <> · {t('farmMap.own.noLocation')}</>}
+                </span>
                 <span className="aq-fm-near-sub">{statusLabel(f.status)} · {t('farmMap.common.parcels', { n: f.spec.parcels.length })} · {f.seed ? t('farmMap.view.demoContract') : t('farmMap.view.fromFile')}</span>
               </span>
             </button>

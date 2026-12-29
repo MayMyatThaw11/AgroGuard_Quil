@@ -117,7 +117,28 @@ def verify_storage(name, log):
 
     store.close_all()
     result = json.loads(log.read_text(encoding="utf8").strip().splitlines()[-1])
-    if name == "fieldReviewerSwitch":
+    if name == "itMap":
+        audit = Ledger(Path(get_settings().data_dir) / "access-audit.jsonl")
+        reviews = [entry["payload"] for entry in audit.entries()]
+        if (
+            not audit.verify()
+            or any(row["actor"] != "code:May" for row in reviews)
+            or not any(
+                row["purpose"] == "farm directory" and row["rows"] == 3
+                for row in reviews
+            )
+            or not any(
+                row["purpose"] == "proposal review"
+                and row["farm_id"] == "farm_a"
+                and row["rows"] == 3
+                for row in reviews
+            )
+            or len(live.proposals()) != 4
+            or any(p["status"] != "proposed" for p in live.proposals())
+        ):
+            raise ValueError("Unexpected IT access trace or decision")
+        result.update(reviews=reviews, reopened_proposals=4)
+    elif name == "fieldReviewerSwitch":
         ledger = Ledger(get_settings().ledger_path)
         rows = live.proposals()
         if (
@@ -171,6 +192,13 @@ def verify_storage(name, log):
 
 
 def cases(suite):
+    if suite in ("access", "full"):
+        yield "itMap", False, "", ""
+        for surface in "PKTZ":
+            for lang in ("en", "my"):
+                yield "fieldRestore", False, surface, lang
+        if suite == "access":
+            return
     if suite in ("switch", "full"):
         yield "fieldReviewerSwitch", False, "", ""
         if suite == "switch":
@@ -240,7 +268,8 @@ def execute(suite, output, manifest):
             )
             with fixture(
                 market=market,
-                decisions=name in ("fieldDecisions", "fieldReviewerSwitch"),
+                decisions=name in ("fieldDecisions", "fieldReviewerSwitch", "itMap"),
+                map_case=name == "itMap",
             ):
                 with serve(app, build, env, market, output / "preview.log"):
                     if index == 0:
@@ -256,7 +285,12 @@ def execute(suite, output, manifest):
                         log,
                         env,
                     )
-                if name in ("fieldDecisions", "fieldReviewerSwitch", "stockConflict"):
+                if name in (
+                    "fieldDecisions",
+                    "fieldReviewerSwitch",
+                    "stockConflict",
+                    "itMap",
+                ):
                     verify_storage(name, log)
             manifest["passed"].append(label)
 
@@ -265,7 +299,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--suite",
-        choices=("quick", "decisions", "switch", "market", "full"),
+        choices=("quick", "decisions", "switch", "market", "access", "full"),
         default="quick",
     )
     parser.add_argument("--output", type=Path)

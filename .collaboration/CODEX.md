@@ -166,3 +166,16 @@ The initial assigned list exposed patched_text. A mismatched 200 also cleared a 
 ## 2026-12-29T12:50+06:30 Spiral 1 reviewer switch passed twice, gate open
 
 AUTH-104-R and AUTH-105-R were rerun at ed01cb6 on two disposable stores using named managers. No cross-farm draft was displayed, no decision was sent, four proposals stayed proposed in each reopened database, and both ledgers verified. See tasks/spiral-1-decisions.md. Current register 474 Pass, 452 In progress, 131 Open, 8 Blocked. Strict mode returns 1 for 591 incomplete rows. Next work starts at AUTH-104-I, ER2-B/C/D, UX-03-1 and UX-05. Hardware and language review are outstanding. Codex retains ownership. No Spiral 2, publication or deployment.
+
+## 2026-12-29T12:54+06:30 Spiral 1 AUTH-104-I / ER2, UX-03-1 and UX-05
+
+Codex owns API, field cache, farm map, harness, tests and registers for this pass. Verify a named IT reviewer with an auditable purpose and no implied decision rights. Test whether a farm reload restores the authorized plot and crop, rejects stale assignments, preserves the IT map and keeps unlocated farms reachable. Use browser proof and reopened records.
+
+## 2026-12-29T13:17:57 Access checkpoint
+
+AUTH-015-I, 056-I, 077-I and 104-I now require named IT for unrestricted production reads. Pre-fix crew got 200. Restored stale-stamp precedence after the guard replay caught AUTH-077-R. Guard snapshots match again. UX-03-1 phone restored F-01 and lowland rice online and offline. Checking other surfaces and IT map now.
+
+
+## 2026-12-29T13:24:31 Map and restoration integration
+
+IT-only May opened the unlocated duplicate farm by ID, navigated Hinthada and switched to Ann on the same browser. The reopened private audit contained directory, sites and scoped proposal reads. All four fixture proposals remained pending. Access tests passed 28/28 after adding a nonempty site and field checks. Running the integrated harness next.

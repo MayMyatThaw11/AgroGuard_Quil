@@ -10,6 +10,7 @@ import {
   activeSession,
   currentSession,
   fieldPlots,
+  rememberPlot,
   sameName,
   signIn,
   signOut,
@@ -185,6 +186,19 @@ test('session: switching accounts and revisions isolates fieldPlots and clears s
   fieldPlots('farm-1', [{ id: 'PD-A1', device_id: 'tube-a1' }]);
   assert.deepEqual(fieldPlots('farm-1'), [{ id: 'PD-A1', device_id: 'tube-a1' }]);
   assert.deepEqual(fieldPlots('farm-other'), []);
+  const plot = { id: 'PD-A1', device_id: 'tube-a1', crop_id: 'rice_lowland' };
+  fieldPlots('farm-1', [plot]);
+  rememberPlot('farm-1', plot, true);
+  assert.equal(fieldPlots('farm-1', [plot])[0].resume, true);
+  rememberPlot('farm-1', plot, false);
+  assert.equal(fieldPlots('farm-1')[0].resume, undefined);
+  for (const change of [{ device_id: 'other' }, { crop_id: 'maize' }, { id: 'other' }]) {
+    fieldPlots('farm-1', [plot]);
+    rememberPlot('farm-1', plot, true);
+    assert.equal(fieldPlots('farm-1', [{ ...plot, ...change }])[0].resume, undefined);
+  }
+  fieldPlots('farm-1', [plot]);
+  rememberPlot('farm-1', plot, true);
   await captureRequest();
 
   // Sign out clears stale assignment header and stored plot/session state.

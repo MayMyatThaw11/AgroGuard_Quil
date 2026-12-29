@@ -12,7 +12,7 @@ import { AccessCodeField } from './AccessCodeField.tsx';
 import { DecisionReview, ProposalList } from './ProposalList.tsx';
 import { TubeReadingForm } from './TubeReadingForm.tsx';
 import { useFarmField, type FarmField } from './useFarmField.ts';
-import { activeSession, fieldPlots, fieldVerifiedAt, type CapturePlot } from '../../lib/session.ts';
+import { activeSession, fieldPlots, fieldVerifiedAt, rememberPlot, type CapturePlot } from '../../lib/session.ts';
 import { archiveLegacyQueue } from '../../lib/fieldStore.ts';
 
 type Role = 'crew' | 'manager' | 'buyer';
@@ -70,6 +70,8 @@ function TaskLine({ task }: { task: CrewTask }) {
 }
 
 function PaddyCard({
+  farmId,
+  plot,
   paddy,
   stage,
   floor,
@@ -77,23 +79,35 @@ function PaddyCard({
   field,
 }: {
   paddy: LivePaddy;
+  farmId: string;
+  plot?: CapturePlot;
   stage: string;
   floor: number;
   ahead: number[] | undefined;
   field: FarmField;
 }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!plot?.resume);
+  const my = useLang() === 'my';
+  const toggle = () => {
+    if (plot) rememberPlot(farmId, plot, !open);
+    setOpen(!open);
+  };
   const status = waterStatus(paddy.now, ahead, floor, stage);
   const issues = (paddy.sensor?.issues ?? []).filter((i) => !i.startsWith('no reading'));
   return (
     <li className="ops-task">
-      <button type="button" className="w-full text-left" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+      <button type="button" className="w-full text-left" aria-expanded={open} onClick={toggle}>
         <div className="flex items-center gap-2">
           <span className="text-[17px] font-bold">{paddy.id}</span>
           <span className="flex-1 text-[12px] text-(--ops-ink-3)">{stage}</span>
           <span className={`ops-chip ${TONE_CHIP[status.tone]}`}>{t(STATUS_KEY[status.code])}</span>
         </div>
+        {plot?.crop_id && (
+          <p className="break-words text-sm">
+            {plot.crop_id === 'rice_lowland' ? (my ? 'လယ်စပါး' : 'Lowland rice') : plot.crop_id.replaceAll('_', ' ')}
+          </p>
+        )}
         <p className="mt-1 text-[22px] font-bold tabular-nums">
           {paddy.now === undefined ? '—' : `${paddy.now.toFixed(1)} cm`}
           {paddy.sigma_cm ? (
@@ -203,7 +217,7 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
     : ROLES;
   const [plan, setPlan] = useState<LivePlan | null>(null);
   const my = useLang() === 'my';
-  const [plots, setPlots] = useState<CapturePlot[]>(() => (restricted ? fieldPlots(farmId) : []));
+  const [plots, setPlots] = useState<CapturePlot[]>(() => (restricted && !navigator.onLine ? fieldPlots(farmId) : []));
   const [legacy, setLegacy] = useState<'held' | 'failed' | null>(null);
   useEffect(() => {
     if (!restricted) return;
@@ -234,7 +248,7 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
 
     if (restricted) {
       void request<{ farm_id: string; plots: CapturePlot[] }>(
-        '/api/v1/agriquill/contracts/' + encodeURIComponent(farmId) + '/capture',
+        '/api/v1/agriquill/contracts/' + encodeURIComponent(farmId) + '/capture?include_crop=true',
         { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]) }
       )
         .then((out) => {
@@ -483,9 +497,12 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
           <ul className="space-y-2 mb-4">
             {paddies.map((p) => {
               const stage = p.stage ?? '';
+              const plot = plots.find(row => row.id === p.id && row.device_id === p.device_id);
               return (
                 <PaddyCard
-                  key={p.id}
+                  key={JSON.stringify([farmId, p.id, p.device_id, plot?.crop_id])}
+                  farmId={farmId}
+                  plot={plot}
                   paddy={p}
                   stage={stage}
                   floor={stage === 'Flowering' ? flowering : awd}

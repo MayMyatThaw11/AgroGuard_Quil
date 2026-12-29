@@ -37,13 +37,36 @@ function validTime(at: number) {
 const FIELD_SESSION = 'agriquill.fieldSession.v1';
 const PLOTS = 'agriquill.capturePlots.v1';
 
-export type CapturePlot = { id: string; device_id: string };
+export type CapturePlot = { id: string; device_id: string; crop_id?: string; resume?: true };
+
+function samePlot(a: CapturePlot, b: CapturePlot) {
+  return !!a.crop_id && a.crop_id === b.crop_id && a.id === b.id && a.device_id === b.device_id;
+}
+
+export function rememberPlot(farm: string, plot: CapturePlot, open: boolean) {
+  try {
+    const cached = JSON.parse(localStorage.getItem(PLOTS) ?? 'null');
+    const plots = fieldPlots(farm);
+    const target = plots.find(p => samePlot(p, plot));
+    if (!target || (!open && !target.resume)) return;
+    for (const p of plots) delete p.resume;
+    if (open) target.resume = true;
+    localStorage.setItem(PLOTS, JSON.stringify({ ...cached, plots }));
+  } catch {
+    return;
+  }
+}
 
 export function fieldPlots(farm: string, plots?: CapturePlot[]): CapturePlot[] {
   const account = active?.account;
   if (!account || active?.workspace !== 'farmer' || active.farms?.[0] !== farm) return [];
   try {
     if (plots) {
+      const selected = fieldPlots(farm).find(p => p.resume);
+      const next: CapturePlot[] = plots.map(({ id, device_id, crop_id }) => {
+        const plot = { id, device_id, ...(crop_id ? { crop_id } : {}) };
+        return selected && samePlot(selected, plot) ? { ...plot, resume: true } : plot;
+      });
       localStorage.setItem(
         PLOTS,
         JSON.stringify({
@@ -51,10 +74,10 @@ export function fieldPlots(farm: string, plots?: CapturePlot[]): CapturePlot[] {
           revision: active.assignment_revision,
           farm,
           at: Date.now(),
-          plots: plots.map(({ id, device_id }) => ({ id, device_id })),
+          plots: next,
         })
       );
-      return plots;
+      return next;
     }
     const prior = JSON.parse(localStorage.getItem(PLOTS) ?? 'null');
     if (

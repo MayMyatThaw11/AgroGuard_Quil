@@ -7,10 +7,10 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from agriquill import jobs, live, store, telemetry
+from agriquill import jobs, live, sites, store, telemetry
 from agriquill.api.main import create_app
 from agriquill.config import get_settings
-from agriquill.ledger import get_ledger
+from agriquill.ledger import Ledger, get_ledger
 from tests.field_capture_server import seed_review
 
 client = TestClient(create_app())
@@ -247,6 +247,102 @@ def test_private_workspaces_do_not_confer_market_or_anonymous_access(monkeypatch
     assert not market.listings() and not market.offers() and not market.preorders()
 
 
+@pytest.mark.parametrize(
+    ("path", "key", "purpose"),
+    [
+        ("contracts", "contracts", "farm directory"),
+        ("ledger", "entries", "activity review"),
+        ("sites", "sites", "site directory"),
+        ("proposals", "proposals", "proposal review"),
+    ],
+)
+def test_it_review_audit(monkeypatch, path, key, purpose):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "environment", "production")
+    settings.users = SecretStr("Admin:admin-code:it;Ann:code-a:crew;Ben:code-b:manager;Bao:b:buyer")
+    pid = add_proposal(A)
+    add_proposal(B)
+    url = f"{BASE}/{path}"
+    if path == "sites":
+        site = {
+            "type": "Feature",
+            "properties": {"id": "mill", "precision_level": "fixture"},
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [[[95, 16], [95.1, 16], [95, 16.1], [95, 16]]],
+            },
+        }
+        sites.upload({"type": "FeatureCollection", "features": [site]}, "fixture")
+    audit = Path(settings.data_dir) / "access-audit.jsonl"
+    before = get_ledger(settings.ledger_path).entries()
+    for headers in (ANN, BEN, {"X-AgriQuill-Write-Token": "b"}):
+        assert client.get(url, headers=headers).status_code == 403
+    assert not audit.exists()
+    params = {"farm_id": A} if path == "proposals" else {}
+    result = client.get(url, params=params, headers=ADMIN)
+    assert result.status_code == 200
+    rows = result.json()[key]
+    if path == "contracts":
+        assert {row["farm_id"] for row in rows} == {A, B, DEMO}
+        for row in rows:
+            assert set(row) == {
+                "farm_id",
+                "name",
+                "location",
+                "parcels",
+                "area_ha",
+                "herds",
+                "osm",
+                "valid",
+                "seed",
+                "scenario_access",
+            }
+    elif path == "sites":
+        [mill] = rows
+        assert mill["id"] == "mill"
+        assert set(mill) == {
+            "id",
+            "name",
+            "properties",
+            "geometry",
+            "centroid",
+            "area_ha",
+            "area_basis",
+            "precision_level",
+            "uploaded_by",
+            "uploaded_at",
+            "suppliers",
+        }
+    elif path == "ledger":
+        assert rows == before
+    elif path == "proposals":
+        assert [row["proposal_id"] for row in rows] == [pid]
+        assert set(rows[0]) == {"proposal_id", "farm_id", "status", "created_at"}
+        assert "patched_text" not in result.text
+        decision = {"decision": "approved", "decided_by": "Admin"}
+        assert client.post(f"{url}/{pid}/decision", headers=ADMIN, json=decision).status_code == 403
+    assert get_ledger(settings.ledger_path).entries() == before
+    reopened = Ledger(audit)
+    assert reopened.verify()
+    [entry] = reopened.entries()
+    assert entry["kind"] == "it_review"
+    assert entry["payload"] == {
+        "actor": "code:Admin",
+        "purpose": purpose,
+        "farm_id": params.get("farm_id"),
+        "rows": len(rows),
+    }
+    settings.users = SecretStr("Admin:admin-code:crew")
+    assert client.get(url, headers=ADMIN).status_code == 403
+    settings.users = SecretStr("Admin:admin-code:it")
+    with audit.open("ab") as stream:
+        stream.write(b"partial")
+    failed = client.get(url, headers=ADMIN)
+    assert failed.status_code == 503
+    assert failed.json()["detail"] == "IT review could not be recorded"
+    assert key not in failed.json()
+
+
 def test_assigned_proposal_scope_and_decision_replay(monkeypatch):
     settings = get_settings()
     monkeypatch.setattr(settings, "environment", "production")
@@ -403,6 +499,15 @@ def test_capture_does_not_depend_on_weather_or_allow_cross_farm_access():
         "farm_id": A,
         "plots": [{"id": "F-01", "device_id": "farm_a-F-01-tube"}],
     }
+    crop = client.get(url + "?include_crop=true", headers=ANN)
+    assert crop.json()["plots"] == [
+        {"id": "F-01", "device_id": "farm_a-F-01-tube", "crop_id": "rice_lowland"}
+    ]
+    assert client.get(url + "?include_crop=true", headers=BEN).status_code == 403
+    assert (
+        client.get(f"{BASE}/contracts/{B}/capture?include_crop=true", headers=ANN).status_code
+        == 403
+    )
     assert client.get(url, headers=BEN).status_code == 403
     assert client.get(f"{BASE}/contracts/{B}/capture", headers=ANN).status_code == 403
     assert client.get(f"{BASE}/contracts/{A}/summary", headers=ANN).status_code == 403

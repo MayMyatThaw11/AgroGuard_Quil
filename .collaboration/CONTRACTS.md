@@ -28,3 +28,7 @@ For assigned farmers, omit the complete patched contract from proposal lists, wa
 ## 2026-12-29T12:40+06:30 Spiral 1 AUTH-113/114/121/124 buyer visibility
 
 No new response fields. A buyer-only outlook, nearby comparison, town balance and food-business surplus must exclude listings hidden from buyers before aggregation. The grower view keeps its own planning context. Never reuse its cached totals for a procurement session.
+
+## 2026-12-29T12:57+06:30 Spiral 1 access and restore
+
+GET /contracts, /ledger, /sites and /proposals require named IT for unrestricted production review. Preserve scoped projections and public demo filtering. Sites have no scope filter and require IT in production. A successful IT read records the authenticated account, fixed purpose, farm filter or null and row count in private access-audit.jsonl. Fail closed with 503 if it cannot be recorded. No proposal patch text for IT or farmers. No added trade or decision grants. GET /contracts/{farm_id}/capture keeps its existing fields by default. Assigned field users can request ?include_crop=true to receive the contract crop_id per plot when declared, with no new location or identity fields. Old cached plots without crop information cannot auto-reopen.

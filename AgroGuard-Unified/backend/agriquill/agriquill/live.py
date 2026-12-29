@@ -298,7 +298,7 @@ def _kc(stage: str | None) -> float:
     return RICE_KC[STAGE_KC.get(stage or "", "mid")]
 
 
-def capture_plots(farm_id: str) -> dict[str, Any]:
+def capture_plots(farm_id: str, include_crop: bool = False) -> dict[str, Any]:
     loaded = load(farm_id)
     if loaded is None:
         raise KeyError(farm_id)
@@ -311,7 +311,10 @@ def capture_plots(farm_id: str) -> dict[str, Any]:
         terms = contract.terms_for(spec, parcel["id"])
         device = terms.get("sensors", {}).get("water_depth")
         if device:
-            plots.append({"id": parcel["id"], "device_id": device})
+            plot = {"id": parcel["id"], "device_id": device}
+            if include_crop and parcel.get("crop_id"):
+                plot["crop_id"] = parcel["crop_id"]
+            plots.append(plot)
     return {"farm_id": farm_id, "plots": plots}
 
 

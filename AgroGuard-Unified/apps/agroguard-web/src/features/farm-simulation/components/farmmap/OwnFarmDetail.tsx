@@ -178,6 +178,7 @@ export const OwnFarmDetail: React.FC<{ farm: OwnFarmLive; onLink: (fieldId: numb
     <>
       <DetailSection className="is-head">
         <h2 className="aq-title">{farm.spec.farm.name ?? farm.id}</h2>
+        <p className="aq-meta">{farm.id}{!centre && <> · {t('farmMap.own.noLocation')}</>}</p>
         <p className="aq-meta">
           {farm.seed ? t('farmMap.own.demoFarm') : t('farmMap.own.yourFarm')} · {t('farmMap.common.parcels', { n: farm.spec.parcels.length })} · {area.toFixed(2)} ha
           {elev !== null ? ` · ${flood?.elevation?.within_dem_error ? t('farmMap.own.nearSea', { m: elev }) : t('farmMap.own.aboveSea', { m: elev })}` : ''}
