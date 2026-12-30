@@ -1,5 +1,5 @@
 import React from 'react';
-import {User, HelpCircle, PanelLeftClose} from 'lucide-react';
+import {User, HelpCircle, PanelLeftClose, ClipboardList} from 'lucide-react';
 import { activeSession } from '../lib/session';
 import { useLang } from '../lib/i18n';
 import { AssignmentEditor } from './AssignmentEditor.tsx';
@@ -26,6 +26,8 @@ export interface ActivityBarProps {
   onOpenHelp?: () => void;
   onOpenSettings?: () => void;
   settingsActive?: boolean;
+  onOpenAdmin?: () => void;
+  adminActive?: boolean;
 }
 
 export const ActivityBar: React.FC<ActivityBarProps> = ({
@@ -38,7 +40,9 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
   onToggleActivityBar,
   onOpenHelp,
   onOpenSettings,
-  settingsActive = false
+  settingsActive = false,
+  onOpenAdmin,
+  adminActive = false
 }) => {
   const account = React.useRef<HTMLDialogElement>(null);
   const session = activeSession();
@@ -152,6 +156,18 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({
 
       {/* Bottom Auxiliary Actions: Account, Help, Settings, Collapse */}
       <div className="flex flex-col space-y-1 w-full items-center pt-2 border-t border-[var(--border-subtle)]">
+        {session?.workspace === 'it' && session.roles.includes('it') && (
+          <button
+            type="button"
+            onClick={onOpenAdmin}
+            className={`w-8 h-8 flex items-center justify-center rounded hover:text-[var(--text-primary)] hover:bg-[var(--surface-base)] transition focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent)] ${adminActive ? 'text-[var(--accent)] bg-[var(--accent-subtle)]' : 'text-[var(--text-tertiary)]'}`}
+            title={my ? 'IT လုပ်ငန်းခွင်' : 'IT desk'}
+            aria-label={my ? 'IT လုပ်ငန်းခွင်' : 'IT desk'}
+            aria-pressed={adminActive}
+          >
+            <ClipboardList className="w-4 h-4" aria-hidden="true" />
+          </button>
+        )}
         <button
           type="button"
           onClick={() => account.current?.showModal()}

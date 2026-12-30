@@ -1,0 +1,95 @@
+.aq-admin {
+  width: 100%;
+  max-width: 68rem;
+  margin-inline: auto;
+  padding: 16px;
+  color: var(--text-primary);
+  font: 0.95rem/1.65 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.aq-admin nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-block-end: 1px solid var(--border-default);
+  margin-block-end: 16px;
+}
+.aq-admin nav button {
+  min-height: 44px;
+  padding-inline: 12px;
+  color: var(--text-secondary);
+  border-block-end: 2px solid transparent;
+}
+.aq-admin nav button[aria-pressed='true'] {
+  color: var(--text-primary);
+  font-weight: 600;
+  border-color: var(--accent);
+}
+.aq-admin :is(button, summary, input, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.aq-admin h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.aq-admin h3 {
+  margin-block: 24px 4px;
+  font-weight: 600;
+}
+.aq-admin p {
+  margin-block: 4px;
+}
+.aq-admin .is-quiet {
+  color: var(--text-secondary);
+}
+.aq-admin .wb-button {
+  min-height: 44px;
+}
+.aq-admin .ops-input {
+  min-height: 44px;
+  font-size: 1rem;
+}
+.aq-admin summary {
+  min-height: 44px;
+  padding-block: 10px;
+  cursor: pointer;
+}
+.aq-admin-head,
+.aq-admin-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.aq-admin-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.aq-admin-list > li {
+  padding-block: 12px;
+  border-block-end: 1px solid var(--border-default);
+}
+.aq-admin-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 12px 20px;
+  margin-block: 12px;
+}
+.aq-admin-facts dt {
+  color: var(--text-secondary);
+}
+.aq-admin-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+.aq-admin-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  align-items: end;
+  gap: 12px;
+  margin-block: 12px;
+}
