@@ -343,8 +343,7 @@ def _delivered_on(offer: dict[str, Any]) -> date:
 
 def mark_paid(actor: str, offer_id: str, paid_on: Any = None) -> dict[str, Any]:
     offer = haul._offer(offer_id)
-    pid = haul._listing(offer).get("producer_id")
-    if offer["farmer"] != actor and not (pid and producers.can_act(actor, producers.get(pid))):
+    if not market.sells(actor, offer["listing_id"]):
         raise PermissionError("only the farmer on this offer can mark it paid")
     if offer["status"] != "delivered":
         raise ValueError("an offer can be marked paid only after delivery")
@@ -365,7 +364,9 @@ def buyer_reliability(buyer: str) -> dict[str, Any]:
     live = [
         o
         for o in market.offers()
-        if o["buyer"] == buyer and o["status"] in ("selected", "delivered", "cancelled")
+        if o["buyer"] == buyer
+        and o.get("selected_at")
+        and o["status"] in ("selected", "delivered", "cancelled")
     ]
     done = [o for o in live if o["status"] == "delivered"]
     days = [(_day(o["paid_on"]) - _delivered_on(o)).days for o in done if o.get("paid_on")]
@@ -373,7 +374,7 @@ def buyer_reliability(buyer: str) -> dict[str, Any]:
     return {
         "orders": len(live),
         "completed": len(done),
-        "cancelled": sum(1 for o in live if o["status"] == "cancelled"),
+        "cancelled": sum(1 for o in live if o.get("cancelled_by") == "buyer"),
         "median_days_to_pay": median if median is None or median % 1 else int(median),
         "new": not live,
     }
@@ -428,7 +429,7 @@ def season_record(actor: str, producer_id: str) -> dict[str, Any]:
         if offer["status"] != "delivered" or listing.get("producer_id") != producer_id:
             continue
         order = market.get_preorder(offer["preorder_id"])
-        price = listing.get("ask_mmk_kg") or order.get("price_offer_mmk_kg")
+        price = market.agreed_price(offer, listing, order)[0]
         kg = haul.accepted_kg(offer)
         sold[order["produce"]] = sold.get(order["produce"], 0) + kg
         if price:

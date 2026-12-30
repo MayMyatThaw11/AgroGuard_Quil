@@ -176,30 +176,35 @@ def _merge(old: dict[str, Any], signal: Mapping[str, Any], actor: str) -> dict[s
 
 
 def _issue(case: dict[str, Any]) -> dict[str, Any]:
-    issued = dict(case["followups"])
+    issued: dict[str, dict[str, str]] = {f: dict(d) for f, d in case["followups"].items()}
     for farm in case["farms"]:
         farm_id = farm["farm_id"]
-        if farm_id in issued:
+        known = issued.setdefault(farm_id, {})
+        new = [d for d in farm["devices"] if d not in known]
+        if not new:
             continue
         row = followups.report(
             farm_id,
             {
-                "id": record_id(case["id"], farm_id),
+                "id": record_id(case["id"], farm_id, *new),
                 "paddy_id": None,
-                "title": f"{TASK[case['kind']]}: {', '.join(farm['devices'])}"[:200],
+                "title": f"{TASK[case['kind']]}: {', '.join(new)}"[:200],
                 "reason": "other",
                 "note": "",
                 "reported_at": now_iso(),
             },
             "IT",
         )
-        issued[farm_id] = row["id"]
+        known.update(dict.fromkeys(new, row["id"]))
     if issued == case["followups"]:
         return case
     saved, _ = _STORE.update(
         "incident",
         case["id"],
-        lambda old: {**old, "followups": {**issued, **old["followups"]}},
+        lambda old: {
+            **old,
+            "followups": {f: {**d, **old["followups"].get(f, {})} for f, d in issued.items()},
+        },
         "agriquill:incident",
     )
     return dict(saved)
@@ -249,21 +254,24 @@ def open_case(signal_id: str, reviewer: str, actor: str, reviewers: set[str]) ->
 def _view(case: Mapping[str, Any]) -> dict[str, Any]:
     replies = {}
     timeline = list(case["timeline"])
-    for farm_id, rid in sorted(case["followups"].items()):
-        row = next((r for r in followups.listing(farm_id) if r["id"] == rid), None)
-        if row is None:
-            replies[farm_id] = {"status": "missing", "evidence": None}
-            continue
-        replies[farm_id] = {"status": row["status"], "evidence": row["evidence"]}
-        if row["resolved_at"]:
-            timeline.append(
-                {
-                    "at": row["resolved_at"],
-                    "event": "farm_replied",
-                    "actor": farm_id,
-                    "note": row["evidence"],
-                }
-            )
+    for farm_id, sent in sorted(case["followups"].items()):
+        wanted = set(sent.values())
+        rows = [r for r in followups.listing(farm_id) if r["id"] in wanted]
+        states = {r["status"] for r in rows} | ({"missing"} if len(rows) < len(wanted) else set())
+        replies[farm_id] = {
+            "status": next(s for s in ("missing", "open", "done") if s in states),
+            "evidence": "; ".join(r["evidence"] for r in rows if r["evidence"]) or None,
+        }
+        timeline += [
+            {
+                "at": r["resolved_at"],
+                "event": "farm_replied",
+                "actor": farm_id,
+                "note": r["evidence"],
+            }
+            for r in rows
+            if r["resolved_at"]
+        ]
     return {**case, "followups": replies, "timeline": sorted(timeline, key=lambda t: t["at"])}
 
 

@@ -462,12 +462,12 @@ def outlooks() -> dict[str, Any]:
         _STORE.items("harvest_outlook"), key=lambda r: (r["issued_at"], r["id"]), reverse=True
     ):
         planned = {p["farm_id"] for p in row["plans"]}
-        since = min(row["window_from"], row["issued_at"][:10])
         seen = [
             h
             for farm_id in planned
             for h in harvests.farm_harvests(farm_id)
-            if h["method"] == WHOLE_HARVEST and since <= h["harvested_on"] <= row["window_to"]
+            if h["method"] == WHOLE_HARVEST
+            and row["window_from"] <= h["harvested_on"] <= row["window_to"]
         ]
         out.append(
             {

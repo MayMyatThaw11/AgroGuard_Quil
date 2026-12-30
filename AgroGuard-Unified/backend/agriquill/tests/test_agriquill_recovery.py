@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from agriquill import incidents, jobs, live, obs, store, telemetry
+from agriquill import followups, incidents, jobs, live, obs, store, telemetry
 from agriquill.api import main
 from agriquill.config import get_settings
 from agriquill.ledger import get_ledger
@@ -395,3 +395,25 @@ def test_follow_ups_of_an_unknown_farm_are_not_found():
     headers = {"X-AgriQuill-Write-Token": "code-all"}
     assert client.get(url, headers=headers).status_code == 404
     assert client.post(url, headers=headers, json=FUEL).status_code == 404
+
+
+def test_a_sensor_added_to_an_open_case_reaches_the_farm(monkeypatch):
+    at = (datetime.now(UTC) - timedelta(hours=20)).isoformat()
+
+    def signal(*devices: str) -> dict:
+        farms = [{"farm_id": "farm_a", "devices": list(devices)}]
+        kind = "shared_sensor_failure"
+        return {"id": devices[-1], "kind": kind, "source": None, "since": at, "farms": farms}
+
+    monkeypatch.setattr(incidents, "signals", lambda: [signal("d1"), signal("d1", "d2")])
+    for wanted in ("d1", "d2", "d2"):
+        case = incidents.open_case(wanted, "code:Admin", "code:Admin", {"code:Admin"})
+    rows = followups.listing("farm_a")
+    assert sorted(r["title"] for r in rows) == [
+        "Check the water sensor: d1",
+        "Check the water sensor: d2",
+    ]
+    first = next(r for r in rows if r["title"].endswith("d1"))
+    followups.resolve("farm_a", first["id"], "Battery changed", "Ann")
+    [case] = incidents.cases()
+    assert case["followups"]["farm_a"] == {"status": "open", "evidence": "Battery changed"}

@@ -244,3 +244,16 @@ def test_a_lot_that_was_split_cannot_be_voided():
     derive([{"lot": "L1", "kg": 3000}], [{"id": "A", "mass_kg": 3000}])
     with pytest.raises(lots.LotConflict):
         lots.void("farm_l", "L1", "typo", "Ann")
+
+
+def test_a_lot_made_from_another_cannot_gain_mass_or_lose_its_source_stock():
+    dry()
+    derive([{"lot": "L1", "kg": 1000}], [{"id": "A", "mass_kg": 1000}])
+    heavier = {"mass_kg": 5000}
+    with pytest.raises(lots.LotConflict, match="made from"):
+        lots.correct("farm_l", "A", heavier, lambda lot: lot, "typo", "Ann")
+    with pytest.raises(lots.LotConflict, match="made from"):
+        lots.record("farm_l", lot("A", mass=5000.0), "Ann")
+    with pytest.raises(lots.LotConflict, match="made from"):
+        lots.void("farm_l", "A", "typo", "Ann")
+    assert lots.record("farm_l", lot("A", mass=1000.0), "Ann")["mass_kg"] == 1000

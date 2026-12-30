@@ -53,6 +53,13 @@ def _unused(lot: Mapping[str, Any]) -> None:
         raise LotConflict(f"lot {lot['id']} is already split, combined or listed for sale")
 
 
+def _own_mass(lot: Mapping[str, Any]) -> None:
+    if lot.get("parents"):
+        raise LotConflict(
+            f"lot {lot['id']} was made from other lots. Combine it again or record a loss instead"
+        )
+
+
 def _covers(lot: dict[str, Any]) -> dict[str, Any]:
     if balance(lot)["free_kg"] < 0:
         raise LotConflict(f"lot {lot['id']} cannot weigh less than what already left it")
@@ -233,6 +240,8 @@ def record(farm_id: str, lot: dict[str, Any], by: str) -> dict[str, Any]:
     def merge(old: Any) -> dict[str, Any]:
         if old is not None:
             live_row(old, lot["id"])
+            if lot["mass_kg"] != old["mass_kg"]:
+                _own_mass(old)
         if (
             old
             and old.get("certifier")
@@ -297,6 +306,7 @@ def correct(
     def fix(old: dict[str, Any]) -> dict[str, Any]:
         out = {**old, **check({**old, **changes})}
         if out["mass_kg"] != old["mass_kg"]:
+            _own_mass(old)
             _unused(old)
         return {**out, "estimate": estimate} if estimate else out
 
@@ -305,8 +315,12 @@ def correct(
 
 
 def void(farm_id: str, lot_id: str, reason: str, by: str) -> dict[str, Any]:
+    def removable(lot: Mapping[str, Any]) -> None:
+        _own_mass(lot)
+        _unused(lot)
+
     return with_flags(
-        void_record(_STORE, "lot", _key(farm_id, lot_id), farm_id, lot_id, reason, by, _unused)
+        void_record(_STORE, "lot", _key(farm_id, lot_id), farm_id, lot_id, reason, by, removable)
     )
 
 

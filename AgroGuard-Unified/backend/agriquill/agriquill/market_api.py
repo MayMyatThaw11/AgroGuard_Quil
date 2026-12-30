@@ -95,8 +95,9 @@ def _settled(actor: str, offer: dict[str, Any]) -> dict[str, Any] | None:
 
 def _mine(farmer: str) -> list[dict[str, Any]]:
     out = []
+    mine = {row["id"] for row in market.my_listings(farmer)}
     for offer in market.offers():
-        if offer["farmer"] != farmer:
+        if offer["listing_id"] not in mine:
             continue
         order = market.get_preorder(offer["preorder_id"])
         row = {
@@ -155,19 +156,19 @@ def _transport(
         listing["ready_on"],
         widen_km=widen_km,
     )
-    price = listing.get("ask_mmk_kg") or order.get("price_offer_mmk_kg")
+    price, basis = market.agreed_price(offer, listing, order)
     best = options[0]
     accepted = haul.accepted_kg(offer) if offer["status"] == "delivered" else offer["qty_kg"]
     return {
         "landed": haul.landed_cost(
-            offer.get("agreed_mmk_kg", price),
+            price,
             accepted,
             accepted,
             (best["low_mmk"], best["high_mmk"]),
             offer.get("freight_quote"),
         ),
         "transport": options,
-        "landed_basis": None if price is None else "ask" if listing.get("ask_mmk_kg") else "offer",
+        "landed_basis": basis,
         "landed_low": None if price is None else price + best["low_per_kg"],
         "landed_high": None if price is None else price + best["high_per_kg"],
     }
@@ -243,6 +244,10 @@ def build(caller_dep: Any, reader_dep: Any) -> APIRouter:
             expected = market_signals.expected_kg(record, listing["produce"])
             check = market_signals.gap(listing["qty_kg"], expected.get("kg"))
         return {**listing, "check": check}
+
+    @r.get("/listings/mine")
+    def my_listings(caller: Any = caller_dep) -> list[dict[str, Any]]:
+        return market.my_listings(_farmer(caller))
 
     @r.post("/listings/{listing_id}/consent")
     def listing_consent(

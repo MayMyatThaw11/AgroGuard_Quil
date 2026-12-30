@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from . import haul, market, producers
+from . import haul, market
 from .store import RecordTransaction, now_iso
 
 ENTRY = "settlement_entry"
@@ -16,11 +16,7 @@ def _party(tx: RecordTransaction, actor: str, offer_id: str) -> tuple[dict[str, 
         raise KeyError("unknown offer")
     if actor == offer["buyer"]:
         return offer, "buyer"
-    if actor == offer["farmer"]:
-        return offer, "farmer"
-    lot = tx.get(market.LISTING, offer["listing_id"]) or {}
-    record = tx.get(producers.PRODUCER, lot.get("producer_id") or "")
-    if record and producers.can_act(actor, record):
+    if market.may_sell(tx, actor, tx.get(market.LISTING, offer["listing_id"])):
         return offer, "farmer"
     raise PermissionError("only the farmer and the buyer on this offer can see its payments")
 
@@ -33,11 +29,9 @@ def _entries(tx: RecordTransaction, offer_id: str) -> list[dict[str, Any]]:
 def _statement(
     tx: RecordTransaction, offer: dict[str, Any], entries: list[dict[str, Any]]
 ) -> dict[str, Any]:
-    price = offer.get("agreed_mmk_kg")
-    if "agreed_mmk_kg" not in offer:
-        lot = tx.get(market.LISTING, offer["listing_id"]) or {}
-        order = tx.get(market.PREORDER, offer["preorder_id"]) or {}
-        price = market.agreed_price(lot, order)[0]
+    lot = tx.get(market.LISTING, offer["listing_id"]) or {}
+    order = tx.get(market.PREORDER, offer["preorder_id"]) or {}
+    price = market.agreed_price(offer, lot, order)[0]
     undone = {e["reverses"] for e in entries if e["kind"] == "reversal"}
     standing = [e for e in entries if e["reference"] not in undone]
 
@@ -126,8 +120,11 @@ def record(actor: str, offer_id: str, body: dict[str, Any]) -> dict[str, Any]:
                 raise market.AllocationConflict(
                     "this reference is already recorded with other details"
                 )
-            undone = any(e.get("reverses") == reference for e in entries)
-            if old["status"] == "reported" and status == "confirmed" and not undone:
+            if any(e.get("reverses") == reference for e in entries):
+                raise market.AllocationConflict(
+                    "this reference was reversed. Give the payment a new reference"
+                )
+            if old["status"] == "reported" and status == "confirmed":
                 entry = {**old, "status": status, "confirmed_by": actor, "confirmed_at": now_iso()}
                 tx.put(ENTRY, entry["id"], entry, market.URL)
         else:

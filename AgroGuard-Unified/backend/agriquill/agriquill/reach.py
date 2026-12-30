@@ -87,7 +87,11 @@ def surplus(
     today: date | None = None,
     radius_km: float = REACH_KM,
 ) -> list[dict[str, Any]]:
-    stock = market.buyer_listings()
+    stock = [
+        x
+        for x in market.buyer_listings()
+        if market.in_reach(x, market.km_between(lat, lon, x["lat"], x["lon"]))
+    ]
     towns = {x["town"] for x in stock if x["produce"] == produce}
     rows = []
     for town in towns:

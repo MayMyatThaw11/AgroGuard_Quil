@@ -232,26 +232,43 @@ def shared(row: dict[str, Any]) -> bool:
     return bool(row.get("demo"))
 
 
-def _own_listing(tx: RecordTransaction, farmer: str, listing_id: str) -> dict[str, Any]:
-    row = tx.get(LISTING, listing_id)
+def in_reach(row: dict[str, Any], km: float) -> bool:
+    radius = (row.get("consent") or {}).get("radius_km")
+    return radius is None or km <= radius
+
+
+def may_sell(tx: RecordTransaction, actor: str, row: dict[str, Any] | None) -> bool:
     if not row:
-        raise KeyError("unknown listing")
-    if row["farmer"] != farmer:
-        raise PermissionError("that listing is not yours")
-    return row
+        return False
+    if not row.get("producer_id"):
+        return bool(row["farmer"] == actor)
+    from . import producers
+
+    record = tx.get(producers.PRODUCER, row["producer_id"])
+    return bool(record) and producers.can_act(actor, record)
+
+
+def sells(actor: str, listing_id: str) -> bool:
+    with _STORE.transaction(write=False) as tx:
+        return may_sell(tx, actor, tx.get(LISTING, listing_id))
+
+
+def my_listings(actor: str) -> list[dict[str, Any]]:
+    with _STORE.transaction(write=False) as tx:
+        rows = [row for row in tx.items(LISTING) if may_sell(tx, actor, row)]
+    rows.sort(key=lambda row: row["created_at"], reverse=True)
+    return [{**row, "shared": shared(row)} for row in rows]
 
 
 def set_consent(farmer: str, listing_id: str, body: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(body.get("share"), bool):
         raise ValueError("share must be true or false")
     with _STORE.transaction() as tx:
-        row = _own_listing(tx, farmer, listing_id)
-        if row.get("producer_id"):
-            from . import producers
-
-            record = tx.get(producers.PRODUCER, row["producer_id"])
-            if not record or not producers.can_act(farmer, record):
-                raise PermissionError("you cannot act for this farmer")
+        row = tx.get(LISTING, listing_id)
+        if not row:
+            raise KeyError("unknown listing")
+        if not may_sell(tx, farmer, row):
+            raise PermissionError("that listing is not yours")
         if not body["share"] and not row.get("visible_to_buyers"):
             return row
         row = _consented(row, farmer, body["share"], body.get("radius_km"), body.get("days"))
@@ -286,7 +303,7 @@ def record_inspection(actor: str, listing_id: str, body: dict[str, Any]) -> dict
         row = tx.get(LISTING, listing_id)
         if not row:
             raise KeyError("unknown listing")
-        if row["farmer"] == actor:
+        if row["farmer"] == actor or may_sell(tx, actor, row):
             raise PermissionError("the seller cannot inspect their own lot")
         log = [*(row.get("inspection_log") or []), entry]
         row = {**row, "inspection": entry, "inspection_log": log}
@@ -384,7 +401,8 @@ def cancel(actor: str, offer_id: str, reason: Any) -> dict[str, Any]:
         offer = tx.get(OFFER, offer_id)
         if not offer:
             raise KeyError("unknown offer")
-        if actor not in (offer["buyer"], offer["farmer"]):
+        lot = tx.get(LISTING, offer["listing_id"])
+        if actor != offer["buyer"] and not may_sell(tx, actor, lot):
             raise PermissionError("only the buyer or the farmer on this offer can cancel it")
         if offer["status"] == "cancelled":
             return offer
@@ -399,7 +417,6 @@ def cancel(actor: str, offer_id: str, reason: Any) -> dict[str, Any]:
             "cancel_reason": why,
         }
         tx.put(OFFER, offer_id, saved, URL)
-        lot = tx.get(LISTING, offer["listing_id"])
         if lot and offer["status"] == "selected":
             _event(tx, "cancelled", saved, held, lot)
             if lot.get("visible_to_buyers"):
@@ -533,7 +550,10 @@ def post_listing(farmer: str, body: dict[str, Any]) -> dict[str, Any]:
 def _write_listing(
     tx: RecordTransaction, record: dict[str, Any], *, reuse: bool = False
 ) -> dict[str, Any]:
-    fields = ("farmer", "producer_id", "produce", "ready_on", "town", "form", "source_lot")
+    fields = ["producer_id", "produce", "ready_on", "town", "form", "source_lot"]
+    if not record["producer_id"]:
+        fields.append("farmer")
+    actor = record["farmer"]
     matches = [
         row
         for row in tx.items(LISTING)
@@ -550,10 +570,16 @@ def _write_listing(
             return existing
         if used and existing["qty_kg"] != record["qty_kg"]:
             raise AllocationConflict("cannot resize a committed lot")
-        record.update(
-            id=existing["id"], outcome=existing["outcome"], created_at=existing["created_at"]
+        kept = (
+            "id",
+            "farmer",
+            "outcome",
+            "created_at",
+            "consent",
+            "consent_log",
+            "inspection",
+            "inspection_log",
         )
-        kept = ("consent", "consent_log", "inspection", "inspection_log")
         record.update({k: existing[k] for k in kept if k in existing})
     if record["source_lot"]:
         from . import lots
@@ -562,7 +588,7 @@ def _write_listing(
     if not record["demo"]:
         share = record["visible_to_buyers"]
         if share or record.get("consent"):
-            record.update(_consented(record, record["farmer"], share))
+            record.update(_consented(record, actor, share))
     tx.put(LISTING, record["id"], record, URL)
     return record
 
@@ -691,7 +717,7 @@ def list_preorders(
     lon: float | None = None,
     farmer: str | None = None,
 ) -> list[dict[str, Any]]:
-    mine = {x["id"] for x in listings() if farmer and x["farmer"] == farmer}
+    mine = {x["id"] for x in my_listings(farmer)} if farmer else set()
     rows = [
         p
         for p in preorders()
@@ -739,7 +765,7 @@ def _write_offer(
 ) -> dict[str, Any]:
     if order["status"] != "open":
         raise AllocationConflict("this pre-order is no longer open")
-    if not listing or listing["farmer"] != farmer:
+    if not listing or not may_sell(tx, farmer, listing):
         raise PermissionError("that listing is not yours")
     if order["target_listing_ids"] and listing["id"] not in order["target_listing_ids"]:
         raise PermissionError("this order was sent to other farms")
@@ -756,7 +782,8 @@ def _write_offer(
         "id": f"off-{uuid.uuid4().hex[:12]}",
         "preorder_id": order["id"],
         "listing_id": listing["id"],
-        "farmer": farmer,
+        "farmer": listing["farmer"],
+        "ask_mmk_kg": listing.get("ask_mmk_kg"),
         "buyer": order["buyer"],
         "qty_kg": kg,
         "status": "candidate",
@@ -823,9 +850,13 @@ def candidate_snapshot(
         return order, rows
 
 
-def agreed_price(lot: dict[str, Any], order: dict[str, Any]) -> tuple[int | None, str | None]:
-    if lot.get("ask_mmk_kg"):
-        return lot["ask_mmk_kg"], "ask"
+def agreed_price(
+    offer: dict[str, Any], lot: dict[str, Any], order: dict[str, Any]
+) -> tuple[int | None, str | None]:
+    if "agreed_mmk_kg" in offer:
+        return offer["agreed_mmk_kg"], offer["agreed_basis"]
+    if ask := offer.get("ask_mmk_kg", lot.get("ask_mmk_kg")):
+        return ask, "ask"
     if order.get("price_offer_mmk_kg"):
         return order["price_offer_mmk_kg"], "offer"
     return None, None
@@ -850,7 +881,7 @@ def select(buyer: str, preorder_id: str, offer_id: str, hold_hours: Any = None) 
             return offer
         lot = tx.get(LISTING, offer["listing_id"])
         _check_selection(tx, order, offer, lot)
-        price, basis = agreed_price(lot, order)
+        price, basis = agreed_price(offer, lot, order)
         saved = {
             **offer,
             "status": "selected",

@@ -223,3 +223,50 @@ def test_an_old_store_opens_with_every_row_and_keeps_its_commitments(tmp_path: P
     assert market.buyer_listings() == []
     [issue] = market.reconciliation()
     assert (issue["listing_id"], issue["over_kg"], len(issue["offers"])) == ("lst-old", 3000, 2)
+
+
+def test_an_expired_inspection_stops_the_sale_and_keeps_the_listing(monkeypatch) -> None:
+    stock = lot(produce="rice", form="paddy")
+    demand = order(produce="rice", form="paddy", spec={"grade": "A"})
+    row = offer(stock, demand)
+    slip = {
+        "outcome": "accepted",
+        "grade": "A",
+        "inspected_on": date.today().isoformat(),
+        "valid_days": 10,
+        "evidence": "slip 12",
+    }
+    market.record_inspection("inspector", stock["id"], slip)
+    assert market.candidate_snapshot("buyer-a", demand["id"])[1][0][0]["selectable"]
+    monkeypatch.setattr(market, "now_iso", lambda: f"{DAY}T00:00:00+00:00")
+    assert not market.candidate_snapshot("buyer-a", demand["id"])[1][0][0]["selectable"]
+    with pytest.raises(market.AllocationConflict, match="grade"):
+        market.select("buyer-a", demand["id"], row["id"])
+    [kept] = market.listings()
+    assert (kept["id"], kept["available_kg"]) == (stock["id"], 5000)
+    assert kept["inspection"]["evidence"] == "slip 12"
+
+
+@pytest.mark.parametrize("ending", ["cancelled", "expired"])
+def test_a_sale_ending_while_two_buyers_choose_never_oversells(monkeypatch, ending: str) -> None:
+    stock, orders = lot(), [order(f"buyer-{x}") for x in "abc"]
+    rows = [offer(stock, o) for o in orders]
+    market.select("buyer-a", orders[0]["id"], rows[0]["id"], hold_hours=1)
+    if ending == "expired":
+        monkeypatch.setattr(market, "now_iso", lambda: "2099-01-01T00:00:00+00:00")
+
+    def act(i: int) -> str:
+        try:
+            if i == 0:
+                return str(market.cancel("buyer-a", rows[0]["id"], "factory closed")["status"])
+            return str(market.select(f"buyer-{'abc'[i]}", orders[i]["id"], rows[i]["id"])["status"])
+        except (market.AllocationConflict, ValueError):
+            return "refused"
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        done = list(pool.map(act, range(3)))
+    chosen = done[1:].count("selected")
+    assert chosen <= 1
+    if ending == "expired":
+        assert chosen == 1
+    assert free(stock["id"]) == 5000 - 4000 * chosen

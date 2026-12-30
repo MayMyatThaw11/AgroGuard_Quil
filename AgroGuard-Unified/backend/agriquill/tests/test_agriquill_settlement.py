@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from agriquill import haul, market, season_match, settlement, supply
+from agriquill import haul, market, market_api, season_match, settlement, supply
 
 from .test_agriquill_reservations import DAY, free, isolated, lot, offer, order  # noqa: F401
 
@@ -164,3 +164,28 @@ def test_landed_cost_names_its_basis_and_withholds_zero_accepted() -> None:
     assert none["low"] is None and "accepted" in none["reason"]
     missing = haul.landed_cost(1000, 5000, 5000, None, today=today)
     assert missing["low"] is None and missing["freight_status"] == "missing"
+
+
+def test_a_rejection_and_a_new_freight_price_each_change_the_buyer_cost_once(monkeypatch) -> None:
+    monkeypatch.setattr(
+        haul,
+        "estimate",
+        lambda *a, **k: [
+            {"low_mmk": 175_000, "high_mmk": 280_000, "low_per_kg": 35, "high_per_kg": 56}
+        ],
+    )
+    stock, row = sold()
+    demand = market.get_preorder(row["preorder_id"])
+
+    def cost() -> dict:
+        now = next(o for o in market.offers() if o["id"] == row["id"])
+        return market_api._transport(stock, demand, now, 0)["landed"]
+
+    assert (cost()["low"], cost()["high"]) == (1035.0, 1056.0)
+    receive(row)
+    assert (cost()["low"], cost()["high"]) == (1036.84, 1058.95)
+    assert settlement.statement("buyer-a", row["id"])["outstanding_mmk"] == 4_750_000
+    for _ in range(2):
+        body = {"mmk": 190_000, "haulier": "Ko Tun", "valid_until": DAY}
+        haul.save_quote("buyer-a", row["id"], body)
+    assert (cost()["low"], cost()["high"], cost()["freight_status"]) == (1040.0, 1040.0, "quoted")

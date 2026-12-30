@@ -144,3 +144,11 @@ def test_rollback_needs_an_intact_earlier_release(tmp_path):
 def test_release_name_cannot_leave_the_release_folder(tmp_path):
     with pytest.raises(release.ReleaseRefused):
         release.activate(tmp_path, "../elsewhere", "it")
+
+
+def test_a_nested_file_named_like_the_manifest_is_still_checked(tmp_path):
+    folder = tmp_path / "r1"
+    folder.mkdir()
+    (folder / "language").mkdir()
+    (folder / "language" / "manifest.json").write_text("{}", "utf-8")
+    assert "language/manifest.json" in release._files(folder)

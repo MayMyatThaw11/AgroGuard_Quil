@@ -79,7 +79,7 @@ def route_km(offer: dict[str, Any]) -> float:
 
 def book_pickup(farmer: str, offer_id: str) -> dict[str, Any]:
     offer = _offer(offer_id)
-    if offer["farmer"] != farmer:
+    if not market.sells(farmer, offer["listing_id"]):
         raise PermissionError("only the farmer on this offer can book its pickup")
     if offer["status"] != "selected":
         raise NotSelected("a pickup can be booked only after the buyer selects this offer")
@@ -309,7 +309,8 @@ def decide_rejected(farmer: str, offer_id: str, decision: Any, note: Any) -> dic
         offer = tx.get(market.OFFER, offer_id)
         if not offer:
             raise KeyError("unknown offer")
-        if offer["farmer"] != farmer:
+        lot = tx.get(market.LISTING, offer["listing_id"])
+        if not market.may_sell(tx, farmer, lot):
             raise PermissionError("only the farmer decides what happens to rejected goods")
         if offer["status"] != "delivered" or not offer["rejected_kg"]:
             raise NotSelected("there are no rejected goods to decide on")
@@ -326,16 +327,14 @@ def decide_rejected(farmer: str, offer_id: str, decision: Any, note: Any) -> dic
             "disposition": {"decision": decision, "kg": kg, "note": why, "at": now_iso()},
         }
         tx.put(market.OFFER, offer_id, saved, market.URL)
-        lot = tx.get(market.LISTING, offer["listing_id"])
-        if lot:
-            market._event(tx, decision, saved, kg, lot)
+        market._event(tx, decision, saved, kg, lot)
     market.clear_cache()
     return saved
 
 
 def trip(farmer: str, offer_id: str) -> dict[str, Any]:
     offer = _offer(offer_id)
-    if offer["farmer"] != farmer:
+    if not market.sells(farmer, offer["listing_id"]):
         raise PermissionError("only the farmer on this offer can see its trip plan")
     if offer["status"] not in ("selected", "delivered"):
         raise NotSelected("a trip plan is shown only after the buyer selects this offer")

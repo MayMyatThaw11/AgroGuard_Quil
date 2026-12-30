@@ -117,7 +117,7 @@ def supply(
         if by_date and listing["ready_on"] > by_date.isoformat():
             continue
         km = market.km_between(lat, lon, listing["lat"], listing["lon"])
-        if km > min(radius_km, (listing.get("consent") or {}).get("radius_km") or radius_km):
+        if km > radius_km or not market.in_reach(listing, km):
             continue
         row = _row(listing, km, reference, kg, budget_mmk_kg)
         if row:

@@ -335,3 +335,12 @@ def test_outlook_refuses_unknown_or_repeated_parcels():
     assert twice.status_code == 422
     wrong = {**PLANS[0], "parcel": "F-99"}
     assert client.post(url, headers=ADMIN, json={**base, "plans": [wrong]}).status_code == 422
+
+
+def test_outlook_leaves_out_a_crop_weighed_before_the_window():
+    late = {"window_from": "2099-01-01", "window_to": "2099-01-31"}
+    body = {**late, "capacity_t": 40, "capacity_source": "synthetic dryer list", "plans": PLANS}
+    assert client.post(f"{BASE}/admin/harvest-outlook", headers=ADMIN, json=body).status_code == 200
+    harvest("farm_a", 9000, day=reports.now_iso()[:10])
+    [row] = get("/admin/harvest-outlook").json()["outlooks"]
+    assert row["now"]["observed_t"] == 0 and row["now"]["expected_t"] == 55
