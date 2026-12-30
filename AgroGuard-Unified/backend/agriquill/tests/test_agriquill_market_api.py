@@ -77,6 +77,7 @@ def post_listing(headers=FARMER, kg=500):
         "town": "Hmawbi",
         "lat": 17.1,
         "lon": 96.05,
+        "visible_to_buyers": True,
     }
     return client.post(f"{BASE}/listings", json=body, headers=headers)
 
@@ -479,4 +480,4 @@ def test_delivery_by_other_buyer_403_and_farmer_sees_received() -> None:
     assert client.post(path, json=payload, headers=FARMER).status_code == 403
     assert client.post(path, json=payload, headers=BUYER).status_code == 200
     trip = client.get(f"{BASE}/offers/{offer['id']}/trip", headers=FARMER).json()
-    assert trip["delivery"] == {"received_kg": 380, "rejected_kg": 20, "reason": "bruised"}
+    assert trip["delivery"].items() >= payload.items()

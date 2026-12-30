@@ -79,6 +79,7 @@ def grade_route(severity: str | None) -> dict[str, Any]:
     high = (severity or "").lower() == "high"
     return {
         "grade_risk": severity.lower() if severity else None,
+        "inspection_needed": high,
         "channel_hint": "processor" if high else None,
         "advice": "processor-for-grade" if high else None,
     }

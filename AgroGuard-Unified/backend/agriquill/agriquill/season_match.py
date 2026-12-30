@@ -95,7 +95,11 @@ def _orders() -> list[dict[str, Any]]:
 
 
 def _reserves(order_id: str | None = None) -> list[dict[str, Any]]:
-    return [r for r in _STORE.items(RESERVE) if order_id is None or r["order_id"] == order_id]
+    return [
+        r
+        for r in _STORE.items(RESERVE)
+        if r["status"] != "cancelled" and (order_id is None or r["order_id"] == order_id)
+    ]
 
 
 def _order(order_id: str) -> dict[str, Any]:
@@ -215,7 +219,9 @@ def matches(actor: str, producer_id: str, today: date | None = None) -> list[dic
     return sorted(rows, key=lambda r: (rank[r["fit"]], r["km"]))
 
 
-def reserve(actor: str, producer_id: str, order_id: str, kg: Any) -> dict[str, Any]:
+def reserve(
+    actor: str, producer_id: str, order_id: str, kg: Any, request_id: Any = None
+) -> dict[str, Any]:
     producers.require_act(actor, producer_id)
     amount = market._kg({"qty_kg": kg})
     record = {
@@ -227,18 +233,28 @@ def reserve(actor: str, producer_id: str, order_id: str, kg: Any) -> dict[str, A
         "status": "intent",
         "created_at": now_iso(),
     }
-    with _STORE.transaction() as tx:
+
+    def write() -> dict[str, Any]:
         order = tx.get(ORDER, order_id)
         if not order:
             raise KeyError("unknown season order")
         if amount > order["total_kg"]:
             raise ValueError("quantity exceeds the season order")
-        used = sum(r["kg"] for r in tx.items(RESERVE) if r["order_id"] == order_id)
+        used = sum(
+            r["kg"]
+            for r in tx.items(RESERVE)
+            if r["order_id"] == order_id and r["status"] != "cancelled"
+        )
         if order["status"] != "open" or amount > order["total_kg"] - used:
             raise market.AllocationConflict("that is more than this season order still needs")
         tx.put(RESERVE, record["id"], record, market.URL)
+        return record
+
+    details = {"order": order_id, "producer": producer_id, "kg": amount}
+    with _STORE.transaction() as tx:
+        saved = market.once(tx, actor, request_id, details, write)
     market.clear_cache()
-    return record
+    return saved
 
 
 def _month_preorder(tx: RecordTransaction, order: dict[str, Any], today: date) -> dict[str, Any]:
@@ -413,7 +429,7 @@ def season_record(actor: str, producer_id: str) -> dict[str, Any]:
             continue
         order = market.get_preorder(offer["preorder_id"])
         price = listing.get("ask_mmk_kg") or order.get("price_offer_mmk_kg")
-        kg = offer.get("received_kg") or 0
+        kg = haul.accepted_kg(offer)
         sold[order["produce"]] = sold.get(order["produce"], 0) + kg
         if price:
             revenue += kg * price

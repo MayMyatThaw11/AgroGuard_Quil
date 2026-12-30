@@ -32,6 +32,14 @@ def _band(landed_low: float | None, budget: float | None) -> str | None:
     return "slightly-over" if landed_low <= budget * OVER_BUDGET else "over"
 
 
+def cost_risk(low: float | None, high: float | None, ceiling: float | None) -> str | None:
+    if low is None or high is None or not ceiling:
+        return None
+    if low > ceiling:
+        return "over"
+    return "possible-overrun" if high > ceiling else "within"
+
+
 def _row(
     listing: dict[str, Any],
     km: float,
@@ -69,6 +77,13 @@ def _row(
         "landed_low": low,
         "landed_high": high,
         "band": band,
+        "cost_risk": cost_risk(low, high, budget),
+        "overrun_mmk": None
+        if high is None or not budget
+        else round(max(high - budget, 0) * min(kg or qty, qty)),
+        "freight_status": "estimated",
+        "form": listing.get("form"),
+        "short_kg": max((kg or 0) - qty, 0),
         "reliability": season_match.farmer_reliability(pid) if pid else None,
     }
 
@@ -87,18 +102,22 @@ def supply(
     budget_mmk_kg: float | None = None,
     by_date: date | None = None,
     today: date | None = None,
+    form: str | None = None,
 ) -> dict[str, Any]:
     if produce not in market.PRODUCE:
         raise ValueError(f"produce must be one of {', '.join(sorted(market.PRODUCE))}")
+    form = market._form({"form": form}, produce)
     reference = prices.trend(produce, lat, lon).get("latest_mmk_kg")
     towns: dict[str, list[dict[str, Any]]] = {}
     for listing in market.buyer_listings():
         if listing["produce"] != produce:
             continue
+        if form and listing.get("form") != form:
+            continue
         if by_date and listing["ready_on"] > by_date.isoformat():
             continue
         km = market.km_between(lat, lon, listing["lat"], listing["lon"])
-        if km > radius_km:
+        if km > min(radius_km, (listing.get("consent") or {}).get("radius_km") or radius_km):
             continue
         row = _row(listing, km, reference, kg, budget_mmk_kg)
         if row:

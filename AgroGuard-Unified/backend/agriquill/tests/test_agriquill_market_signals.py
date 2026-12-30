@@ -118,6 +118,7 @@ def test_large_listing_gap_asks_not_blocks() -> None:
 
 def test_disease_high_routes_to_processor_hint() -> None:
     assert market_signals.grade_route("high") == {
+        "inspection_needed": True,
         "grade_risk": "high",
         "channel_hint": "processor",
         "advice": "processor-for-grade",

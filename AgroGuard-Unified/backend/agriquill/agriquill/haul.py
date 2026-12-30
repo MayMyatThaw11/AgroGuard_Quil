@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 import random
 import uuid
+from datetime import date
 from typing import Any
 
 from . import market
@@ -15,6 +16,7 @@ URL = "agriquill://haul"
 BASE_FARE_MMK = 5000
 PER_KM_MMK = 1200
 FARE_STATUS = "Demo rates, not quotes: an invented light-truck tariff until a real haulier quotes"
+DECISIONS = ("return-to-stock", "written-off")
 STEPS = ("requested", "matched", "en-route", "picked-up", "delivered")
 DRIVER_NAMES = (
     "Ko Min Thu",
@@ -66,7 +68,7 @@ def _offer(offer_id: str) -> dict[str, Any]:
     hit = _STORE.get(market.OFFER, offer_id)
     if hit is None:
         raise KeyError(f"no offer {offer_id}")
-    return hit["payload"]
+    return market.live_offer(hit["payload"])
 
 
 def route_km(offer: dict[str, Any]) -> float:
@@ -233,14 +235,102 @@ def pool(offer_id: str) -> dict[str, Any]:
     }
 
 
+def accepted_kg(offer: dict[str, Any]) -> int:
+    return offer.get("accepted_kg", offer.get("received_kg")) or 0
+
+
 def _delivery(offer: dict[str, Any]) -> dict[str, Any] | None:
     if offer["status"] != "delivered":
         return None
+    extra = ("arrived_kg", "accepted_kg", "short_kg", "disputed_kg", "disposition")
     return {
         "received_kg": offer["received_kg"],
         "rejected_kg": offer["rejected_kg"],
         "reason": offer.get("reason"),
+        **({k: offer.get(k) for k in extra} if "arrived_kg" in offer else {}),
     }
+
+
+def landed_cost(
+    price_mmk_kg: float | None,
+    bought_kg: int,
+    accepted_kg: int,
+    freight_mmk: tuple[float, float] | None,
+    quote: dict[str, Any] | None = None,
+    today: date | None = None,
+) -> dict[str, Any]:
+    day = (today or date.today()).isoformat()
+    status = "estimated" if freight_mmk else "missing"
+    if quote:
+        current = quote["valid_until"] >= day
+        status = "quoted" if current else "quote-expired"
+        if current:
+            freight_mmk = (quote["mmk"], quote["mmk"])
+    reason = None
+    if accepted_kg <= 0:
+        reason = "no accepted kg, so there is no cost per kg"
+    elif price_mmk_kg is None:
+        reason = "no price agreed or asked"
+    elif freight_mmk is None:
+        reason = "no freight cost known"
+    if reason or price_mmk_kg is None or freight_mmk is None:
+        return {"low": None, "high": None, "freight_status": status, "reason": reason}
+    low, high = (round((price_mmk_kg * bought_kg + f) / accepted_kg, 2) for f in freight_mmk)
+    return {"low": low, "high": high, "freight_status": status, "reason": None}
+
+
+def save_quote(buyer: str, offer_id: str, body: dict[str, Any]) -> dict[str, Any]:
+    mmk = body.get("mmk")
+    if isinstance(mmk, bool) or not isinstance(mmk, int) or not 0 <= mmk <= 10**10:
+        raise ValueError("mmk must be a whole amount in kyat")
+    haulier = str(body.get("haulier") or "").strip()[:80]
+    if not haulier:
+        raise ValueError("name the haulier who gave this quote")
+    until = market._day(body.get("valid_until"), "valid_until").isoformat()
+    with _STORE.transaction() as tx:
+        offer = tx.get(market.OFFER, offer_id)
+        if not offer:
+            raise KeyError("unknown offer")
+        if offer["buyer"] != buyer:
+            raise PermissionError("only the buyer on this offer can save its freight quote")
+        quote = {"mmk": mmk, "haulier": haulier, "valid_until": until, "at": now_iso()}
+        saved = {**offer, "freight_quote": quote}
+        tx.put(market.OFFER, offer_id, saved, market.URL)
+    return saved
+
+
+def decide_rejected(farmer: str, offer_id: str, decision: Any, note: Any) -> dict[str, Any]:
+    if decision not in DECISIONS:
+        raise ValueError(f"decision must be one of {', '.join(DECISIONS)}")
+    why = str(note or "").strip()[:200]
+    if not why:
+        raise ValueError("say what was checked before deciding")
+    with _STORE.transaction() as tx:
+        offer = tx.get(market.OFFER, offer_id)
+        if not offer:
+            raise KeyError("unknown offer")
+        if offer["farmer"] != farmer:
+            raise PermissionError("only the farmer decides what happens to rejected goods")
+        if offer["status"] != "delivered" or not offer["rejected_kg"]:
+            raise NotSelected("there are no rejected goods to decide on")
+        if done := offer.get("disposition"):
+            if done["decision"] != decision:
+                raise market.AllocationConflict("these goods were already decided")
+            return offer
+        kg = offer["rejected_kg"]
+        saved = {
+            **offer,
+            "disputed_kg": 0,
+            "decided_kg": kg,
+            "returned_kg": kg if decision == "return-to-stock" else 0,
+            "disposition": {"decision": decision, "kg": kg, "note": why, "at": now_iso()},
+        }
+        tx.put(market.OFFER, offer_id, saved, market.URL)
+        lot = tx.get(market.LISTING, offer["listing_id"])
+        if lot:
+            market._event(tx, decision, saved, kg, lot)
+    market.clear_cache()
+    return saved
 
 
 def trip(farmer: str, offer_id: str) -> dict[str, Any]:
@@ -285,39 +375,60 @@ def trip(farmer: str, offer_id: str) -> dict[str, Any]:
 
 
 def confirm_delivery(
-    buyer: str, offer_id: str, received_kg: Any, rejected_kg: Any, reason: str | None = None
+    buyer: str,
+    offer_id: str,
+    received_kg: Any,
+    rejected_kg: Any,
+    reason: str | None = None,
+    arrived_kg: Any = None,
 ) -> dict[str, Any]:
+    counted = arrived_kg is not None
     with _STORE.transaction() as tx:
         offer = tx.get(market.OFFER, offer_id)
         if not offer:
             raise KeyError("unknown offer")
         if offer["buyer"] != buyer:
             raise PermissionError("only the buyer on this offer can confirm its delivery")
-        if offer["status"] != "selected":
+        if market.live_offer(offer)["status"] not in market.HELD:
             raise NotSelected("a delivery can be confirmed only for a selected offer")
+        weights = (arrived_kg if counted else received_kg, rejected_kg)
         try:
-            got, bad = int(received_kg), int(rejected_kg)
+            got, bad = int(weights[0]), int(weights[1])
         except (TypeError, ValueError, OverflowError) as exc:
             raise ValueError("received_kg and rejected_kg must be whole numbers") from exc
         if any(
-            isinstance(v, bool) or (isinstance(v, float) and not v.is_integer())
-            for v in (received_kg, rejected_kg)
+            isinstance(v, bool) or (isinstance(v, float) and not v.is_integer()) for v in weights
         ):
             raise ValueError("weights must be whole kg")
-        if got < 0 or bad < 0 or got + bad > offer["qty_kg"]:
+        arrived = got if counted else got + bad
+        if got < 0 or bad < 0 or bad > arrived or arrived > offer["qty_kg"]:
             raise ValueError("delivery kg must be nonnegative and within the selected quantity")
+        why = (reason or "").strip()[:200] or None
+        if counted and bad and not why:
+            raise ValueError("give the reason for the rejected kg")
+        good = arrived - bad
+        seen = {"received_kg": good, "rejected_kg": bad, "reason": why}
+        if offer["status"] == "delivered":
+            if all(offer.get(k) == v for k, v in seen.items()) and (
+                offer.get("arrived_kg", arrived) == arrived
+            ):
+                return offer
+            raise market.AllocationConflict("this delivery is already recorded with other weights")
         record = {
             **offer,
+            **seen,
             "status": "delivered",
-            "received_kg": got,
-            "rejected_kg": bad,
-            "reason": (reason or "").strip()[:200] or None,
+            "arrived_kg": arrived,
+            "accepted_kg": good,
+            "short_kg": offer["qty_kg"] - arrived,
+            "disputed_kg": bad,
             "delivered_at": now_iso(),
         }
         lot = tx.get(market.LISTING, offer["listing_id"])
         if not lot:
             raise KeyError("unknown listing")
         tx.put(market.OFFER, offer_id, record, market.URL)
-        lot["outcome"] = "sold" if got > 0 or lot.get("outcome") == "sold" else "unsold"
+        lot["outcome"] = "sold" if good > 0 or lot.get("outcome") == "sold" else "unsold"
         tx.put(market.LISTING, lot["id"], lot, market.URL)
+        market._event(tx, "delivered", record, good, lot)
     return record

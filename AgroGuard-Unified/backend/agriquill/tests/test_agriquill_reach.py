@@ -39,6 +39,7 @@ def listing(kg: int, produce: str = "potato", town: str = "Hmawbi", at=HMAWBI) -
             "town": town,
             "lat": at[0],
             "lon": at[1],
+            "visible_to_buyers": True,
         },
     )
 

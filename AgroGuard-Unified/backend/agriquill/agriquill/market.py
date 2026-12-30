@@ -5,7 +5,8 @@ import math
 import time
 import uuid
 from collections import Counter
-from datetime import date, timedelta
+from collections.abc import Callable
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from . import baseline
@@ -16,6 +17,11 @@ from .store import RecordCache, RecordTransaction, connect, now_iso
 _STORE = RecordCache("contracts.sqlite")
 URL = "agriquill://market"
 LISTING, PREORDER, OFFER, BUYER = "listing", "preorder", "offer", "buyer"
+REQUEST, EVENT, PICKUP, RESERVE = "market_request", "stock_event", "pickup", "season_reserve"
+HELD = ("selected", "delivered")
+FORMS = ("paddy", "milled")
+CONSENT_DAYS, MAX_CONSENT_DAYS = 30, 180
+MAX_HOLD_HOURS = 24 * 14
 
 PRODUCE: dict[str, str] = {
     "rice": "rice",
@@ -114,6 +120,299 @@ class AllocationConflict(ValueError):
     pass
 
 
+def once(
+    tx: RecordTransaction,
+    actor: str,
+    request_id: Any,
+    details: dict[str, Any],
+    write: Callable[[], dict[str, Any]],
+) -> dict[str, Any]:
+    tag = str(request_id or "").strip()
+    if not tag:
+        return write()
+    if len(tag) > 80:
+        raise ValueError("request_id is up to 80 characters")
+    key = f"{actor}|{tag}"
+    seen = tx.get(REQUEST, key)
+    if seen:
+        if seen["details"] != details:
+            raise AllocationConflict("this request was already used with different details")
+        return seen["result"]
+    result = write()
+    tx.put(REQUEST, key, {"details": details, "result": result, "at": now_iso()}, URL)
+    return result
+
+
+def later_iso(hours: float) -> str:
+    return (datetime.fromisoformat(now_iso()) + timedelta(hours=hours)).isoformat(
+        timespec="seconds"
+    )
+
+
+def live_offer(offer: dict[str, Any]) -> dict[str, Any]:
+    until = offer.get("hold_until")
+    if offer["status"] == "selected" and until and until <= now_iso():
+        return {**offer, "status": "expired"}
+    return offer
+
+
+def held_kg(offer: dict[str, Any], side: str) -> int:
+    if live_offer(offer)["status"] not in HELD:
+        return 0
+    released = offer.get("returned_kg" if side == "listing_id" else "decided_kg") or 0
+    return _kg(offer) - released
+
+
+def _form(body: dict[str, Any], produce: str) -> str | None:
+    form = str(body.get("form") or "").strip().lower() or None
+    if form is None:
+        return None
+    if produce != "rice" or form not in FORMS:
+        raise ValueError("form must be paddy or milled, and only for rice")
+    return form
+
+
+def _spec(raw: Any) -> dict[str, Any]:
+    if raw in (None, {}):
+        return {}
+    if not isinstance(raw, dict) or set(raw) - {
+        "grade",
+        "max_moisture_pct",
+        "moisture_tolerance_pct",
+    }:
+        raise ValueError("spec takes grade, max_moisture_pct and moisture_tolerance_pct")
+    out: dict[str, Any] = {}
+    if grade := str(raw.get("grade") or "").strip()[:60]:
+        out["grade"] = grade
+    for field, top in (("max_moisture_pct", 40), ("moisture_tolerance_pct", 5)):
+        if raw.get(field) not in (None, ""):
+            out[field] = _number(raw[field], field, 0, top)
+    return out
+
+
+def _number(raw: Any, field: str, low: float, high: float) -> float:
+    try:
+        value = float(raw)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{field} must be a number") from exc
+    if not low <= value <= high:
+        raise ValueError(f"{field} must be between {low:g} and {high:g}")
+    return value
+
+
+def _consented(
+    row: dict[str, Any], by: str, share: bool, radius_km: Any = None, days: Any = None
+) -> dict[str, Any]:
+    log = list(row.get("consent_log") or [])
+    entry: dict[str, Any] = {"version": len(log) + 1, "share": share, "by": by, "at": now_iso()}
+    if share:
+        span = _number(CONSENT_DAYS if days is None else days, "days", 1, MAX_CONSENT_DAYS)
+        reach = None if radius_km is None else _number(radius_km, "radius_km", 1, 500)
+        entry |= {
+            "recipients": "signed-in buyers"
+            if reach is None
+            else "signed-in buyers within the radius",
+            "radius_km": reach,
+            "expires_at": later_iso(span * 24),
+        }
+    return {
+        **row,
+        "visible_to_buyers": share,
+        "consent": entry if share else None,
+        "consent_log": [*log, entry],
+    }
+
+
+def shared(row: dict[str, Any]) -> bool:
+    if not row.get("visible_to_buyers"):
+        return False
+    consent = row.get("consent")
+    if consent:
+        return consent["expires_at"] > now_iso()
+    return bool(row.get("demo"))
+
+
+def _own_listing(tx: RecordTransaction, farmer: str, listing_id: str) -> dict[str, Any]:
+    row = tx.get(LISTING, listing_id)
+    if not row:
+        raise KeyError("unknown listing")
+    if row["farmer"] != farmer:
+        raise PermissionError("that listing is not yours")
+    return row
+
+
+def set_consent(farmer: str, listing_id: str, body: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(body.get("share"), bool):
+        raise ValueError("share must be true or false")
+    with _STORE.transaction() as tx:
+        row = _own_listing(tx, farmer, listing_id)
+        if row.get("producer_id"):
+            from . import producers
+
+            record = tx.get(producers.PRODUCER, row["producer_id"])
+            if not record or not producers.can_act(farmer, record):
+                raise PermissionError("you cannot act for this farmer")
+        if not body["share"] and not row.get("visible_to_buyers"):
+            return row
+        row = _consented(row, farmer, body["share"], body.get("radius_km"), body.get("days"))
+        tx.put(LISTING, listing_id, row, URL)
+    clear_cache()
+    return row
+
+
+def record_inspection(actor: str, listing_id: str, body: dict[str, Any]) -> dict[str, Any]:
+    outcome = body.get("outcome")
+    if outcome not in ("accepted", "rejected"):
+        raise ValueError("outcome must be accepted or rejected")
+    evidence = str(body.get("evidence") or "").strip()[:200]
+    if not evidence:
+        raise ValueError("name the slip, photo or sample that supports this inspection")
+    on = _day(body.get("inspected_on"), "inspected_on")
+    if on > date.today():
+        raise ValueError("inspected_on is in the future")
+    days = int(_number(body.get("valid_days", 14), "valid_days", 1, 90))
+    moisture = body.get("moisture_pct")
+    entry = {
+        "outcome": outcome,
+        "grade": str(body.get("grade") or "").strip()[:60] or None,
+        "moisture_pct": None if moisture is None else _number(moisture, "moisture_pct", 5, 40),
+        "inspected_on": on.isoformat(),
+        "valid_until": (on + timedelta(days=days)).isoformat(),
+        "evidence": evidence,
+        "by": actor,
+        "at": now_iso(),
+    }
+    with _STORE.transaction() as tx:
+        row = tx.get(LISTING, listing_id)
+        if not row:
+            raise KeyError("unknown listing")
+        if row["farmer"] == actor:
+            raise PermissionError("the seller cannot inspect their own lot")
+        log = [*(row.get("inspection_log") or []), entry]
+        row = {**row, "inspection": entry, "inspection_log": log}
+        tx.put(LISTING, listing_id, row, URL)
+    return row
+
+
+def form_result(order: dict[str, Any], lot: dict[str, Any]) -> str:
+    want, have = order.get("form"), lot.get("form")
+    if not want or not have:
+        return "unknown"
+    return "pass" if want == have else "fail"
+
+
+def spec_check(order: dict[str, Any], lot: dict[str, Any]) -> list[dict[str, Any]]:
+    spec, rows = order.get("spec") or {}, []
+
+    def add(criterion: str, required: Any, actual: Any, result: str) -> None:
+        rows.append(
+            {"criterion": criterion, "required": required, "actual": actual, "result": result}
+        )
+
+    if order["produce"] == "rice":
+        add("form", order.get("form"), lot.get("form"), form_result(order, lot))
+    seen = lot.get("inspection") or {}
+    refused = seen.get("outcome") == "rejected"
+    current = seen.get("outcome") == "accepted" and seen["valid_until"] >= now_iso()[:10]
+    if grade := spec.get("grade"):
+        have = seen.get("grade") if current else None
+        result = "unknown" if have is None else "pass" if have == grade else "fail"
+        add("grade", grade, have, "fail" if refused else result)
+    if (top := spec.get("max_moisture_pct")) is not None:
+        have = seen.get("moisture_pct") if current else None
+        limit = top + spec.get("moisture_tolerance_pct", 0)
+        result = "unknown" if have is None else "pass" if have <= limit else "fail"
+        add("moisture", limit, have, "fail" if refused else result)
+    if spec and lot["ready_on"] > order["needed_by"]:
+        add("window", order["needed_by"], lot["ready_on"], "fail")
+    return rows
+
+
+def _unmet(order: dict[str, Any], lot: dict[str, Any]) -> list[str]:
+    neither = not order.get("form") and not lot.get("form")
+    return [
+        c["criterion"]
+        for c in spec_check(order, lot)
+        if c["result"] != "pass" and not (c["criterion"] == "form" and neither)
+    ]
+
+
+def _event(
+    tx: RecordTransaction, kind: str, offer: dict[str, Any], kg: int, lot: dict[str, Any]
+) -> None:
+    after = _kg(lot) - _committed(tx, lot["id"], "")[0]
+    row = {
+        "id": f"evt-{uuid.uuid4().hex[:12]}",
+        "seq": len([e for e in tx.items(EVENT) if e["listing_id"] == lot["id"]]) + 1,
+        "kind": kind,
+        "listing_id": lot["id"],
+        "offer_id": offer["id"],
+        "kg": kg,
+        "available_after_kg": after,
+        "at": now_iso(),
+    }
+    tx.put(EVENT, row["id"], row, URL)
+
+
+def stock_events(listing_id: str) -> list[dict[str, Any]]:
+    rows = [e for e in _STORE.items(EVENT) if e["listing_id"] == listing_id]
+    return sorted(rows, key=lambda e: e["seq"])
+
+
+def reconciliation() -> list[dict[str, Any]]:
+    rows = [x for x in listings() if x["needs_reconciliation"]]
+    every = offers()
+    return [
+        {
+            "listing_id": x["id"],
+            "qty_kg": x["qty_kg"],
+            "committed_kg": x["committed_kg"],
+            "over_kg": x["committed_kg"] - x["qty_kg"],
+            "offers": [
+                o["id"] for o in every if o["listing_id"] == x["id"] and o["status"] in HELD
+            ],
+        }
+        for x in rows
+    ]
+
+
+def cancel(actor: str, offer_id: str, reason: Any) -> dict[str, Any]:
+    why = str(reason or "").strip()[:200]
+    if not why:
+        raise ValueError("give a reason for the cancellation")
+    with _STORE.transaction() as tx:
+        offer = tx.get(OFFER, offer_id)
+        if not offer:
+            raise KeyError("unknown offer")
+        if actor not in (offer["buyer"], offer["farmer"]):
+            raise PermissionError("only the buyer or the farmer on this offer can cancel it")
+        if offer["status"] == "cancelled":
+            return offer
+        if offer["status"] == "delivered":
+            raise AllocationConflict("a delivered offer cannot be cancelled")
+        held = held_kg(offer, "listing_id")
+        saved = {
+            **offer,
+            "status": "cancelled",
+            "cancelled_at": now_iso(),
+            "cancelled_by": "buyer" if actor == offer["buyer"] else "farmer",
+            "cancel_reason": why,
+        }
+        tx.put(OFFER, offer_id, saved, URL)
+        lot = tx.get(LISTING, offer["listing_id"])
+        if lot and offer["status"] == "selected":
+            _event(tx, "cancelled", saved, held, lot)
+            if lot.get("visible_to_buyers"):
+                tx.put(LISTING, lot["id"], _consented(lot, "sale cancelled", False), URL)
+        if pickup := tx.get(PICKUP, offer_id):
+            tx.put(PICKUP, offer_id, {**pickup, "cancelled_at": now_iso()}, URL)
+        for row in tx.items(RESERVE):
+            if row.get("offer_id") == offer_id:
+                tx.put(RESERVE, row["id"], {**row, "status": "cancelled"}, URL)
+    clear_cache()
+    return saved
+
+
 def _kg(body: dict[str, Any]) -> int:
     value = body.get("qty_kg")
     if isinstance(value, bool) or (isinstance(value, float) and not value.is_integer()):
@@ -183,6 +482,8 @@ def _listing_record(farmer: str, body: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("area_ha must be a positive number")
     ask = body.get("ask_mmk_kg")
     ready = _day(body.get("ready_on"), "ready_on").isoformat()
+    demo = bool(body.get("demo", False))
+    share = bool(body.get("visible_to_buyers", demo))
     record = {
         "id": f"lst-{uuid.uuid4().hex[:12]}",
         "farmer": farmer,
@@ -198,12 +499,22 @@ def _listing_record(farmer: str, body: dict[str, Any]) -> dict[str, Any]:
         "lat": lat,
         "lon": lon,
         "ask_mmk_kg": int(ask) if ask not in (None, "") else None,
-        "visible_to_buyers": bool(body.get("visible_to_buyers", True)),
+        "form": _form(body, produce),
+        "source_lot": _source_lot(body.get("lot")),
+        "visible_to_buyers": share,
         "outcome": None,
-        "demo": bool(body.get("demo", False)),
+        "demo": demo,
         "created_at": now_iso(),
     }
     return record
+
+
+def _source_lot(raw: Any) -> str | None:
+    if not raw:
+        return None
+    if not isinstance(raw, dict) or not raw.get("farm_id") or not raw.get("lot_id"):
+        raise ValueError("lot needs farm_id and lot_id")
+    return f"{raw['farm_id']}|{raw['lot_id']}"
 
 
 def post_listing(farmer: str, body: dict[str, Any]) -> dict[str, Any]:
@@ -222,16 +533,16 @@ def post_listing(farmer: str, body: dict[str, Any]) -> dict[str, Any]:
 def _write_listing(
     tx: RecordTransaction, record: dict[str, Any], *, reuse: bool = False
 ) -> dict[str, Any]:
-    fields = ("farmer", "producer_id", "produce", "ready_on", "town")
+    fields = ("farmer", "producer_id", "produce", "ready_on", "town", "form", "source_lot")
     matches = [
         row
         for row in tx.items(LISTING)
-        if row["demo"] == record["demo"] and all(row[k] == record[k] for k in fields)
+        if row["demo"] == record["demo"] and all(row.get(k) == record[k] for k in fields)
     ]
     if len(matches) > 1:
         raise AllocationConflict("duplicate listings need reconciliation")
-    if matches:
-        existing = matches[0]
+    existing = matches[0] if matches else None
+    if existing:
         used = _committed(tx, existing["id"], "")[0]
         if used > existing["qty_kg"]:
             raise AllocationConflict("overallocated lot needs reconciliation")
@@ -242,6 +553,16 @@ def _write_listing(
         record.update(
             id=existing["id"], outcome=existing["outcome"], created_at=existing["created_at"]
         )
+        kept = ("consent", "consent_log", "inspection", "inspection_log")
+        record.update({k: existing[k] for k in kept if k in existing})
+    if record["source_lot"]:
+        from . import lots
+
+        lots.check_listing(tx, record)
+    if not record["demo"]:
+        share = record["visible_to_buyers"]
+        if share or record.get("consent"):
+            record.update(_consented(record, record["farmer"], share))
     tx.put(LISTING, record["id"], record, URL)
     return record
 
@@ -271,6 +592,8 @@ def _preorder_record(buyer: str, buyer_kind: str, body: dict[str, Any]) -> dict[
         "lat": lat,
         "lon": lon,
         "price_offer_mmk_kg": int(offer) if offer not in (None, "") else None,
+        "form": _form(body, produce),
+        "spec": _spec(body.get("spec")),
         "target_listing_ids": list(body.get("target_listing_ids") or []),
         "status": "open",
         "demo": bool(body.get("demo", False)),
@@ -300,12 +623,11 @@ def _committed(tx: RecordTransaction, listing_id: str, preorder_id: str) -> tupl
         if not key:
             return 0
         rows = tx.conn.execute(
-            f"SELECT json_extract(payload,'$.qty_kg') FROM records WHERE source='offer' "
-            f"AND json_extract(payload,'$.{field}')=? "
-            "AND json_extract(payload,'$.status') IN ('selected','delivered')",
+            f"SELECT payload FROM records WHERE source='offer' "
+            f"AND json_extract(payload,'$.{field}')=?",
             (key,),
         )
-        return sum(_kg({"qty_kg": row[0]}) for row in rows)
+        return sum(held_kg(json.loads(row[0]), field) for row in rows)
 
     return total("listing_id", listing_id), total("preorder_id", preorder_id)
 
@@ -316,8 +638,8 @@ def _balances(source: str) -> list[dict[str, Any]]:
         rows = tx.items(source)
         used: Counter[str] = Counter()
         for offer in tx.items(OFFER):
-            if offer["status"] in ("selected", "delivered"):
-                used[offer[key]] += _kg(offer)
+            if held := held_kg(offer, key):
+                used[offer[key]] += held
         seasons = {s["id"]: s for s in tx.items("season_order")} if source == PREORDER else {}
     seasonal_use: Counter[str] = Counter()
     for row in rows:
@@ -343,7 +665,7 @@ def listings() -> list[dict[str, Any]]:
 
 
 def buyer_listings() -> list[dict[str, Any]]:
-    return [row for row in listings() if row.get("visible_to_buyers", True)]
+    return [row for row in listings() if shared(row)]
 
 
 def preorders() -> list[dict[str, Any]]:
@@ -351,7 +673,7 @@ def preorders() -> list[dict[str, Any]]:
 
 
 def offers() -> list[dict[str, Any]]:
-    return _STORE.items(OFFER)
+    return [live_offer(o) for o in _STORE.items(OFFER)]
 
 
 def get_preorder(preorder_id: str) -> dict[str, Any]:
@@ -397,7 +719,15 @@ def apply(farmer: str, preorder_id: str, body: dict[str, Any]) -> dict[str, Any]
         if not order:
             raise KeyError("unknown pre-order")
         listing = tx.get(LISTING, str(body.get("listing_id") or ""))
-        return _write_offer(tx, farmer, order, listing, _kg(body))
+        kg = _kg(body)
+        details = {"preorder": preorder_id, "listing": listing and listing["id"], "kg": kg}
+        return once(
+            tx,
+            farmer,
+            body.get("request_id"),
+            details,
+            lambda: _write_offer(tx, farmer, order, listing, kg),
+        )
 
 
 def _write_offer(
@@ -415,6 +745,11 @@ def _write_offer(
         raise PermissionError("this order was sent to other farms")
     if listing["produce"] != order["produce"]:
         raise ValueError("produce must match the pre-order")
+    if "form" in _unmet(order, listing):
+        raise ValueError(
+            f"rice form must match: the order asks for {order.get('form') or 'an unstated form'}, "
+            f"this lot is {listing.get('form') or 'an unstated form'}"
+        )
     if kg > min(order["qty_kg"], listing["qty_kg"]):
         raise AllocationConflict("offer exceeds the listing or order quantity")
     record = {
@@ -440,6 +775,8 @@ def _check_selection(
         raise AllocationConflict("listing no longer matches the order")
     if order["target_listing_ids"] and lot["id"] not in order["target_listing_ids"]:
         raise AllocationConflict("listing is outside the order")
+    if unmet := _unmet(order, lot):
+        raise AllocationConflict(f"the lot does not meet the order: {', '.join(unmet)}")
     kg = _kg(offer)
     sold, filled = _committed(tx, lot["id"], order["id"])
     if sold + kg > _kg(lot) or filled + kg > _kg(order):
@@ -451,9 +788,7 @@ def _check_selection(
         season = tx.get("season_order", season_id)
         ids = {p["id"] for p in tx.items(PREORDER) if p.get("season_order_id") == season_id}
         committed = sum(
-            _kg(o)
-            for o in tx.items(OFFER)
-            if o["preorder_id"] in ids and o["status"] in ("selected", "delivered")
+            held_kg(o, "preorder_id") for o in tx.items(OFFER) if o["preorder_id"] in ids
         )
         if not season or season["status"] != "open" or committed + kg > season["total_kg"]:
             raise AllocationConflict("not enough seasonal demand left")
@@ -474,7 +809,7 @@ def candidate_snapshot(
             "AND json_extract(payload,'$.preorder_id')=?",
             (preorder_id,),
         ):
-            offer = json.loads(payload)
+            offer = live_offer(json.loads(payload))
             if offer["buyer"] != buyer:
                 continue
             lot = tx.get(LISTING, offer["listing_id"])
@@ -488,7 +823,16 @@ def candidate_snapshot(
         return order, rows
 
 
-def select(buyer: str, preorder_id: str, offer_id: str) -> dict[str, Any]:
+def agreed_price(lot: dict[str, Any], order: dict[str, Any]) -> tuple[int | None, str | None]:
+    if lot.get("ask_mmk_kg"):
+        return lot["ask_mmk_kg"], "ask"
+    if order.get("price_offer_mmk_kg"):
+        return order["price_offer_mmk_kg"], "offer"
+    return None, None
+
+
+def select(buyer: str, preorder_id: str, offer_id: str, hold_hours: Any = None) -> dict[str, Any]:
+    hold = None if hold_hours is None else _number(hold_hours, "hold_hours", 1, MAX_HOLD_HOURS)
     with _STORE.transaction() as tx:
         order = tx.get(PREORDER, preorder_id)
         if not order:
@@ -500,11 +844,24 @@ def select(buyer: str, preorder_id: str, offer_id: str) -> dict[str, Any]:
             raise KeyError("no such offer on this pre-order")
         if offer["status"] == "delivered":
             raise ValueError("a delivered offer cannot be selected again")
+        if live_offer(offer)["status"] == "expired":
+            raise AllocationConflict("this hold expired. Ask the farmer to offer again")
         if offer["status"] == "selected":
             return offer
-        _check_selection(tx, order, offer, tx.get(LISTING, offer["listing_id"]))
-        saved = {**offer, "status": "selected", "selected_at": now_iso()}
+        lot = tx.get(LISTING, offer["listing_id"])
+        _check_selection(tx, order, offer, lot)
+        price, basis = agreed_price(lot, order)
+        saved = {
+            **offer,
+            "status": "selected",
+            "selected_at": now_iso(),
+            "agreed_mmk_kg": price,
+            "agreed_basis": basis,
+        }
+        if hold is not None:
+            saved["hold_until"] = later_iso(hold)
         tx.put(OFFER, offer_id, saved, URL)
+        _event(tx, "selected", saved, _kg(saved), lot)
     clear_cache()
     return saved
 

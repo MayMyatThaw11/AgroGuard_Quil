@@ -213,7 +213,7 @@ def test_delivery_sets_listing_outcome_and_closes_offer() -> None:
     lst = next(x for x in market.listings() if x["id"] == a["listing_id"])
     assert lst["outcome"] == "sold"
     seen = haul.trip("ag:1", a["id"])["delivery"]
-    assert seen == {"received_kg": 380, "rejected_kg": 20, "reason": "bruised"}
+    assert (seen["received_kg"], seen["rejected_kg"], seen["reason"]) == (380, 20, "bruised")
 
 
 def test_delivery_rejects_bad_weights_and_unselected() -> None:

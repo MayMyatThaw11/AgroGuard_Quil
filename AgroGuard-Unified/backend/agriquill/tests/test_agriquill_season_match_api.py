@@ -197,6 +197,7 @@ def test_supply_search_is_for_buyers_and_hides_points_and_owners() -> None:
             "lat": 17.1,
             "lon": 96.05,
             "ask_mmk_kg": 1500,
+            "visible_to_buyers": True,
         },
         headers=FARMER,
     )

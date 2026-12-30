@@ -5,9 +5,22 @@ from typing import Any
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 
-from . import cropvalue, cues, haul, market, market_signals, producers, reach, season_match, supply
+from . import (
+    cropvalue,
+    cues,
+    haul,
+    lots,
+    market,
+    market_signals,
+    producers,
+    reach,
+    season_match,
+    settlement,
+    supply,
+)
 from .config import get_settings
 from .data import regions
+from .store import RecordConflict
 
 
 def require_market() -> None:
@@ -16,6 +29,7 @@ def require_market() -> None:
 
 
 _BODY = Body(...)
+_OPTIONAL_BODY = Body(None)
 public = APIRouter(prefix="/market")
 
 
@@ -40,12 +54,28 @@ def _buyer(caller: Any) -> tuple[str, str]:
     return account_of(caller), caller.buyer_kind or "bulk"
 
 
+def _may_use_farm(caller: Any, farm_id: str) -> None:
+    allowed = "manager" in caller.roles if caller.farms is None else farm_id in caller.farms
+    if not allowed:
+        raise HTTPException(status_code=403, detail="that farm is not assigned to this account")
+
+
+def _from_profile(farmer: str, body: dict[str, Any]) -> dict[str, Any]:
+    producer_id = body.get("producer_id")
+    if not producer_id:
+        return body
+    record = producers.require_act(farmer, str(producer_id))
+    if record["crops"] and body.get("produce") not in {c["produce"] for c in record["crops"]}:
+        raise ValueError("this farm profile does not grow that crop")
+    return {**body, "lat": record["lat"], "lon": record["lon"]}
+
+
 def _run(fn: Callable[..., Any], *args: Any) -> Any:
     try:
         return fn(*args)
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
-    except (haul.NotSelected, market.AllocationConflict) as exc:
+    except (haul.NotSelected, market.AllocationConflict, RecordConflict) as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except producers.PlanLimit as exc:
         raise HTTPException(status_code=402, detail=str(exc)) from exc
@@ -59,6 +89,10 @@ def _run(fn: Callable[..., Any], *args: Any) -> Any:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+def _settled(actor: str, offer: dict[str, Any]) -> dict[str, Any] | None:
+    return settlement.statement(actor, offer["id"]) if offer["status"] == "delivered" else None
+
+
 def _mine(farmer: str) -> list[dict[str, Any]]:
     out = []
     for offer in market.offers():
@@ -67,6 +101,7 @@ def _mine(farmer: str) -> list[dict[str, Any]]:
         order = market.get_preorder(offer["preorder_id"])
         row = {
             **offer,
+            "settlement": _settled(farmer, offer),
             "produce": order["produce"],
             "buyer_name": order.get("buyer_name"),
             "buyer_kind": order["buyer_kind"],
@@ -93,8 +128,10 @@ def _candidates(buyer: str, preorder_id: str) -> list[dict[str, Any]]:
             "ready_on": listing["ready_on"] if listing else None,
             "farm_town": listing["town"] if listing else None,
             "pickup": haul.pickup_for(offer["id"]),
+            "settlement": _settled(buyer, offer),
         }
         if listing:
+            row["checks"] = market.spec_check(order, listing)
             pid = listing.get("producer_id")
             row["reliability"] = season_match.farmer_reliability(pid) if pid else None
             exact = offer["status"] in ("selected", "delivered")
@@ -120,7 +157,15 @@ def _transport(
     )
     price = listing.get("ask_mmk_kg") or order.get("price_offer_mmk_kg")
     best = options[0]
+    accepted = haul.accepted_kg(offer) if offer["status"] == "delivered" else offer["qty_kg"]
     return {
+        "landed": haul.landed_cost(
+            offer.get("agreed_mmk_kg", price),
+            accepted,
+            accepted,
+            (best["low_mmk"], best["high_mmk"]),
+            offer.get("freight_quote"),
+        ),
         "transport": options,
         "landed_basis": None if price is None else "ask" if listing.get("ask_mmk_kg") else "offer",
         "landed_low": None if price is None else price + best["low_per_kg"],
@@ -186,13 +231,39 @@ def build(caller_dep: Any, reader_dep: Any) -> APIRouter:
         body: dict[str, Any] = _BODY, caller: Any = caller_dep
     ) -> dict[str, Any]:
         farmer = _farmer(caller)
-        listing = _run(market.post_listing, farmer, {**body, "farmer_name": caller.name})
+        body = _run(_from_profile, farmer, body)
+        if isinstance(body.get("lot"), dict):
+            _may_use_farm(caller, str(body["lot"].get("farm_id")))
+        listing = _run(
+            market.post_listing, farmer, {**body, "farmer_name": caller.name, "demo": False}
+        )
         check = None
         if listing.get("producer_id"):
             record = producers.get(listing["producer_id"])
             expected = market_signals.expected_kg(record, listing["produce"])
             check = market_signals.gap(listing["qty_kg"], expected.get("kg"))
         return {**listing, "check": check}
+
+    @r.post("/listings/{listing_id}/consent")
+    def listing_consent(
+        listing_id: str, body: dict[str, Any] = _BODY, caller: Any = caller_dep
+    ) -> dict[str, Any]:
+        return _run(market.set_consent, _farmer(caller), listing_id, body)
+
+    @r.post("/listings/{listing_id}/inspection")
+    def listing_inspection(
+        listing_id: str, body: dict[str, Any] = _BODY, caller: Any = caller_dep
+    ) -> dict[str, Any]:
+        if "manager" not in caller.roles:
+            raise HTTPException(status_code=403, detail="only a farm manager can record this")
+        return _run(market.record_inspection, account_of(caller), listing_id, body)
+
+    @r.post("/lots/derive", status_code=201)
+    def derive_lots(body: dict[str, Any] = _BODY, caller: Any = caller_dep) -> dict[str, Any]:
+        _farmer(caller)
+        farm_id = str(body.get("farm_id") or "")
+        _may_use_farm(caller, farm_id)
+        return _run(lots.derive, farm_id, body, caller.name or account_of(caller))
 
     @r.get("/cues")
     def producer_cues(
@@ -215,11 +286,12 @@ def build(caller_dep: Any, reader_dep: Any) -> APIRouter:
         kg: int | None = Query(None, ge=1),
         budget: float | None = Query(None, gt=0),
         by: str | None = Query(None, max_length=10),
+        form: str | None = Query(None, pattern="^(paddy|milled)$"),
         caller: Any = caller_dep,
     ) -> dict[str, Any]:
         _buyer(caller)
         by_date = _run(market._day, by, "by") if by else None
-        return _run(supply.supply, produce, lat, lon, radius_km, kg, budget, by_date)
+        return _run(supply.supply, produce, lat, lon, radius_km, kg, budget, by_date, None, form)
 
     @r.post("/saved-searches", status_code=201)
     async def save_search(body: dict[str, Any] = _BODY, caller: Any = caller_dep) -> dict[str, Any]:
@@ -284,9 +356,14 @@ def build(caller_dep: Any, reader_dep: Any) -> APIRouter:
         return _run(_candidates, buyer, preorder_id)
 
     @r.post("/preorders/{preorder_id}/offers/{offer_id}/select")
-    async def select(preorder_id: str, offer_id: str, caller: Any = caller_dep) -> dict[str, Any]:
+    async def select(
+        preorder_id: str,
+        offer_id: str,
+        body: dict[str, Any] | None = _OPTIONAL_BODY,
+        caller: Any = caller_dep,
+    ) -> dict[str, Any]:
         buyer, _ = _buyer(caller)
-        return _run(market.select, buyer, preorder_id, offer_id)
+        return _run(market.select, buyer, preorder_id, offer_id, (body or {}).get("hold_hours"))
 
     @r.get("/offers/mine")
     def mine(caller: Any = caller_dep) -> list[dict[str, Any]]:
@@ -324,6 +401,7 @@ def build(caller_dep: Any, reader_dep: Any) -> APIRouter:
             str(body.get("producer_id") or ""),
             order_id,
             body.get("kg"),
+            body.get("request_id"),
         )
 
     @r.post("/offers/{offer_id}/paid")
@@ -354,7 +432,39 @@ def build(caller_dep: Any, reader_dep: Any) -> APIRouter:
             body.get("received_kg"),
             body.get("rejected_kg", 0),
             body.get("reason"),
+            body.get("arrived_kg"),
         )
+
+    @r.post("/offers/{offer_id}/rejected")
+    def decide_rejected(
+        offer_id: str, body: dict[str, Any] = _BODY, caller: Any = caller_dep
+    ) -> dict[str, Any]:
+        return _run(
+            haul.decide_rejected, _farmer(caller), offer_id, body.get("decision"), body.get("note")
+        )
+
+    @r.post("/offers/{offer_id}/cancel")
+    def cancel_offer(
+        offer_id: str, body: dict[str, Any] = _BODY, caller: Any = caller_dep
+    ) -> dict[str, Any]:
+        return _run(market.cancel, account_of(caller), offer_id, body.get("reason"))
+
+    @r.post("/offers/{offer_id}/freight-quote")
+    def freight_quote(
+        offer_id: str, body: dict[str, Any] = _BODY, caller: Any = caller_dep
+    ) -> dict[str, Any]:
+        buyer, _ = _buyer(caller)
+        return _run(haul.save_quote, buyer, offer_id, body)
+
+    @r.get("/offers/{offer_id}/settlement")
+    def offer_statement(offer_id: str, caller: Any = caller_dep) -> dict[str, Any]:
+        return _run(settlement.statement, account_of(caller), offer_id)
+
+    @r.post("/offers/{offer_id}/settlement")
+    def record_settlement(
+        offer_id: str, body: dict[str, Any] = _BODY, caller: Any = caller_dep
+    ) -> dict[str, Any]:
+        return _run(settlement.record, account_of(caller), offer_id, body)
 
     @r.post("/offers/{offer_id}/pickup", status_code=201)
     async def pickup(offer_id: str, caller: Any = caller_dep) -> dict[str, Any]:

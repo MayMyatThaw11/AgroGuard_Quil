@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -9,6 +10,7 @@ from .ledger import get_ledger
 from .store import (
     RecordCache,
     RecordConflict,
+    RecordTransaction,
     correct_record,
     editable,
     live_row,
@@ -20,6 +22,9 @@ _STORE = RecordCache("contracts.sqlite")
 STORE_MAX_MOISTURE_PCT = 14.0  # dry-to target, BUILD_PLAN B-AG-15
 MASS_TOLERANCE = 0.10  # TO VERIFY with the ICS
 PAW_SAN_HIGH_T_HA = 3.37  # BUILD_PLAN B-TR-5 farm range 2.6-3.37 t/ha, TO VERIFY
+LOT_ID = r"[A-Za-z0-9][A-Za-z0-9_-]{0,40}"
+MASS_ROUNDING_KG = 0.5
+FORMS = ("paddy", "milled")
 EDITABLE = ("parcels", "harvested_on", "mass_kg", "certifier")
 
 
@@ -29,6 +34,141 @@ class LotConflict(RecordConflict):
 
 def _key(farm_id: str, lot_id: str) -> str:
     return f"{farm_id}|{lot_id}"
+
+
+def balance(lot: Mapping[str, Any]) -> dict[str, float]:
+    moved = sum(m["kg"] for m in lot.get("moved") or [])
+    listed = sum((lot.get("listed") or {}).values())
+    return {
+        "mass_kg": lot["mass_kg"],
+        "moved_kg": moved,
+        "listed_kg": listed,
+        "free_kg": round(lot["mass_kg"] - moved - listed, 1),
+    }
+
+
+def _unused(lot: Mapping[str, Any]) -> None:
+    held = balance(lot)
+    if held["moved_kg"] or held["listed_kg"]:
+        raise LotConflict(f"lot {lot['id']} is already split, combined or listed for sale")
+
+
+def _covers(lot: dict[str, Any]) -> dict[str, Any]:
+    if balance(lot)["free_kg"] < 0:
+        raise LotConflict(f"lot {lot['id']} cannot weigh less than what already left it")
+    return lot
+
+
+def release_problem(lot: Mapping[str, Any]) -> str | None:
+    if lot.get("voided_at"):
+        return "the lot was voided"
+    if lot.get("moisture") or (lot.get("mill") or {}).get("moisture_pct") is not None:
+        return None
+    return "moisture was not measured"
+
+
+def check_listing(tx: RecordTransaction, listing: Mapping[str, Any]) -> None:
+    lot = tx.get("lot", listing["source_lot"])
+    if not lot:
+        raise KeyError("unknown lot")
+    if problem := release_problem(lot):
+        raise ValueError(f"this lot cannot be sold yet: {problem}")
+    if lot.get("form") and lot["form"] != listing["form"]:
+        raise ValueError(f"this lot is {lot['form']} rice")
+    listed = {**(lot.get("listed") or {}), listing["id"]: listing["qty_kg"]}
+    if balance({**lot, "listed": listed})["free_kg"] < 0:
+        from .market import AllocationConflict
+
+        raise AllocationConflict("that is more than this lot has left")
+    tx.put("lot", listing["source_lot"], {**lot, "listed": listed}, "agriquill:lot/listed")
+
+
+def _taken(
+    tx: RecordTransaction, farm_id: str, parents: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    rows = []
+    for part in parents:
+        lot = tx.get("lot", _key(farm_id, str(part.get("lot"))))
+        if not lot:
+            raise KeyError(str(part.get("lot")))
+        live_row(lot, lot["id"])
+        rows.append(lot)
+    if not rows or len({x["id"] for x in rows}) != len(rows):
+        raise ValueError("name each source lot once")
+    return rows
+
+
+def _kg(raw: Any, field: str, low: float = 0.1) -> float:
+    if isinstance(raw, bool) or not isinstance(raw, int | float) or not low <= raw <= 10_000_000:
+        raise ValueError(f"{field} must be a weight in kg")
+    return float(raw)
+
+
+def derive(farm_id: str, body: dict[str, Any], by: str) -> dict[str, Any]:
+    parents, children = list(body.get("parents") or []), list(body.get("children") or [])
+    loss = _kg(body.get("loss_kg") or 0, "loss_kg", 0)
+    why = str(body.get("loss_reason") or "").strip()[:200] or None
+    if loss and not why:
+        raise ValueError("give the reason for the lost kg")
+    taken = [_kg(p.get("kg"), "source kg") for p in parents]
+    made = [_kg(c.get("mass_kg"), "lot mass_kg") for c in children]
+    if not made or abs(sum(taken) - sum(made) - loss) > MASS_ROUNDING_KG:
+        raise ValueError("source kg must add up to the new lots plus the loss")
+    ids = [str(c.get("id") or "") for c in children]
+    if any(not re.fullmatch(LOT_ID, i) for i in ids) or len(set(ids)) != len(ids):
+        raise ValueError("each new lot needs its own short id")
+
+    from .market import once
+
+    def write() -> dict[str, Any]:
+        rows = _taken(tx, farm_id, parents)
+        forms, bodies = {x.get("form") for x in rows}, {x.get("certifier") for x in rows}
+        if len(forms) > 1:
+            raise ValueError("paddy and milled rice cannot be combined")
+        if len(bodies) > 1:
+            raise LotConflict("these lots have different certification bodies")
+        source = forms.pop()
+        moved_to = {"to": ids, "loss_kg": loss, "loss_reason": why, "by": by, "at": now_iso()}
+        for lot, part_kg in zip(rows, taken, strict=True):
+            lot["moved"] = [*(lot.get("moved") or []), {**moved_to, "kg": part_kg}]
+            _covers(lot)
+            tx.put("lot", _key(farm_id, lot["id"]), lot, f"agriquill:lot/{farm_id}")
+        out = []
+        for child, kg in zip(children, made, strict=True):
+            key, form = _key(farm_id, child["id"]), child.get("form") or source
+            if tx.get("lot", key):
+                raise LotConflict(f"lot {child['id']} is already recorded")
+            if form not in (None, *FORMS):
+                raise ValueError("form must be paddy or milled")
+            if source == "milled" and form == "paddy":
+                raise ValueError("milled rice cannot become paddy again")
+            same = len(rows) == 1 and form == source
+            new = {
+                "id": child["id"],
+                "farm_id": farm_id,
+                "parcels": sorted({p for x in rows for p in x["parcels"]}),
+                "harvested_on": max(x["harvested_on"] for x in rows),
+                "mass_kg": kg,
+                "certifier": rows[0].get("certifier"),
+                "form": form,
+                "moisture": rows[0]["moisture"] if same else [],
+                "mill": rows[0].get("mill") if same else None,
+                "parents": [{"lot": x["id"], "kg": k} for x, k in zip(rows, taken, strict=True)],
+                "estimate": {"kg": None, "reason": "made from recorded lots"},
+                "recorded_by": by,
+                "recorded_at": now_iso(),
+            }
+            tx.put("lot", key, new, f"agriquill:lot/{farm_id}")
+            out.append(with_flags(new))
+        return {"farm_id": farm_id, "lots": out, "loss_kg": loss, "loss_reason": why}
+
+    details = {"parents": parents, "children": children, "loss_kg": loss, "loss_reason": why}
+    with _STORE.transaction() as tx:
+        result = once(tx, f"lot:{farm_id}", body.get("request_id"), details, write)
+    get_ledger(get_settings().ledger_path).append(
+        "lot_derived", {"farm_id": farm_id, "by": by, **details}
+    )
+    return result
 
 
 def _save(
@@ -103,15 +243,17 @@ def record(farm_id: str, lot: dict[str, Any], by: str) -> dict[str, Any]:
                 f"lot {lot['id']} is already certified by {old['certifier']}; one lot has one "
                 "certification body"
             )
-        return {
-            **(old or {"moisture": [], "mill": None}),
-            **lot,
-            "certifier": lot.get("certifier") or (old or {}).get("certifier"),
-            "farm_id": farm_id,
-            "recorded_by": by,
-            "recorded_at": now_iso(),
-            "estimate": estimate,
-        }
+        return _covers(
+            {
+                **(old or {"moisture": [], "mill": None}),
+                **lot,
+                "certifier": lot.get("certifier") or (old or {}).get("certifier"),
+                "farm_id": farm_id,
+                "recorded_by": by,
+                "recorded_at": now_iso(),
+                "estimate": estimate,
+            }
+        )
 
     out = _save(
         farm_id, lot["id"], merge, "harvest", {"parcels": lot["parcels"], "mass_kg": lot["mass_kg"]}
@@ -154,6 +296,8 @@ def correct(
 
     def fix(old: dict[str, Any]) -> dict[str, Any]:
         out = {**old, **check({**old, **changes})}
+        if out["mass_kg"] != old["mass_kg"]:
+            _unused(old)
         return {**out, "estimate": estimate} if estimate else out
 
     row = correct_record(_STORE, "lot", _key(farm_id, lot_id), farm_id, lot_id, fix, reason, by)
@@ -162,7 +306,7 @@ def correct(
 
 def void(farm_id: str, lot_id: str, reason: str, by: str) -> dict[str, Any]:
     return with_flags(
-        void_record(_STORE, "lot", _key(farm_id, lot_id), farm_id, lot_id, reason, by)
+        void_record(_STORE, "lot", _key(farm_id, lot_id), farm_id, lot_id, reason, by, _unused)
     )
 
 
@@ -184,7 +328,13 @@ def with_flags(lot: dict[str, Any]) -> dict[str, Any]:
         top = mill.get("buyer_max_moisture_pct")
         if top is not None and mill.get("moisture_pct") is not None and mill["moisture_pct"] > top:
             flags.append(f"moisture {mill['moisture_pct']} % is over the buyer's {top} %")
-    return {**lot, "flags": flags, "moisture_now": last["moisture_pct"] if last else None}
+    return {
+        **lot,
+        "flags": flags,
+        "moisture_now": last["moisture_pct"] if last else None,
+        "balance": balance(lot),
+        "release_problem": release_problem(lot),
+    }
 
 
 def drying_order(
@@ -229,6 +379,7 @@ def farm_lots(farm_id: str, include_voided: bool = False) -> dict[str, Any]:
     return {
         "farm_id": farm_id,
         "lots": sorted(rows, key=lambda lot: lot["harvested_on"], reverse=True),
+        "harvest_mass_kg": sum(lot["mass_kg"] for lot in standing if not lot.get("parents")),
         "drying_order": drying_order(standing, rain),
         "store_max_moisture_pct": STORE_MAX_MOISTURE_PCT,
     }

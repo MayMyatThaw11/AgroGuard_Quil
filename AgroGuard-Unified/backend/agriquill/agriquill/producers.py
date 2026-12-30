@@ -125,28 +125,36 @@ def all_profiles() -> list[dict[str, Any]]:
     return _STORE.items(PRODUCER)
 
 
-def managed_area(account: str) -> float:
+def _managed_area_from(records: list[dict[str, Any]], account: str) -> float:
     return sum(
         total_area(r)
-        for r in all_profiles()
+        for r in records
         if r["manager"] == account and not r["manager_revoked"]
     )
+
+
+def managed_area(account: str) -> float:
+    return _managed_area_from(all_profiles(), account)
 
 
 def plan_usage(account: str) -> dict[str, Any]:
     return {"ha_used": round(managed_area(account), 2), "ha_limit": entitlements.ha_limit(account)}
 
 
-def _check_plan(manager: str | None, added_ha: float) -> None:
-    if manager is None or added_ha <= 0:
-        return
-    limit = entitlements.ha_limit(manager)
-    used = managed_area(manager)
-    if limit is not None and used + added_ha > limit:
+def _enforce_plan_limit(
+    limit: int | None, used: float, added_ha: float
+) -> None:
+    if limit is not None and added_ha > 0 and used + added_ha > limit:
         raise PlanLimit(
             f"Your plan covers {limit} ha. You manage {used:.0f} ha; "
             f"this farm adds {added_ha:.0f} ha."
         )
+
+
+def _check_plan(manager: str | None, added_ha: float) -> None:
+    if manager is None or added_ha <= 0:
+        return
+    _enforce_plan_limit(entitlements.ha_limit(manager), managed_area(manager), added_ha)
 
 
 def get(producer_id: str) -> dict[str, Any]:
@@ -249,14 +257,27 @@ def _change(producer_id: str, fn: Any) -> dict[str, Any]:
     return record
 
 
-def _check_managed_growth(old: dict[str, Any], new: dict[str, Any]) -> None:
-    if not old["manager_revoked"]:
-        _check_plan(old["manager"], total_area(new) - total_area(old))
+def _change_with_plan(
+    account: str, producer_id: str, fn: Any
+) -> dict[str, Any]:
+    current = require_act(account, producer_id)
+    manager = current["manager"] if not current["manager_revoked"] else None
+    limit = entitlements.ha_limit(manager) if manager is not None else None
+    with _STORE.transaction() as tx:
+        old = tx.get(PRODUCER, producer_id)
+        if old is None:
+            raise KeyError(f"no producer {producer_id}")
+        new = fn(old)
+        if not old["manager_revoked"] and old["manager"] is not None:
+            added_ha = total_area(new) - total_area(old)
+            if added_ha > 0 and limit is not None:
+                used = _managed_area_from(tx.items(PRODUCER), old["manager"])
+                _enforce_plan_limit(limit, used, added_ha)
+        tx.put(PRODUCER, producer_id, new, URL)
+        return new
 
 
 def update(account: str, producer_id: str, body: dict[str, Any]) -> dict[str, Any]:
-    require_act(account, producer_id)
-
     def apply(old: dict[str, Any]) -> dict[str, Any]:
         new = dict(old)
         if "name" in body:
@@ -271,25 +292,21 @@ def update(account: str, producer_id: str, body: dict[str, Any]) -> dict[str, An
             new["can_offer"] = _flags(body["can_offer"], CAN_OFFER, "can_offer")
         if total_area(new) > MAX_FARM_HA:
             raise ValueError(f"Farm Map is for farms up to {MAX_FARM_HA:.0f} ha for now")
-        _check_managed_growth(old, new)
         return new
 
-    record = _change(producer_id, apply)
+    record = _change_with_plan(account, producer_id, apply)
     _log("producer_updated", {"producer_id": producer_id, "actor": account})
     return private_view(record)
 
 
 def add_member(account: str, producer_id: str, member: dict[str, Any]) -> dict[str, Any]:
-    require_act(account, producer_id)
-
     def apply(old: dict[str, Any]) -> dict[str, Any]:
         new = {**old, "members": old["members"] + _members([member])}
         if total_area(new) > MAX_FARM_HA:
             raise ValueError(f"Farm Map is for farms up to {MAX_FARM_HA:.0f} ha for now")
-        _check_managed_growth(old, new)
         return new
 
-    record = _change(producer_id, apply)
+    record = _change_with_plan(account, producer_id, apply)
     _log("producer_member_added", {"producer_id": producer_id, "actor": account})
     return private_view(record)
 
@@ -313,6 +330,8 @@ def claim(account: str | None, producer_id: str, code: str, pin: str) -> dict[st
     owner = account or f"dev:{_token_hash(token)[:24]}"
 
     def apply(old: dict[str, Any]) -> dict[str, Any]:
+        if old["owner"] is not None:
+            raise PermissionError("this profile is already claimed")
         tokens = old["device_tokens"] + ([_token_hash(token)] if token else [])
         return {
             **old,

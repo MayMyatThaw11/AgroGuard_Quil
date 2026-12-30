@@ -43,6 +43,7 @@ def listing(
             "lat": at[0],
             "lon": at[1],
             "ask_mmk_kg": ask,
+            "visible_to_buyers": True,
             **extra,
         },
     )

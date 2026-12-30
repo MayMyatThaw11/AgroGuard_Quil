@@ -82,7 +82,9 @@ DAY = "2027-01-15"
 
 
 def listing(farmer="grower", kg=5000):
-    return market.post_listing(farmer, {**PLACE, "qty_kg": kg, "ready_on": DAY})
+    return market.post_listing(
+        farmer, {**PLACE, "qty_kg": kg, "ready_on": DAY, "visible_to_buyers": True}
+    )
 
 
 def demand(buyer, kg=4000, produce="tomato"):

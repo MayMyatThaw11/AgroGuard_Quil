@@ -286,3 +286,87 @@ def test_coop_without_a_plan_has_no_limit_and_farmers_are_never_checked(
 
     monkeypatch.setattr(producers.entitlements, "ha_limit", boom)
     producers.create(FARMER, None, _site(1))
+
+
+def _run_with_timeout(fn, *args, timeout: float = 2.0):
+    import threading
+
+    result: list = []
+    error: list[BaseException] = []
+
+    def target() -> None:
+        try:
+            result.append(fn(*args))
+        except BaseException as exc:
+            error.append(exc)
+
+    t = threading.Thread(target=target, daemon=True)
+    t.start()
+    t.join(timeout)
+    if t.is_alive():
+        raise TimeoutError(f"{fn.__name__} deadlocked for >{timeout}s")
+    if error:
+        raise error[0]
+    return result[0]
+
+
+def test_coop_add_member_and_update_do_not_deadlock_and_enforce_plan_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(producers.entitlements, "ha_limit", lambda account: 5)
+    group = producers.create(
+        COOP,
+        "cooperative",
+        body(
+            kind="group",
+            crops=[{"produce": "tomato", "area_ha": 2.0, "harvest_month": 3}],
+            members=[{"name": "U Ba", "area_ha": 2.0}],
+            consent=CONSENT,
+        ),
+    )
+
+    updated = _run_with_timeout(
+        producers.add_member, COOP, group["id"], {"name": "Daw Mya", "area_ha": 2.0}
+    )
+    assert [m["name"] for m in updated["members"]] == ["U Ba", "Daw Mya"]
+
+    with pytest.raises(producers.PlanLimit):
+        _run_with_timeout(
+            producers.add_member, COOP, group["id"], {"name": "U Sein", "area_ha": 2.0}
+        )
+
+    updated_crops = _run_with_timeout(
+        producers.update,
+        COOP,
+        group["id"],
+        {"crops": [{"produce": "tomato", "area_ha": 5.0, "harvest_month": 3}]},
+    )
+    assert updated_crops["crops"][0]["area_ha"] == 5.0
+
+    with pytest.raises(producers.PlanLimit):
+        _run_with_timeout(
+            producers.update,
+            COOP,
+            group["id"],
+            {"crops": [{"produce": "tomato", "area_ha": 6.0, "harvest_month": 3}]},
+        )
+
+
+def test_concurrent_claim_only_succeeds_once() -> None:
+    import concurrent.futures
+    import threading
+
+    created = producers.create(COOP, "cooperative", body(consent=CONSENT))
+    barrier = threading.Barrier(2)
+
+    def attempt(acct: str) -> str:
+        barrier.wait()
+        try:
+            producers.claim(acct, created["id"], created["claim_code"], "1234")
+            return "ok"
+        except PermissionError:
+            return "denied"
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(attempt, ["farmer:one", "farmer:two"]))
+    assert sorted(results) == ["denied", "ok"]

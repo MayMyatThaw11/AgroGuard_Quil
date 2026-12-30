@@ -386,3 +386,9 @@ def test_matches_carry_no_fare_fields() -> None:
     order(offers=["provides-pickup"])
     text = str(season_match.matches(FARMER, pid, TODAY)).lower()
     assert not any(word in text for word in ("fare", "transport", "landed", "per_km"))
+
+
+def test_a_repeated_season_reserve_request_counts_once() -> None:
+    pid, so = profile()["id"], order()
+    rows = [season_match.reserve(FARMER, pid, so["id"], 3000, "tap-1") for _ in range(2)]
+    assert rows[0] == rows[1] and season_match.reserved_kg(so["id"]) == 3000
