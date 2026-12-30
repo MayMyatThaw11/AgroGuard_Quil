@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { getOutlook, marketEnabled, type Produce } from '../../lib/farmmap/market.ts';
+import { getOutlook, type Produce } from '../../lib/farmmap/market.ts';
 import { loadActiveProducer, myProducers, type Producer } from '../../lib/farmmap/producers.ts';
 import { useT, type Key } from '../../lib/i18n.ts';
 import { browserStorage } from '../../lib/paddySettingsBoot.ts';
 import { DetailSection } from './detailParts.tsx';
 import { VERDICT_KEY } from './TownOutlook.tsx';
+import { useMarketAccess } from './useMarketAccess.ts';
 
 const AHEAD_DAYS = 21;
 const MAX_LINES = 3;
@@ -12,23 +13,25 @@ const produceKey = (p: Produce) => `farmMap.produce.${p}` as Key;
 
 type Glance = { enabled: boolean; producer: Producer | null };
 
-function useGlance(): Glance | null {
-  const [state, setState] = useState<Glance | null>(null);
+function useGlance(): Glance {
+  const access = useMarketAccess();
+  const [producer, setProducer] = useState<Producer | null>(null);
   useEffect(() => {
+    setProducer(null);
+    if (access !== 'on') return undefined;
     let live = true;
-    marketEnabled()
-      .then((r) => (r.enabled ? myProducers() : null))
-      .then((rows) => {
-        if (!live) return;
+    myProducers().then(
+      (rows) => {
         const id = loadActiveProducer(browserStorage());
-        setState({ enabled: rows !== null, producer: rows?.find((p) => p.id === id) ?? (rows?.length === 1 ? rows[0] : null) });
-      })
-      .catch(() => live && setState({ enabled: false, producer: null }));
+        if (live) setProducer(rows.find((p) => p.id === id) ?? (rows.length === 1 ? rows[0] : null));
+      },
+      () => undefined,
+    );
     return () => {
       live = false;
     };
-  }, []);
-  return state;
+  }, [access]);
+  return { enabled: access === 'on', producer };
 }
 
 function useVerdicts(producer: Producer | null, limit: number): string[] {
@@ -57,8 +60,8 @@ function useVerdicts(producer: Producer | null, limit: number): string[] {
 export const MarketStrip: React.FC = () => {
   const t = useT();
   const glance = useGlance();
-  const lines = useVerdicts(glance?.producer ?? null, MAX_LINES);
-  if (!glance?.enabled) return null;
+  const lines = useVerdicts(glance.producer ?? null, MAX_LINES);
+  if (!glance.enabled) return null;
   return (
     <DetailSection>
       <p className="aq-fm-mk-subhead">{t('farmMap.strip.title')}</p>
@@ -69,6 +72,6 @@ export const MarketStrip: React.FC = () => {
 
 export const MarketLine: React.FC = () => {
   const glance = useGlance();
-  const [line] = useVerdicts(glance?.producer ?? null, 1);
+  const [line] = useVerdicts(glance.producer ?? null, 1);
   return line ? <p className="aq-fm-note aq-fm-wx-market">{line}</p> : null;
 };

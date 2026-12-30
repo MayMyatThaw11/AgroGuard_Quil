@@ -20,6 +20,7 @@ import { activeLocale, tr, useT, type Key } from '../../lib/i18n.ts';
 import { AqSectionLabel, AqSwitch } from '../aq/aqLayout.tsx';
 import { AqButton } from '../aq/aqPrimitives.tsx';
 import { DetailSection, KV, More } from './detailParts.tsx';
+import { planFor } from './tradeMath.ts';
 import { Choice, Computed, Entered, Field, Hint, RowActions, Stamps, labels, today, type EditField, type Write } from './RecordsSection.tsx';
 
 export interface HarvestPrefill {
@@ -74,7 +75,7 @@ const HarvestForm: React.FC<{ spec: ContractSpec; write: Write; farmId: string; 
     setHint(null);
     setBusy(true);
     const ok = await write(
-      (by) => addHarvest(farmId, { parcel: d.parcel, harvested_on: d.harvested, method: d.method, fresh_kg: fresh, moisture_pct: moisture, cut_area_m2: d.method === 'crop_cut' ? cut : null, variety: d.variety.trim() || null, plan: prefill?.plan ?? null, recorded_by: by }),
+      (by) => addHarvest(farmId, { parcel: d.parcel, harvested_on: d.harvested, method: d.method, fresh_kg: fresh, moisture_pct: moisture, cut_area_m2: d.method === 'crop_cut' ? cut : null, variety: d.variety.trim() || null, plan: planFor(prefill, d.parcel), recorded_by: by }),
       tr('farmMap.harvest.saved'),
     );
     setBusy(false);
@@ -94,7 +95,7 @@ const HarvestForm: React.FC<{ spec: ContractSpec; write: Write; farmId: string; 
         {d.method === 'crop_cut' ? <Field label={tr('farmMap.harvest.cutArea')} inputMode="decimal" value={d.cut} onChange={(cut) => set({ cut })} /> : null}
         <Field label={tr('farmMap.harvest.variety')} value={d.variety} placeholder={tr('farmMap.common.optional')} onChange={(variety) => set({ variety })} />
       </div>
-      <p className="aq-fm-note">{prefill ? tr('farmMap.harvest.fromPlan') : tr('farmMap.harvest.noPlan')}</p>
+      <p className="aq-fm-note">{planFor(prefill, d.parcel) ? tr('farmMap.harvest.fromPlan') : tr('farmMap.harvest.noPlan')}</p>
       <Hint text={hint} />
       <AqButton variant="primary" disabled={busy} onClick={() => void save()}>{busy ? tr('farmMap.common.saving') : tr('farmMap.harvest.save')}</AqButton>
     </More>

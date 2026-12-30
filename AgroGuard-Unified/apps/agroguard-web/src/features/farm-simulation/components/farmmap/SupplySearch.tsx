@@ -4,12 +4,13 @@ import { buyerKind as savedBuyerKind } from '../../../../lib/account.js';
 import { activeSession } from '../../lib/session.ts';
 import { kgStep, postPreorder, PRODUCE, type Produce } from '../../lib/farmmap/market.ts';
 import { askFarmsBody } from '../../lib/farmmap/supplyAsk.ts';
-import { bandTone, basisText, getSurplus, landedText, saveSearch, searchSupply, type SearchQuery, type SupplyResult, type SurplusTown } from '../../lib/farmmap/supplySearch.ts';
+import { bandTone, basisText, getSurplus, landedText, saveSearch, type SearchQuery, type SupplyResult, type SurplusTown } from '../../lib/farmmap/supplySearch.ts';
 import { buySteps } from '../../lib/farmmap/steps.ts';
 import { farmerRecordText } from '../../lib/farmmap/seasonMatch.ts';
-import { activeLocale, useT, type Key } from '../../lib/i18n.ts';
+import { activeLocale, useLang, useT, type Key } from '../../lib/i18n.ts';
 import { AqBadge, AqButton } from '../aq/aqPrimitives.tsx';
 import { DetailSection } from './detailParts.tsx';
+import { riskOf, searchByForm, type RiceForm } from './tradeApi.ts';
 import { useWeight } from './TownOutlook.tsx';
 import { MoreRows, StepsStrip } from './uxParts.tsx';
 
@@ -27,10 +28,12 @@ const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(acti
 
 export const SupplySearch: React.FC<{ place: SearchPlace }> = ({ place }) => {
   const t = useT();
+  const my = useLang() === 'my';
   const weight = useWeight();
   const session = activeSession();
   const kind = session?.workspace === 'buyer' ? session.buyer_kind ?? '' : savedBuyerKind() ?? 'cooperative';
   const [produce, setProduce] = useState<Produce>('tomato');
+  const [form, setForm] = useState<RiceForm | ''>('');
   const [kg, setKg] = useState(() => (kgStep(kind) === 1 ? 10 : 1000));
   const [by, setBy] = useState(() => inDays(21));
   const [more, setMore] = useState(false);
@@ -65,7 +68,7 @@ export const SupplySearch: React.FC<{ place: SearchPlace }> = ({ place }) => {
     setFlash('');
     setPicked(new Set());
     try {
-      setResult(await searchSupply(query));
+      setResult(await searchByForm(query, form));
     } catch (e) {
       setError(message(e));
     }
@@ -74,7 +77,7 @@ export const SupplySearch: React.FC<{ place: SearchPlace }> = ({ place }) => {
   const ask = async () => {
     setError('');
     try {
-      await postPreorder(askFarmsBody(query, place.town, [...picked]));
+      await postPreorder({ ...askFarmsBody(query, place.town, [...picked]), ...(produce === 'rice' ? { form } : {}) });
       setFlash(t('farmMap.supply.asked', { n: picked.size }));
       setAsked(true);
       setPicked(new Set());
@@ -99,6 +102,16 @@ export const SupplySearch: React.FC<{ place: SearchPlace }> = ({ place }) => {
                 {PRODUCE.map((p) => <option key={p} value={p}>{t(produceKey(p))}</option>)}
               </select>
             </label>
+            {produce === 'rice' ? (
+              <label>
+                <span>{my ? 'စပါး သို့မဟုတ် ဆန်' : 'Paddy or milled rice'}</span>
+                <select className="aq-fm-select" value={form} onChange={(e) => { setForm(e.target.value as RiceForm | ''); setResult(null); setPicked(new Set()); }}>
+                  <option value="">{my ? 'ရွေးပါ…' : 'Choose…'}</option>
+                  <option value="paddy">{my ? 'စပါး (အခွံပါ)' : 'Paddy (with husk)'}</option>
+                  <option value="milled">{my ? 'ဆန် (ကြိတ်ပြီး)' : 'Milled rice'}</option>
+                </select>
+              </label>
+            ) : null}
             <label>
               <span>{t('farmMap.market.kg')}</span>
               <input className="aq-fm-input" type="number" min={1} step={kgStep(kind)} inputMode="numeric" value={kg} onChange={(e) => setKg(Math.max(1, Number(e.target.value) || 1))} />
@@ -142,9 +155,11 @@ export const SupplySearch: React.FC<{ place: SearchPlace }> = ({ place }) => {
                         <span>{weight(r.qty_kg)}, {t('farmMap.supply.ready', { date: day(r.ready_on) })}</span>
                         <span>{landedText(r, t, activeLocale())}</span>
                         {basisText(r, t, activeLocale(), reference) ? <span className="aq-fm-mk-quiet">{basisText(r, t, activeLocale(), reference)}</span> : null}
+                        {riskOf(r).overrun_mmk ? <span className="aq-fm-mk-quiet">{my ? `အများဆုံး ${riskOf(r).overrun_mmk?.toLocaleString(activeLocale())} ကျပ် ပိုနိုင်သည်။ သယ်ယူခသည် ခန့်မှန်းသာ ဖြစ်သည်။` : `Up to ${riskOf(r).overrun_mmk?.toLocaleString(activeLocale())} MMK over. Transport is an estimate, not a quote.`}</span> : null}
+                        {riskOf(r).short_kg ? <span className="aq-fm-mk-quiet">{my ? `${weight(riskOf(r).short_kg ?? 0)} လိုသေးသည်` : `${weight(riskOf(r).short_kg ?? 0)} short of your amount`}</span> : null}
                         {r.reliability ? <span className="aq-fm-mk-quiet">{farmerRecordText(r.reliability, t)}</span> : null}
                       </span>
-                      {r.band ? <AqBadge tone={bandTone(r.band)}>{t(`farmMap.supply.band.${r.band}` as Key)}</AqBadge> : null}
+                      {riskOf(r).cost_risk === 'possible-overrun' ? <AqBadge tone="warning">{my ? 'ဘတ်ဂျက် ကျော်နိုင်သည်' : 'May exceed budget'}</AqBadge> : r.band ? <AqBadge tone={bandTone(r.band)}>{t(`farmMap.supply.band.${r.band}` as Key)}</AqBadge> : null}
                     </label>
                   ))}
                 </MoreRows>
@@ -152,7 +167,7 @@ export const SupplySearch: React.FC<{ place: SearchPlace }> = ({ place }) => {
             ))}
           </MoreRows>
           <div className="aq-fm-group">
-            <AqButton variant="primary" large disabled={!picked.size} onClick={() => void ask()}>{t('farmMap.supply.ask', { n: picked.size })}</AqButton>
+            <AqButton variant="primary" large disabled={!picked.size || (produce === 'rice' && !form)} onClick={() => void ask()}>{t('farmMap.supply.ask', { n: picked.size })}</AqButton>
             <AqButton variant="secondary" onClick={() => void saveSearch(query).then(() => setFlash(t('farmMap.supply.saved')), (e) => setError(message(e)))}>{t('farmMap.supply.save')}</AqButton>
           </div>
           {flash ? <p className="aq-fm-mk-flash" role="status">{flash}</p> : null}

@@ -59,6 +59,10 @@
   margin-bottom: 12px;
 }
 
+.aq-proc.aq-root .aq-fm-mk-fields {
+  grid-template-columns: 1fr;
+}
+
 .aq-proc .aq-fm-mk-fields label,
 .aq-proc form label {
   display: grid;

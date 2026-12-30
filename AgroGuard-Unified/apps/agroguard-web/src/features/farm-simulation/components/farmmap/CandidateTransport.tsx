@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronUp, PackageCheck } from 'lucide-react';
-import { confirmDelivery, type Candidate } from '../../lib/farmmap/market.ts';
-import { activeLocale, useT, type Key } from '../../lib/i18n.ts';
+import type { Candidate } from '../../lib/farmmap/market.ts';
+import { activeLocale, useLang, useT, type Key } from '../../lib/i18n.ts';
 import { AqButton } from '../aq/aqPrimitives.tsx';
+import { SettlementLines } from './SettlementBox.tsx';
+import { confirmArrival, tradeOf } from './tradeApi.ts';
 
 const mmk = (n: number) => n.toLocaleString(activeLocale());
 const vehicleKey = (name: string) => `farmMap.haul.vehicle.${name.replace(/ /g, '-')}` as Key;
@@ -10,27 +12,36 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 
 const DeliveryForm: React.FC<{ row: Candidate; onDone: () => void }> = ({ row, onDone }) => {
   const t = useT();
+  const my = useLang() === 'my';
   const [received, setReceived] = useState(String(row.qty_kg));
   const [rejected, setRejected] = useState('0');
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const arrived = Number(received);
+  const bad = Number(rejected);
+  const valid = received !== '' && arrived <= row.qty_kg && bad <= arrived && (!bad || Boolean(reason.trim()));
   const save = () => {
     setError('');
-    confirmDelivery(row.id, { received_kg: Number(received), rejected_kg: Number(rejected), ...(reason.trim() ? { reason: reason.trim() } : {}) }).then(onDone, (e) => setError(message(e)));
+    setBusy(true);
+    confirmArrival(row.id, { arrived_kg: arrived, rejected_kg: bad, ...(reason.trim() ? { reason: reason.trim() } : {}) }).then(onDone, (e) => setError(message(e))).finally(() => setBusy(false));
   };
   return (
     <div className="aq-fm-mk-delivery">
-      <label className="aq-fm-pr-field"><span>{t('farmMap.buyer.received')}</span><input className="aq-fm-input" inputMode="numeric" value={received} onChange={(e) => setReceived(e.target.value.replace(/\D/g, ''))} /></label>
+      <label className="aq-fm-pr-field"><span>{my ? 'ရောက်ရှိသော kg အားလုံး' : 'Total kg that arrived'}</span><input className="aq-fm-input" inputMode="numeric" value={received} onChange={(e) => setReceived(e.target.value.replace(/\D/g, ''))} /></label>
       <label className="aq-fm-pr-field"><span>{t('farmMap.buyer.rejected')}</span><input className="aq-fm-input" inputMode="numeric" value={rejected} onChange={(e) => setRejected(e.target.value.replace(/\D/g, ''))} /></label>
-      <label className="aq-fm-pr-field"><span>{t('farmMap.buyer.rejectReason')}</span><input className="aq-fm-input" maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+      <label className="aq-fm-pr-field"><span>{bad ? (my ? 'လက်မခံသည့် အကြောင်းရင်း' : 'Why it was not accepted') : t('farmMap.buyer.rejectReason')}</span><input className="aq-fm-input" maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+      {bad <= arrived ? <p className="aq-fm-mk-quiet" aria-live="polite">{my ? 'လက်ခံသည်' : 'Accepted'}: {mmk(arrived - bad)} kg</p> : null}
       {error ? <p className="aq-fm-mk-error" role="alert">{t('farmMap.market.error', { error })}</p> : null}
-      <AqButton variant="primary" disabled={received === ''} onClick={save}>{t('farmMap.buyer.saveDelivery')}</AqButton>
+      <AqButton variant="primary" disabled={busy || !valid} onClick={save}>{t('farmMap.buyer.saveDelivery')}</AqButton>
     </div>
   );
 };
 
 export const CandidateTransport: React.FC<{ row: Candidate; onChanged: () => void }> = ({ row, onChanged }) => {
   const t = useT();
+  const my = useLang() === 'my';
+  const trade = tradeOf(row);
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   const best = row.transport[0];
@@ -68,7 +79,14 @@ export const CandidateTransport: React.FC<{ row: Candidate; onChanged: () => voi
         </ul>
       ) : null}
       {row.status === 'delivered' ? (
-        <p className="aq-fm-mk-quiet">{t('farmMap.buyer.deliveredLine', { got: row.received_kg ?? 0, bad: row.rejected_kg ?? 0 })}</p>
+        <>
+          <p className="aq-fm-mk-quiet">
+            {trade.arrived_kg !== undefined ? `${my ? 'ရောက်ရှိ' : 'Arrived'} ${mmk(trade.arrived_kg)} kg · ${my ? 'လက်ခံ' : 'accepted'} ${mmk(trade.accepted_kg ?? 0)} kg · ${my ? 'ပယ်ချ' : 'not accepted'} ${mmk(row.rejected_kg ?? 0)} kg` : t('farmMap.buyer.deliveredLine', { got: row.received_kg ?? 0, bad: row.rejected_kg ?? 0 })}
+            {trade.reason ? ` · ${trade.reason}` : ''}
+          </p>
+          {trade.disputed_kg ? <p className="aq-fm-mk-hint">{my ? 'ပယ်ချထားသော ကုန်ကို လယ်သမား ဆုံးဖြတ်ရန် ကျန်သည်။' : 'The farmer still has to decide what happens to the goods not accepted.'}</p> : null}
+          {trade.settlement ? <SettlementLines value={trade.settlement} /> : null}
+        </>
       ) : row.status === 'selected' ? (
         closing ? <DeliveryForm row={row} onDone={() => { setClosing(false); onChanged(); }} /> : (
           <AqButton onClick={() => setClosing(true)}><PackageCheck size={14} aria-hidden="true" />{t('farmMap.buyer.confirm')}</AqButton>

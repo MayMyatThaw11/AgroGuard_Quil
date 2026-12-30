@@ -454,6 +454,75 @@
   color: var(--si-card-ink-2);
 }
 
+.si-seller {
+  padding: 4px 16px;
+  border-radius: 16px;
+  background: var(--si-card-bg);
+  color: var(--si-card-ink);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.si-seller summary {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.si-seller summary:focus-visible,
+.si-seller input:focus-visible,
+.si-seller button:focus-visible {
+  outline: 2px solid var(--si-accent);
+  outline-offset: 2px;
+}
+
+.si-seller p {
+  margin: 0;
+}
+
+.si-seller label,
+.si-seller label > span {
+  display: block;
+}
+
+.si-seller label {
+  margin-top: 12px;
+}
+
+.si-seller input {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 6px;
+  padding: 11px 14px;
+  border: 1px solid var(--si-input-line);
+  border-radius: 12px;
+  background: var(--si-input-bg);
+  color: var(--si-card-ink);
+  font-size: 16px;
+}
+
+.si-seller button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  margin: 16px 0;
+  border: 1px solid var(--si-input-line);
+  border-radius: 12px;
+  background: var(--si-mint-bg);
+  color: var(--si-mint-ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.si-seller button:disabled {
+  opacity: 0.6;
+}
+
 .si-help {
   margin: 0;
   font-size: 13px;

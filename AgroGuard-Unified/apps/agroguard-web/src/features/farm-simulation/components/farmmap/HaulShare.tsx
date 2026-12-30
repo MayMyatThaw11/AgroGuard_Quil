@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Check, Clock, CloudRain, MapPin, Package, Star, Sun, Truck, Users } from 'lucide-react';
 import { pickupStep, type Pickup, type Produce, type Trip } from '../../lib/farmmap/market.ts';
-import { useT, type Key } from '../../lib/i18n.ts';
+import { useLang, useT, type Key } from '../../lib/i18n.ts';
 import { AqButton } from '../aq/aqPrimitives.tsx';
 import { DetailSection } from './detailParts.tsx';
 import { useWeight } from './TownOutlook.tsx';
@@ -19,8 +19,10 @@ const vehicleKey = (name: string) => `farmMap.haul.vehicle.${name.replace(/ /g, 
 const TripPlan: React.FC<{ trip: Trip; produce: Produce; buyer: string }> = ({ trip, produce, buyer }) => {
   const t = useT();
   const weight = useWeight();
+  const my = useLang() === 'my';
   const crop = t(`farmMap.produce.${produce}` as Key);
   const { freshness, pool, delivery, when } = trip;
+  const accepted = (delivery as { accepted_kg?: number } | null)?.accepted_kg;
   const fresh =
     freshness.max_hours === null
       ? t('farmMap.haul.trip.freshStore', { crop })
@@ -49,6 +51,7 @@ const TripPlan: React.FC<{ trip: Trip; produce: Produce; buyer: string }> = ({ t
           <li className="is-done">
             <Check size={15} aria-hidden="true" />
             {t('farmMap.haul.trip.received', { buyer, got: weight(delivery.received_kg), sent: weight(trip.qty_kg) })}
+            {accepted !== undefined ? ` ${my ? 'လက်ခံပြီး' : 'Accepted'} ${weight(accepted)}.` : ''}
             {delivery.rejected_kg ? ` ${delivery.reason ? t('farmMap.haul.trip.rejected', { weight: weight(delivery.rejected_kg), reason: delivery.reason }) : t('farmMap.haul.trip.rejectedNoReason', { weight: weight(delivery.rejected_kg) })}` : ''}
           </li>
         ) : null}

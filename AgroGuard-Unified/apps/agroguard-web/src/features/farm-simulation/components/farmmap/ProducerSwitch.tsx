@@ -23,7 +23,7 @@ interface Props {
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '');
 
-const ClaimForm: React.FC<{ onClaimed: (p: Producer) => void }> = ({ onClaimed }) => {
+export const ClaimForm: React.FC<{ onClaimed: (p: Producer) => void }> = ({ onClaimed }) => {
   const t = useT();
   const [id, setId] = useState('');
   const [code, setCode] = useState('');

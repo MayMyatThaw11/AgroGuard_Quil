@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { lazy, Suspense, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -19,6 +19,8 @@ import { useLang } from '../lib/i18n.ts';
 import { signIn } from '../lib/session.ts';
 import { useTheme } from '../lib/useTheme.ts';
 import { LanguagePicker } from './field/LanguagePicker.tsx';
+
+const ClaimForm = lazy(() => import('./farmmap/ProducerSwitch.tsx').then((m) => ({ default: m.ClaimForm })));
 
 const CONTACT: string = (import.meta.env?.VITE_TRIAL_CONTACT ?? '').trim();
 
@@ -151,6 +153,7 @@ export const SignIn: React.FC<{ onSignedIn: () => void }> = ({ onSignedIn }) => 
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [reveal, setReveal] = useState(false);
+  const [selling, setSelling] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [selectedId, setSelectedId] = useState<string>('F-01');
@@ -298,6 +301,16 @@ export const SignIn: React.FC<{ onSignedIn: () => void }> = ({ onSignedIn }) => 
                 </button>
               </form>
             </div>
+
+            <details className="si-seller" onToggle={(e) => setSelling(e.currentTarget.open)}>
+              <summary>{my ? 'လယ်သမားကတ်ဖြင့် ရောင်းရန်' : 'Sell with a farmer card'}</summary>
+              <p>{my ? 'သမဝါယမ ပေးထားသော ကတ်ပေါ်ရှိ နံပါတ်နှင့် ကုဒ်ကို ထည့်ပါ။' : 'Enter the number and code printed on the card from your cooperative.'}</p>
+              {selling ? (
+                <Suspense fallback={<p role="status">{my ? 'ဖွင့်နေပါသည်…' : 'Opening…'}</p>}>
+                  <ClaimForm onClaimed={onSignedIn} />
+                </Suspense>
+              ) : null}
+            </details>
 
             <a className="si-demo" href="#example-farm">
               <span className="si-demo-icon" aria-hidden="true">

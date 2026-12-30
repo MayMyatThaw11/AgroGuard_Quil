@@ -26,6 +26,8 @@ import { CandidateTransport } from './CandidateTransport.tsx';
 import { CoopFarmers } from './CoopFarmers.tsx';
 import { DetailSection } from './detailParts.tsx';
 import { SeasonOrdersBuyer } from './SeasonMatch.tsx';
+import { tradeOf, type RiceForm } from './tradeApi.ts';
+import { tradeStatus } from './tradeMath.ts';
 import { MoreRows } from './uxParts.tsx';
 import { LEVEL_KEY, SupplyBars, TownOutlook, useWeight } from './TownOutlook.tsx';
 
@@ -40,6 +42,19 @@ const kindKey = (kind: string) => `farmMap.market.kind.${kind}` as Key;
 const day = (iso: string | null) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString(activeLocale(), { day: 'numeric', month: 'short' }) : '');
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+
+const CRITERIA: Record<string, [string, string]> = {
+  form: ['paddy or milled rice', 'စပါး သို့မဟုတ် ဆန်'],
+  grade: ['grade', 'အဆင့်'],
+  moisture: ['moisture', 'အစိုဓာတ်'],
+  window: ['ready date', 'အသင့်ဖြစ်မည့်ရက်'],
+};
+
+function unmet(row: Candidate, my: boolean): string | null {
+  const open = (tradeOf(row).checks ?? []).filter((c) => c.result !== 'pass' && (c.required !== null || c.actual !== null));
+  if (!open.length) return null;
+  return open.map((c) => `${CRITERIA[c.criterion][my ? 1 : 0]}: ${c.result === 'unknown' ? (my ? 'စစ်ဆေးချက် မရှိသေးပါ' : 'needs an inspection') : (my ? 'မကိုက်ညီပါ' : 'does not match')}`).join(', ');
+}
 
 const Candidates: React.FC<{ order: MyPreorder; place?: BuyerPlace; onDirections: (from: RouteStop, to: RouteStop) => void }> = ({ order, place, onDirections }) => {
   const t = useT();
@@ -88,7 +103,7 @@ const Candidates: React.FC<{ order: MyPreorder; place?: BuyerPlace; onDirections
             <span role="cell" className="aq-fm-mk-quiet">{t('farmMap.buyer.ready', { date: day(row.ready_on) })}, {t('farmMap.market.away', { km: row.km })}</span>
             {row.reliability ? <span role="cell" className="aq-fm-mk-quiet">{farmerRecordText(row.reliability, t)}</span> : null}
             <span role="cell">
-              {row.status !== 'candidate' ? (
+              {tradeStatus(row.status) === 'closed' ? <span className="aq-fm-mk-quiet">{my ? 'ဤရောင်းချမှု ရပ်ဆိုင်းပြီး' : 'This sale ended'}</span> : row.status !== 'candidate' ? (
                 row.status === 'selected' && place && row.farm_lat !== undefined && row.farm_lon !== undefined ? (
                   <AqButton variant="primary" onClick={() => onDirections({ id: 'buyer', label: place.town, lat: place.lat, lon: place.lon }, { id: row.id, label: row.farmer_name ?? row.farm_town ?? '', lat: row.farm_lat as number, lon: row.farm_lon as number })}>
                     <Navigation size={14} aria-hidden="true" />{t('farmMap.market.directions')}
@@ -100,7 +115,7 @@ const Candidates: React.FC<{ order: MyPreorder; place?: BuyerPlace; onDirections
                     <CheckCircle2 size={14} aria-hidden="true" />{t('farmMap.buyer.select')}
                   </AqButton>
                   <span className="aq-fm-mk-quiet">
-                    {my ? 'ပမာဏအပြည့် မရနိုင်ပါ' : 'Full amount unavailable'}
+                    {unmet(row, my) ?? (my ? 'ပမာဏအပြည့် မရနိုင်ပါ' : 'Full amount unavailable')}
                   </span>
                   <AqButton onClick={() => { setConflict(false); setError(''); load(); }}>{my ? 'ပြန်စစ်ရန်' : 'Refresh'}</AqButton>
                 </span>
@@ -181,6 +196,9 @@ export const BuyerBoard: React.FC<{
   const kind = session?.workspace === 'buyer' ? session.buyer_kind ?? '' : savedBuyerKind() ?? 'cooperative';
   const [open, setOpen] = useState(false);
   const [produce, setProduce] = useState<Produce>('tomato');
+  const [form, setForm] = useState<RiceForm | ''>('');
+  const [grade, setGrade] = useState('');
+  const [moisture, setMoisture] = useState('');
   const [kg, setKg] = useState(() => (kgStep(kind) === 1 ? 10 : 1000));
   const [needed, setNeeded] = useState(() => inDays(21));
   const [town, setTown] = useState(place?.town ?? '');
@@ -236,7 +254,10 @@ export const BuyerBoard: React.FC<{
     if (!place) return;
     setError('');
     try {
-      await postPreorder({ produce, qty_kg: kg, needed_by: needed, town, lat: place.lat, lon: place.lon, ...(price ? { price_offer_mmk_kg: Number(price) } : {}) });
+      await postPreorder({ produce, qty_kg: kg, needed_by: needed, town, lat: place.lat, lon: place.lon, ...(price ? { price_offer_mmk_kg: Number(price) } : {}),
+        ...(produce === 'rice' ? { form } : {}),
+        spec: { ...(grade.trim() ? { grade: grade.trim() } : {}), ...(moisture ? { max_moisture_pct: Number(moisture) } : {}) },
+      } as Parameters<typeof postPreorder>[0]);
       setFlash(t('farmMap.buyer.posted'));
       setOpen(false);
       loadOrders();
@@ -276,6 +297,16 @@ export const BuyerBoard: React.FC<{
                     {PRODUCE.map((p) => <option key={p} value={p}>{t(produceKey(p))}</option>)}
                   </select>
                 </label>
+                {produce === 'rice' ? (
+                  <label>
+                    <span>{my ? 'စပါး သို့မဟုတ် ဆန်' : 'Paddy or milled rice'}</span>
+                    <select className="aq-fm-select" value={form} onChange={(e) => setForm(e.target.value as RiceForm | '')}>
+                      <option value="">{my ? 'ရွေးပါ…' : 'Choose…'}</option>
+                      <option value="paddy">{my ? 'စပါး (အခွံပါ)' : 'Paddy (with husk)'}</option>
+                      <option value="milled">{my ? 'ဆန် (ကြိတ်ပြီး)' : 'Milled rice'}</option>
+                    </select>
+                  </label>
+                ) : null}
                 <label>
                   <span>{t('farmMap.market.kg')}</span>
                   <input className="aq-fm-input" type="number" min={1} step={kgStep(kind)} inputMode="numeric" value={kg} onChange={(e) => setKg(Math.max(1, Number(e.target.value) || 1))} />
@@ -292,8 +323,16 @@ export const BuyerBoard: React.FC<{
                   <span>{t('farmMap.buyer.price')}</span>
                   <input className="aq-fm-input" type="number" min={1} inputMode="numeric" value={price} placeholder={t('farmMap.market.noOfferPrice')} onChange={(e) => setPrice(e.target.value)} />
                 </label>
+                <label>
+                  <span>{my ? 'အဆင့် (မဖြစ်မနေ မလို)' : 'Grade needed (optional)'}</span>
+                  <input className="aq-fm-input" value={grade} maxLength={60} onChange={(e) => setGrade(e.target.value)} />
+                </label>
+                <label>
+                  <span>{my ? 'အများဆုံး အစိုဓာတ် % (မဖြစ်မနေ မလို)' : 'Most moisture allowed, % (optional)'}</span>
+                  <input className="aq-fm-input" type="number" min={5} max={40} step="0.1" inputMode="decimal" value={moisture} onChange={(e) => setMoisture(e.target.value)} />
+                </label>
               </div>
-              <AqButton variant="primary" large onClick={() => void post()}>{t('farmMap.buyer.postNow')}</AqButton>
+              <AqButton variant="primary" large disabled={produce === 'rice' && !form} onClick={() => void post()}>{t('farmMap.buyer.postNow')}</AqButton>
             </DetailSection>
           ) : null}
 
