@@ -14,7 +14,12 @@ BACKEND = ROOT.parent / "AgroGuard-Unified/backend/agriquill"
 
 def write_inventory(rows, results, evidence):
     owners = {
-        "Service": {"Public health", "Administration", "Training and scripts"},
+        "Service": {
+            "Public health",
+            "Administration",
+            "IT oversight",
+            "Training and scripts",
+        },
         "Account": {"Identity", "IT assignment administration"},
         "Reference publisher": {
             "Agronomy reference",

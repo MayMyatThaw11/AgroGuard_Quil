@@ -193,10 +193,11 @@ def verify_storage(name, log):
 
 def cases(suite):
     if suite in ("access", "full"):
-        yield "itMap", False, "", ""
         for surface in "PKTZ":
+            yield "itMap", False, surface, "en"
             for lang in ("en", "my"):
                 yield "fieldRestore", False, surface, lang
+                yield "adminDesk", False, surface, lang
         if suite == "access":
             return
     if suite in ("switch", "full"):
@@ -215,6 +216,7 @@ def cases(suite):
             "fieldInterruptions",
             "fieldRecovery",
             "fieldOffline",
+            "blockedJob",
             "fieldBudget",
         ):
             yield name, False, "", ""
@@ -226,6 +228,8 @@ def cases(suite):
             "buyerProcurement",
             "stockConflict",
             "connectedScenario",
+            "spiralTwo",
+            "saleToPayment",
         ):
             yield name, True, "", ""
 
@@ -268,7 +272,8 @@ def execute(suite, output, manifest):
             )
             with fixture(
                 market=market,
-                decisions=name in ("fieldDecisions", "fieldReviewerSwitch", "itMap"),
+                decisions=name
+                in ("fieldDecisions", "fieldReviewerSwitch", "itMap", "blockedJob"),
                 map_case=name == "itMap",
             ):
                 with serve(app, build, env, market, output / "preview.log"):

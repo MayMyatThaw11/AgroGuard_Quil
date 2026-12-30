@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
-import { capture } from './fieldEvidence.mjs';
+import { capture, openSurface, assertZoom, rotate, tabTo } from './fieldEvidence.mjs';
 
 const base = new URL(process.env.AQ_URL);
 assert(['localhost', '127.0.0.1'].includes(base.hostname));
@@ -32,11 +32,9 @@ function queue(page, decision = null) {
   }), decision);
 }
 
-async function exercise(surface, width, height, lang) {
+async function exercise(surface, lang) {
   const touch = ['P', 'T'].includes(surface);
-  const page = await browser.newPage({
-    hasTouch: touch, viewport: { width, height }, deviceScaleFactor: surface === 'Z' ? 2 : 1,
-  });
+  const page = await openSurface(browser, surface);
   page.setDefaultTimeout(18000);
   const errors = [];
   page.on('pageerror', err => errors.push(err.message));
@@ -54,14 +52,21 @@ async function exercise(surface, width, height, lang) {
   const depth = page.locator('input[min="-40"]');
   const form = page.locator('form').filter({ has: depth });
   const waiting = page.locator('header [role=status]').filter({ hasText: /waiting|ပို့ရန်စောင့်နေ/ });
+  const activate = async target => {
+    if (touch) return target.tap();
+    await tabTo(page, target);
+    await page.keyboard.press('Enter');
+  };
+  const turn = async () => { if (surface === 'T') await rotate(page); };
   const submit = async value => {
-    if (!(await depth.isVisible())) {
-      if (touch) await plot.tap();
-      else await plot.press('Enter');
+    if (!(await depth.isVisible())) await activate(plot);
+    if (touch) await depth.fill(String(value));
+    else {
+      await tabTo(page, depth);
+      await page.keyboard.press('Control+A');
+      await page.keyboard.type(String(value));
     }
-    await depth.fill(String(value));
-    if (touch) await form.locator('button[type=submit]').tap();
-    else await depth.press('Enter');
+    await activate(form.locator('button[type=submit]'));
   };
   const reading = '**/telemetry/readings';
   const photo = reading + '/photo';
@@ -74,12 +79,16 @@ async function exercise(surface, width, height, lang) {
   }, { times: 1 });
   await page.goto(base.href, { waitUntil: 'domcontentloaded' });
   await plot.waitFor();
+  if (surface === 'Z') await assertZoom(page);
   const failed = page.waitForEvent('requestfailed', r => r.url().endsWith('/telemetry/readings'));
   await submit(6);
   await failed;
   await waiting.waitFor();
   assert.deepEqual(await queue(page), [['reading', lost.submission_id]]);
   await page.getByText(/Confirmation is still pending|လက်ခံရရှိကြောင်း/).waitFor();
+  await turn();
+  await page.getByText(/Confirmation is still pending|လက်ခံရရှိကြောင်း/).waitFor();
+  assert.deepEqual(await queue(page), [['reading', lost.submission_id]]);
   await shot('lost-reading');
   const receipt = page.waitForResponse(r => r.url().endsWith('/telemetry/readings') && r.ok());
   await page.reload({ waitUntil: 'domcontentloaded' });
@@ -99,11 +108,15 @@ async function exercise(surface, width, height, lang) {
   }, { times: 1 });
   const first = page.waitForResponse(r => r.url().endsWith('/telemetry/readings'));
   const upload = page.waitForRequest(r => r.url().endsWith('/readings/photo'));
-  if (touch) await plot.tap();
-  else await plot.press('Enter');
-  await form.locator('input[type=file]').setInputFiles({
-    name: 'test.png', mimeType: 'image/png', buffer: await page.locator('header').screenshot(),
-  });
+  if (!(await form.isVisible())) await activate(plot);
+  const picture = { name: 'test.png', mimeType: 'image/png', buffer: await page.locator('header').screenshot() };
+  if (touch) await form.locator('input[type=file]').setInputFiles(picture);
+  else {
+    await tabTo(page, form.locator('input[type=file]'));
+    const chooser = page.waitForEvent('filechooser');
+    await page.keyboard.press('Space');
+    await (await chooser).setFiles(picture);
+  }
   await form.getByRole('button', { name: /Remove photo|ဓာတ်ပုံဖယ်ရန်/ }).waitFor();
   await submit(7);
   const pending = await (await first).json();
@@ -117,7 +130,8 @@ async function exercise(surface, width, height, lang) {
   assert.notEqual(later.submission_id, pending.submission_id);
   await page.locator('header [role=status]').filter({hasText:/1 waiting|1 ခု|၁ ခု/}).waitFor();
   assert.deepEqual(await queue(page), [['photo', pending.submission_id]]);
-  if (surface === 'T') await page.setViewportSize({width: height, height: width});
+  await turn();
+  assert.deepEqual(await queue(page), [['photo', pending.submission_id]]);
   await shot('photo-held');
   const dropped = page.waitForEvent('requestfailed', r => r.url().endsWith('/readings/photo'));
   release();
@@ -130,6 +144,7 @@ async function exercise(surface, width, height, lang) {
   await waiting.waitFor({ state: 'hidden' });
   await plot.waitFor();
   assert.deepEqual(await queue(page), []);
+  await turn();
   await shot('photo-recovered');
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   await plot.waitFor();
@@ -141,6 +156,8 @@ async function exercise(surface, width, height, lang) {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByText(/Access last verified|နောက်ဆုံး အတည်ပြုချိန်/).waitFor();
   await plot.waitFor();
+  await turn();
+  await plot.waitFor();
   assert.deepEqual(await queue(page), saved);
   await shot('offline');
   await page.evaluate(() => {
@@ -151,13 +168,14 @@ async function exercise(surface, width, height, lang) {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByText('FARM-OFFLINE', { exact: true }).waitFor();
   assert.equal(await plot.count(), 0);
+  await turn();
+  await page.getByText('FARM-OFFLINE', { exact: true }).waitFor();
   assert.deepEqual(await queue(page), saved);
   await shot('locked');
   await page.context().setOffline(false);
   const recovered = page.waitForResponse(r => r.url().endsWith('/telemetry/readings') && r.ok());
   const retryButton = page.getByRole('button', { name: lang === 'en' ? 'Retry' : 'ထပ်စမ်းပါ', exact: true });
-  if (touch) await retryButton.tap();
-  else await retryButton.press('Enter');
+  await activate(retryButton);
   const accepted = await (await recovered).json();
   assert.equal(accepted.submission_id, saved[0][1]);
   assert.equal(accepted.stored[0].value, 9);
@@ -183,8 +201,7 @@ async function exercise(surface, width, height, lang) {
 }
 
 try {
-  for (const profile of [['P',360,800], ['K',1440,900], ['T',768,1024], ['Z',640,400]])
-    for (const lang of ['en','my']) await exercise(...profile, lang);
+  for (const surface of 'PKTZ') for (const lang of ['en','my']) await exercise(surface, lang);
 } finally {
   await browser.close();
 }

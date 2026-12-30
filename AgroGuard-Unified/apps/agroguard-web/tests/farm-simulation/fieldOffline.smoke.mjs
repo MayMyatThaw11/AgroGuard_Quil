@@ -82,8 +82,10 @@ try {
   const image = { name: 'fixture.png', mimeType: 'image/png', buffer: await page.locator('header').screenshot() };
   await context.setOffline(true);
   for (let batch = 0; batch < 3; batch++) {
-    await page.getByRole('button', { name: /F-01/ }).click();
     const form = page.locator('form').filter({ has: page.locator('input[min="-40"]') });
+    if (!(await form.isVisible())) {
+      await page.getByRole('button', { name: /F-01/ }).click();
+    }
     for (let i = 0; i < 30; i++) {
       const input = form.locator('input[min="-40"]');
       await input.fill(String(i - 10));

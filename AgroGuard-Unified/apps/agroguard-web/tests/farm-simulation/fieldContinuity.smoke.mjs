@@ -1,18 +1,15 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
-import { capture } from './fieldEvidence.mjs';
+import { capture, openSurface, assertZoom, rotate, tabTo } from './fieldEvidence.mjs';
 
 const base = new URL(process.env.AQ_URL);
 assert(['localhost', '127.0.0.1'].includes(base.hostname));
 const browser = await chromium.launch({ channel: 'chrome' });
-const profiles = [['P', 360, 800], ['K', 1440, 900], ['T', 768, 1024], ['Z', 640, 400]];
 const orderPath = '/api/v1/agriquill/market/preorders';
 
-async function exercise(surface, width, height, lang, order) {
+async function exercise(surface, lang, order) {
   const touch = ['P', 'T'].includes(surface);
-  const page = await browser.newPage({
-    viewport: { width, height }, hasTouch: touch, deviceScaleFactor: surface === 'Z' ? 2 : 1,
-  });
+  const page = await openSurface(browser, surface);
   const errors = [], requests = [];
   page.setDefaultTimeout(14000);
   page.on('pageerror', error => errors.push(error.message));
@@ -29,11 +26,10 @@ async function exercise(surface, width, height, lang, order) {
   const activate = async target => {
     await target.waitFor();
     if (touch) return target.tap();
-    for (let i = 0; i < 35 && !(await target.evaluate(el => el === document.activeElement)); i++)
-      await page.keyboard.press('Tab');
-    assert(await target.evaluate(el => el.matches(':focus-visible')), 'keyboard target unreachable');
+    await tabTo(page, target);
     await page.keyboard.press('Enter');
   };
+  const turn = async () => { if (surface === 'T') await rotate(page); };
   const login = async (name, token) => {
     await page.locator('#si-name').fill(name);
     await page.locator('#si-code').fill('fixture-' + token);
@@ -45,6 +41,7 @@ async function exercise(surface, width, height, lang, order) {
   };
   const plot = page.locator('main li').getByRole('button', { name: /F-01/ });
   await page.goto(new URL('?story&field&farm=farm_b', base).href, { waitUntil: 'domcontentloaded' });
+  if (surface === 'Z') await assertZoom(page);
   await login('Ann', 'a');
   await plot.waitFor();
   await page.getByRole('heading', { name: 'farm_a', exact: true }).waitFor();
@@ -80,6 +77,8 @@ async function exercise(surface, width, height, lang, order) {
   });
   await activate(plot);
   await page.locator('input[min="-40"]').waitFor();
+  await turn();
+  await page.locator('input[min="-40"]').waitFor();
   await shot('late-reply');
   await page.goto(new URL('?farm=farm_a&field', base).href, { waitUntil: 'domcontentloaded' });
   await plot.waitFor();
@@ -89,6 +88,8 @@ async function exercise(surface, width, height, lang, order) {
   await page.locator('#si-name').waitFor();
   assert.equal(await plot.count(), 0);
   assert(!/farm_a|farm_b/.test(await page.locator('body').innerText()));
+  await turn();
+  await page.locator('#si-name').waitFor();
   await shot('back');
   requests.length = 0;
   await login('Bao', 'buyer');
@@ -107,7 +108,7 @@ async function exercise(surface, width, height, lang, order) {
   await division.selectOption(other);
   const selected = await page.locator('select[name=township]').inputValue();
   if (surface === 'T') {
-    await page.setViewportSize({width: height, height: width});
+    await rotate(page);
     assert.equal(await page.locator('select[name=township]').inputValue(), selected);
   }
   const orders = await mine();
@@ -115,6 +116,7 @@ async function exercise(surface, width, height, lang, order) {
   assert(idx >= 0);
   const head = page.locator('.aq-fm-mk-order-head').nth(idx);
   await activate(head);
+  await turn();
   assert.match(await head.innerText(), /4\.13 t|4,130 kg|၄\.၁၃|၄,၁၃၀/, 'exact order quantity');
   await shot('buyer-order');
   await logout();
@@ -125,6 +127,8 @@ async function exercise(surface, width, height, lang, order) {
   await page.locator('[data-ui-panel="buyer"]').waitFor();
   assert.equal(await page.locator('.aq-fm-mk-order-head').count(), 0);
   assert(!requests.some(path => /\/contracts\/|\/telemetry\/|FarmMapView|maplibre|\/App-|\/admin\//.test(path)));
+  await turn();
+  assert.equal(await page.locator('.aq-fm-mk-order-head').count(), 0);
   await shot('buyer-switch');
   assert.deepEqual(errors, []);
   console.log(surface, lang, 'late 401 ignored, Back safe, order isolated', order.id);
@@ -141,7 +145,7 @@ try {
   assert.equal(response.status(), 201);
   const order = await response.json();
   await context.close();
-  for (const profile of profiles) for (const lang of ['en', 'my']) await exercise(...profile, lang, order);
+  for (const surface of 'PKTZ') for (const lang of ['en', 'my']) await exercise(surface, lang, order);
 } finally {
   await browser.close();
 }

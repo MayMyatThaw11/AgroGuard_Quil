@@ -1,17 +1,19 @@
 import assert from 'node:assert/strict';
-import { capture } from './fieldEvidence.mjs';
+import { capture, openSurface, assertZoom, rotate, tabTo } from './fieldEvidence.mjs';
 import { chromium } from 'playwright-core';
 
 const url = new URL(process.env.AQ_URL || 'http://127.0.0.1:15173/farmsim/');
 assert(['localhost', '127.0.0.1'].includes(url.hostname));
 const browser = await chromium.launch({ channel: 'chrome' });
-async function exercise(surface, width, height, lang) {
+async function exercise(surface, lang) {
   const touch = surface === 'P' || surface === 'T';
-  const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch, deviceScaleFactor: surface === 'Z' ? 2 : 1 });
+  const page = await openSurface(browser, surface);
   const activate = async target => {
     if (touch) return target.tap();
-    await target.press('Enter');
+    await tabTo(page, target);
+    await page.keyboard.press('Enter');
   };
+  const turn = async () => { if (surface === 'T') await rotate(page); };
   const screen = async state => {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), state + ' overflow');
     await capture(page, [surface, lang, state].join('-'));
@@ -22,6 +24,7 @@ async function exercise(surface, width, height, lang) {
     errors = [],
     plans = [];
   const corrections = [];
+  const receipts = new Set();
   let release;
   const pause = new Promise((resolve) => {
     release = resolve;
@@ -75,7 +78,8 @@ async function exercise(surface, width, height, lang) {
             rejected: partial ? [{ field: 'wind_ms', reason: 'test review required' }] : [],
           });
         }
-        seen.push(body.values.water_depth_cm);
+        if (!receipts.has(body.submission_id)) seen.push(body.values.water_depth_cm);
+        receipts.add(body.submission_id);
         if (seen.length === 1) await pause;
         return ok({
           device_id: body.device_id,
@@ -88,12 +92,18 @@ async function exercise(surface, width, height, lang) {
       return route.fulfill({ status: 404, json: { detail: 'Unexpected route' } });
     });
     await page.goto(new URL('?field&farm=farm_a', url).href, { waitUntil: 'domcontentloaded' });
+    if (surface === 'Z') await assertZoom(page);
     const plot = page.getByRole('button', { name: /Plot A/ });
     await activate(plot);
     const form = page.locator('form').filter({ has: page.locator('input[min="-40"]') });
     const input = form.locator('input[min="-40"]');
     const submit = async (value) => {
-      await input.fill(String(value));
+      if (touch) await input.fill(String(value));
+      else {
+        await tabTo(page, input);
+        await page.keyboard.press('Control+A');
+        await page.keyboard.type(String(value));
+      }
       await activate(form.locator('button[type=submit]'));
     };
     const reading = () => page.waitForRequest((r) => r.url().endsWith('/telemetry/readings'));
@@ -103,6 +113,8 @@ async function exercise(surface, width, height, lang) {
     assert(firstId);
     await page.waitForFunction(() => document.querySelector('input[min="-40"]')?.value === '');
     assert.deepEqual(seen, [2]);
+    await form.getByRole('status').waitFor();
+    await turn();
     await form.getByRole('status').waitFor();
     await screen('local-save');
     await submit(3);
@@ -143,11 +155,9 @@ async function exercise(surface, width, height, lang) {
     assert(await remove.isVisible());
     assert.equal(await page.getByText('Try again', { exact: true }).count(), 0);
     assert.equal(await form.getByRole('status').count(), 0);
-    if (surface === 'T') {
-      await page.setViewportSize({ width: height, height: width });
-      assert.equal(await input.inputValue(), '4');
-      assert(await remove.isVisible());
-    }
+    await turn();
+    assert.equal(await input.inputValue(), '4');
+    assert(await remove.isVisible());
     await screen('quota');
     await page.evaluate(() => window.restoreStore());
     await activate(remove);
@@ -170,7 +180,14 @@ async function exercise(surface, width, height, lang) {
     assert.equal(await rejected.inputValue(), '5');
     await page.getByText(/Needs correction|ပြင်ရန်လိုသည်/).waitFor();
     await screen('correction');
-    await rejected.fill('4');
+    if (touch) await rejected.fill('4');
+    else {
+      await tabTo(page, rejected);
+      await page.keyboard.press('Control+A');
+      await page.keyboard.type('4');
+    }
+    await turn();
+    assert.equal(await rejected.inputValue(), '4');
     await activate(page.getByRole('button', { name: /Retry corrected fields|ပြင်ဆင်ပြီး ထပ်ပို့ရန်/ }));
     await rejected.waitFor({ state: 'detached' });
     await page.waitForFunction(() => !/waiting|ပို့ရန်စောင့်နေ/.test(document.body.innerText));
@@ -188,6 +205,8 @@ async function exercise(surface, width, height, lang) {
     await page.getByText(/Earlier assignment entries held|ယခင်ချိတ်ဆက်မှုမှ/).waitFor();
     assert.equal(await rejected.count(), 0);
     assert.equal(corrections.length, 3);
+    await turn();
+    await page.getByText(/Earlier assignment entries held|ယခင်ချိတ်ဆက်မှုမှ/).waitFor();
     await screen('sealed');
     assert.deepEqual(errors, []);
     console.log('Scoped field, retained entry and reload passed');
@@ -199,8 +218,7 @@ async function exercise(surface, width, height, lang) {
 }
 
 try {
-  for (const profile of [['P',360,800], ['K',1440,900], ['T',768,1024], ['Z',640,400]])
-    for (const lang of ['en','my']) await exercise(...profile, lang);
+  for (const surface of 'PKTZ') for (const lang of ['en','my']) await exercise(surface, lang);
 } finally {
   await browser.close();
 }

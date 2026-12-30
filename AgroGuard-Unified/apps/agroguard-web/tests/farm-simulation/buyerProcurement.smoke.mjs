@@ -90,7 +90,9 @@ try {
   // Place a synthetic bulk preorder
   await page.locator('[data-ui-panel="buyer"] .is-head button').click();
   const form = page.locator('.aq-fm-mk-form');
-  await form.locator('select').selectOption('rice');
+  await form.locator('select').first().selectOption('rice');
+  assert(await form.locator('button').last().isDisabled());
+  await form.getByLabel('Paddy or milled rice').selectOption('milled');
   const kgInput = form.locator('input[type=number]').first();
   await kgInput.fill('1000');
 
@@ -107,6 +109,7 @@ try {
   const created = await postRes.json();
   assert.equal(created.produce, 'rice');
   assert.equal(created.qty_kg, 1000);
+  assert.equal(created.form, 'milled');
   assert.equal(created.channel, 'bulk');
 
   const mineRes = await minePromise;

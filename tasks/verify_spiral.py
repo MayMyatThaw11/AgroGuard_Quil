@@ -113,7 +113,9 @@ def require_first(rows):
         for surface in "PKTZ"
         for lang in ("en", "my")
     )
-    expected.update(r["ID"] for r in rows if r["ID"].startswith("AUTH-"))
+    expected.update(
+        f"AUTH-{number:03}-{actor}" for number in range(1, 159) for actor in "FBISR"
+    )
     first = [r for r in rows if r["Spiral"] == "1"]
     missing = expected.difference(r["ID"] for r in first)
     if missing:

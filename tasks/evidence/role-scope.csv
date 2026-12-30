@@ -1,0 +1,916 @@
+ID,Operation,Session,Expected,Status,Other farm,Unchanged,Not cached,Audited,Fields
+AUTH-001,GET /api/v1/agriquill/health,own farm,200,200,False,True,True,,status
+AUTH-002,GET /api/v1/agriquill/auth/me,own farm,200,200,False,True,True,,account|assignment_revision|farms|name|roles|sign_in_required|workspace
+AUTH-003,GET /api/v1/agriquill/data/health,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-004,GET /api/v1/agriquill/metrics,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-005,GET /api/v1/agriquill/territory-profile,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-006,GET /api/v1/agriquill/weather/now,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-007,GET /api/v1/agriquill/volcano/nearest,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-008,POST /api/v1/agriquill/dsl/lint,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-009,POST /api/v1/agriquill/sim/run,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-010,GET /api/v1/agriquill/sim/status/{task_id},own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-011,POST /api/v1/agriquill/ml/crop-predict,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-012,POST /api/v1/agriquill/ml/plant-recommend,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-013,POST /api/v1/agriquill/sim/snapshot,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-014,POST /api/v1/agriquill/actuation/approve,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-015,GET /api/v1/agriquill/ledger,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-016,POST /api/v1/agriquill/evidence/validate,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-017,POST /api/v1/agriquill/evidence/passport,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-018,POST /api/v1/agriquill/agronomy/eto,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-019,GET /api/v1/agriquill/ops/crops,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-020,POST /api/v1/agriquill/ops/plan,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-021,GET /api/v1/agriquill/fleet/fields,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-022,GET /api/v1/agriquill/farms,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-023,GET /api/v1/agriquill/farms/{farm_id},own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-024,GET /api/v1/agriquill/ecocrop/crops,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-025,GET /api/v1/agriquill/ecocrop/crops/{key},own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-026,POST /api/v1/agriquill/ecocrop/screen,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-027,GET /api/v1/agriquill/fleet,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-028,POST /api/v1/agriquill/tasks,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-029,GET /api/v1/agriquill/tasks,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-030,POST /api/v1/agriquill/agents/decisions,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-031,GET /api/v1/agriquill/jobs,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-032,POST /api/v1/agriquill/jobs/{name}/run,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-033,GET /api/v1/agriquill/jobs/status/{run_id},own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-034,GET /api/v1/agriquill/faostat/qcl,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-035,GET /api/v1/agriquill/fao/crop-calendar,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-036,GET /api/v1/agriquill/chirps/rainfall,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-037,GET /api/v1/agriquill/nasa-power/daily,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-038,GET /api/v1/agriquill/agronomy/et0,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-039,GET /api/v1/agriquill/regions,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-040,GET /api/v1/agriquill/regions/{town},own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-041,GET /api/v1/agriquill/farms/{farm_id}/region,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-042,GET /api/v1/agriquill/gleam/stress,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-043,GET /api/v1/agriquill/gleam/daily,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-044,GET /api/v1/agriquill/gfw/forest-compliance,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-045,GET /api/v1/agriquill/gfw/datasets,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-046,GET /api/v1/agriquill/gfw/coastal-vessels,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-047,GET /api/v1/agriquill/gfw/vessels,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-048,POST /api/v1/agriquill/telemetry/ttn,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-049,POST /api/v1/agriquill/telemetry/chirpstack,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-050,POST /api/v1/agriquill/telemetry/readings,own farm,200,200,False,False,True,,accepted_at|assignment_revision|device_id|event_id|observed_at|photo_pending|rejected|source|stored|submission_id
+AUTH-051,GET /api/v1/agriquill/telemetry/latest,own farm,200,200,False,True,True,,missing|reading
+AUTH-052,POST /api/v1/agriquill/contracts/verify,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-053,PUT /api/v1/agriquill/contracts/{farm_id},own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-054,GET /api/v1/agriquill/contracts/{farm_id},own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-055,POST /api/v1/agriquill/contracts/{farm_id}/plan,own farm,200,200,False,True,True,,farm_id|missing|status|tasks
+AUTH-056,GET /api/v1/agriquill/contracts,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-057,POST /api/v1/agriquill/contracts/from-site,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-058,POST /api/v1/agriquill/farms/{farm_id}/onboard,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-059,POST /api/v1/agriquill/farms/{farm_id}/parcels,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-060,GET /api/v1/agriquill/regions/{town}/crop-options,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-061,POST /api/v1/agriquill/contracts/{farm_id}/herds,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-062,GET /api/v1/agriquill/farms/{farm_id}/certificates,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-063,POST /api/v1/agriquill/farms/{farm_id}/certificates,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-064,GET /api/v1/agriquill/farms/{farm_id}/vault,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-065,POST /api/v1/agriquill/farms/{farm_id}/vault/notes,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-066,POST /api/v1/agriquill/farms/{farm_id}/vault/council,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-067,PATCH /api/v1/agriquill/farms/{farm_id}/certificates/{cert_id},own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-068,DELETE /api/v1/agriquill/farms/{farm_id}/certificates/{cert_id},own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-069,GET /api/v1/agriquill/farms/{farm_id}/fumigations,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-070,POST /api/v1/agriquill/farms/{farm_id}/fumigations,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-071,PATCH /api/v1/agriquill/farms/{farm_id}/fumigations/{fumigation_id},own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-072,DELETE /api/v1/agriquill/farms/{farm_id}/fumigations/{fumigation_id},own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-073,GET /api/v1/agriquill/contracts/{farm_id}/evidence-pack,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-074,GET /api/v1/agriquill/roadmap,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-075,GET /api/v1/agriquill/farms/{farm_id}/lots,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-076,POST /api/v1/agriquill/farms/{farm_id}/lots,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-077,GET /api/v1/agriquill/sites,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-078,POST /api/v1/agriquill/sites,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-079,PATCH /api/v1/agriquill/farms/{farm_id}/parcels/{parcel_id}/delivers-to,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-080,PATCH /api/v1/agriquill/farms/{farm_id}/lots/{lot_id},own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-081,DELETE /api/v1/agriquill/farms/{farm_id}/lots/{lot_id},own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-082,POST /api/v1/agriquill/farms/{farm_id}/lots/{lot_id}/moisture,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-083,POST /api/v1/agriquill/farms/{farm_id}/lots/{lot_id}/mill,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-084,GET /api/v1/agriquill/contracts/{farm_id}/monitoring,own farm,200,200,False,True,True,,farm_id|missing|status
+AUTH-085,GET /api/v1/agriquill/contracts/{farm_id}/satellite,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-086,GET /api/v1/agriquill/contracts/{farm_id}/risk,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-087,POST /api/v1/agriquill/contracts/{farm_id}/persona-plan,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-088,GET /api/v1/agriquill/contracts/{farm_id}/seasons,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-089,POST /api/v1/agriquill/farms/{farm_id}/parcels/{parcel_id}/season-run,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-090,GET /api/v1/agriquill/farms/{farm_id}/harvests,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-091,POST /api/v1/agriquill/farms/{farm_id}/harvests,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-092,GET /api/v1/agriquill/farms/{farm_id}/harvests/score,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-093,PATCH /api/v1/agriquill/farms/{farm_id}/harvests/{harvest_id},own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-094,DELETE /api/v1/agriquill/farms/{farm_id}/harvests/{harvest_id},own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-095,GET /api/v1/agriquill/farms/{farm_id}/site-context,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-096,GET /api/v1/agriquill/contracts/{farm_id}/site-context,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-097,GET /api/v1/agriquill/contracts/{farm_id}/model-card,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-098,GET /api/v1/agriquill/contracts/{farm_id}/flows,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-099,GET /api/v1/agriquill/contracts/{farm_id}/harvest-reference,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-100,GET /api/v1/agriquill/contracts/{farm_id}/radar,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-101,GET /api/v1/agriquill/contracts/{farm_id}/summary,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-102,GET /api/v1/agriquill/contracts/{farm_id}/check,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-103,POST /api/v1/agriquill/contracts/{farm_id}/watch,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-104,GET /api/v1/agriquill/proposals,own farm,200,200,False,True,True,,proposals
+AUTH-105,POST /api/v1/agriquill/proposals/{proposal_id}/decision,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-106,GET /api/v1/agriquill/market/benchmarks,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-107,GET /api/v1/agriquill/knowledge/search,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-108,GET /api/v1/agriquill/regional/benchmarks,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-109,POST /api/v1/agriquill/simulations/compare,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-110,POST /api/v1/agriquill/simulations/water,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-111,GET /api/v1/agriquill/market/enabled,own farm,200,200,False,True,True,,enabled
+AUTH-112,GET /api/v1/agriquill/market/status,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-113,GET /api/v1/agriquill/market/outlook,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-114,GET /api/v1/agriquill/market/outlook/towns,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-115,GET /api/v1/agriquill/market/preorders,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-116,POST /api/v1/agriquill/market/preorders,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-117,GET /api/v1/agriquill/market/preorders/mine,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-118,POST /api/v1/agriquill/market/listings,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-119,GET /api/v1/agriquill/market/cues,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-120,GET /api/v1/agriquill/market/producers/{producer_id}/season,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-121,GET /api/v1/agriquill/market/supply,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-122,POST /api/v1/agriquill/market/saved-searches,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-123,GET /api/v1/agriquill/market/cues/buyer,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-124,GET /api/v1/agriquill/market/surplus,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-125,GET /api/v1/agriquill/market/signals,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-126,GET /api/v1/agriquill/market/plant-ideas,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-127,POST /api/v1/agriquill/market/preorders/{preorder_id}/offers,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-128,GET /api/v1/agriquill/market/preorders/{preorder_id}/offers,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-129,POST /api/v1/agriquill/market/preorders/{preorder_id}/offers/{offer_id}/select,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-130,GET /api/v1/agriquill/market/offers/mine,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-131,POST /api/v1/agriquill/market/season-orders,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-132,GET /api/v1/agriquill/market/season-orders/mine,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-133,GET /api/v1/agriquill/market/season-orders/matches,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-134,POST /api/v1/agriquill/market/season-orders/{order_id}/reserve,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-135,POST /api/v1/agriquill/market/offers/{offer_id}/paid,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-136,GET /api/v1/agriquill/market/buyers/{account}/reliability,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-137,GET /api/v1/agriquill/market/offers/{offer_id}/trip,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-138,POST /api/v1/agriquill/market/offers/{offer_id}/delivery,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-139,POST /api/v1/agriquill/market/offers/{offer_id}/pickup,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-140,POST /api/v1/agriquill/market/producers,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-141,GET /api/v1/agriquill/market/producers/plan,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-142,GET /api/v1/agriquill/market/producers/mine,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-143,PATCH /api/v1/agriquill/market/producers/{producer_id},own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-144,POST /api/v1/agriquill/market/producers/{producer_id}/members,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-145,POST /api/v1/agriquill/market/producers/{producer_id}/claim,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-146,POST /api/v1/agriquill/market/producers/{producer_id}/pin,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-147,POST /api/v1/agriquill/market/producers/{producer_id}/revoke-manager,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-148,GET /api/v1/agriquill/market/producers/{producer_id}/activity,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-149,GET /api/v1/agriquill/planner/catalogue,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-150,POST /api/v1/agriquill/planner/suggest,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-151,GET /api/v1/agriquill/planner/water,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-152,GET /health,own farm,200,200,False,True,True,,status
+AUTH-153,GET /api/v1/agriquill/contracts/{farm_id}/capture,own farm,200,200,False,True,True,,farm_id|plots
+AUTH-154,POST /api/v1/agriquill/telemetry/readings/photo,own farm,200,200,False,False,True,,accepted_at|assignment_revision|device_id|event_id|evidence|observed_at|photo_pending|rejected|source|stored|submission_id
+AUTH-155,GET /api/v1/agriquill/admin/assignments,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-156,GET /api/v1/agriquill/admin/assignments/{account}/history,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-157,PUT /api/v1/agriquill/admin/assignments/{account},own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-158,PUT /api/v1/agriquill/telemetry/readings/photo,own farm,200,200,False,True,True,,accepted_at|assignment_revision|device_id|event_id|evidence|observed_at|photo_pending|rejected|source|stored|submission_id
+AUTH-159,GET /api/v1/agriquill/admin/report,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-160,GET /api/v1/agriquill/admin/report/export,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-161,GET /api/v1/agriquill/admin/report/farms/{farm_id},own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-162,PUT /api/v1/agriquill/admin/report/farms/{farm_id}/region,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-163,GET /api/v1/agriquill/admin/national-accounts,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-164,POST /api/v1/agriquill/admin/national-accounts/releases,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-165,GET /api/v1/agriquill/admin/harvest-outlook,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-166,POST /api/v1/agriquill/admin/harvest-outlook,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-167,GET /api/v1/agriquill/admin/recovery,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-168,POST /api/v1/agriquill/admin/recovery/jobs/{run_id}/retry,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-169,GET /api/v1/agriquill/admin/incidents,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-170,POST /api/v1/agriquill/admin/incidents,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-171,PUT /api/v1/agriquill/admin/incidents/{case_id}/reviewer,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-172,POST /api/v1/agriquill/admin/incidents/{case_id}/resolve,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-173,GET /api/v1/agriquill/contracts/{farm_id}/followups,own farm,200,200,False,True,True,,followups
+AUTH-174,POST /api/v1/agriquill/contracts/{farm_id}/followups,own farm,200,200,False,False,True,,evidence|farm_id|id|note|paddy_id|reason|received_at|reported_at|reported_by|resolved_at|resolved_by|status|title
+AUTH-175,POST /api/v1/agriquill/contracts/{farm_id}/followups/{followup_id}/resolve,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-176,POST /api/v1/agriquill/market/listings/{listing_id}/consent,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-177,POST /api/v1/agriquill/market/listings/{listing_id}/inspection,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-178,POST /api/v1/agriquill/market/lots/derive,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-179,POST /api/v1/agriquill/market/offers/{offer_id}/rejected,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-180,POST /api/v1/agriquill/market/offers/{offer_id}/cancel,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-181,POST /api/v1/agriquill/market/offers/{offer_id}/freight-quote,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-182,GET /api/v1/agriquill/market/offers/{offer_id}/settlement,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-183,POST /api/v1/agriquill/market/offers/{offer_id}/settlement,own farm,403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-001,GET /api/v1/agriquill/health,IT,200,200,False,True,True,none,status
+AUTH-002,GET /api/v1/agriquill/auth/me,IT,200,200,False,True,True,none,account|farms|name|roles|sign_in_required|workspace
+AUTH-003,GET /api/v1/agriquill/data/health,IT,200,200,False,True,True,True,gfw_forest|gleam|global_fishing_watch|sitecontext_open_meteo|sitecontext_overpass|sitecontext_soilgrids
+AUTH-004,GET /api/v1/agriquill/metrics,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-005,GET /api/v1/agriquill/territory-profile,IT,200,200,False,True,True,True,cached_target_ms|latency_ms|location|soil_profile|weather_forecast
+AUTH-006,GET /api/v1/agriquill/weather/now,IT,200,200,False,True,True,True,current|missing|provider|source
+AUTH-007,GET /api/v1/agriquill/volcano/nearest,IT,200,200,False,True,True,True,km|missing|source|volcano
+AUTH-008,POST /api/v1/agriquill/dsl/lint,IT,200,200,False,True,True,True,contract|diagnostics|is_valid|sha256
+AUTH-009,POST /api/v1/agriquill/sim/run,IT,503,503,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-010,GET /api/v1/agriquill/sim/status/{task_id},IT,200,200,False,True,True,True,status|task_id
+AUTH-011,POST /api/v1/agriquill/ml/crop-predict,IT,200,200,False,True,True,True,alternatives|confidence_percent|crop|measured_latency_ms|validation
+AUTH-012,POST /api/v1/agriquill/ml/plant-recommend,IT,200,200,False,True,True,True,measured_latency_ms|recommendations|validation
+AUTH-013,POST /api/v1/agriquill/sim/snapshot,IT,200,200,False,True,True,True,calibrationStatus|dayIndex|inputHash|modelVersion|operations|runId|scenarioId|scenarioLabel|seasonDays|timestamp|weatherState|zoneStates
+AUTH-014,POST /api/v1/agriquill/actuation/approve,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-015,GET /api/v1/agriquill/ledger,IT,200,200,False,True,True,True,entries|head|valid
+AUTH-016,POST /api/v1/agriquill/evidence/validate,IT,200,200,False,True,True,True,errors|quality_flag|valid
+AUTH-017,POST /api/v1/agriquill/evidence/passport,IT,200,200,False,True,True,True,conflicted|known|missing|stale|total
+AUTH-018,POST /api/v1/agriquill/agronomy/eto,IT,200,200,False,True,True,True,aquacrop|equation|et0_mm_day
+AUTH-019,GET /api/v1/agriquill/ops/crops,IT,200,200,False,True,True,True,categories|countries|crops
+AUTH-020,POST /api/v1/agriquill/ops/plan,IT,200,200,False,False,True,True,approval_policy|crew|farm_id|forecast|ledger_commit_hash|location|paddies_without_action|pest_thresholds|schedule|shadow|tasks|thresholds
+AUTH-021,GET /api/v1/agriquill/fleet/fields,IT,200,200,False,True,True,True,awd_safe_depth_cm|counts|fields|limit|offset|provenance|seed|total
+AUTH-022,GET /api/v1/agriquill/farms,IT,200,200,False,True,True,True,100 rows
+AUTH-023,GET /api/v1/agriquill/farms/{farm_id},IT,200,200,False,True,True,True,country|id|lat|lon|machines|name|organic|paddies|region|site|town
+AUTH-024,GET /api/v1/agriquill/ecocrop/crops,IT,200,200,False,True,True,True,crops|retrieved_at|source
+AUTH-025,GET /api/v1/agriquill/ecocrop/crops/{key},IT,200,200,False,True,True,True,abiotic_susceptibility|abiotic_tolerance|altitude_m|category|climate_zone|code|crop_cycle_days|habit|killing_temp_early_c|killing_temp_rest_c|latitude_deg|life_
+AUTH-026,POST /api/v1/agriquill/ecocrop/screen,IT,200,200,False,True,True,True,crop|factors|note|source|verdict
+AUTH-027,GET /api/v1/agriquill/fleet,IT,200,200,False,True,True,True,169 rows
+AUTH-028,POST /api/v1/agriquill/tasks,IT,200,200,False,False,True,True,1 rows
+AUTH-029,GET /api/v1/agriquill/tasks,IT,200,200,False,True,True,True,1 rows
+AUTH-030,POST /api/v1/agriquill/agents/decisions,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-031,GET /api/v1/agriquill/jobs,IT,200,200,False,True,True,True,jobs|scheduler_interval_s
+AUTH-032,POST /api/v1/agriquill/jobs/{name}/run,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-033,GET /api/v1/agriquill/jobs/status/{run_id},IT,200,200,False,True,True,True,job|run_id|status
+AUTH-034,GET /api/v1/agriquill/faostat/qcl,IT,200,200,False,True,True,True,country|missing|provider|records|source
+AUTH-035,GET /api/v1/agriquill/fao/crop-calendar,IT,200,200,False,True,True,True,country|entries|missing|provider|source
+AUTH-036,GET /api/v1/agriquill/chirps/rainfall,IT,200,200,False,True,True,True,cell|location|missing|provenance|provider|series|source|statistics|step|unit
+AUTH-037,GET /api/v1/agriquill/nasa-power/daily,IT,200,200,False,True,True,True,days|location|missing|provider|source
+AUTH-038,GET /api/v1/agriquill/agronomy/et0,IT,200,200,False,True,True,True,date|elevation_m|et0_mm_day|inputs|method|method_source|missing|provenance|source
+AUTH-039,GET /api/v1/agriquill/regions,IT,200,200,False,True,True,True,built_at|missing|note|regions
+AUTH-040,GET /api/v1/agriquill/regions/{town},IT,200,200,False,True,True,True,built_at|country|crop_calendar|evaporation|faostat|farm_count|iso3|latitude|longitude|missing|note|provenance|rainfall|snapshot_age_days|town|weather
+AUTH-041,GET /api/v1/agriquill/farms/{farm_id}/region,IT,200,200,False,True,True,True,built_at|country|crop_calendar|evaporation|faostat|farm_count|farm_id|iso3|latitude|longitude|missing|note|provenance|rainfall|snapshot_age_days|town|weather
+AUTH-042,GET /api/v1/agriquill/gleam/stress,IT,200,200,False,True,True,True,location|missing|provider|source|variables
+AUTH-043,GET /api/v1/agriquill/gleam/daily,IT,200,200,False,True,True,True,location|missing|provider|source|variables
+AUTH-044,GET /api/v1/agriquill/gfw/forest-compliance,IT,200,200,False,True,True,True,aquaculture_ponds_2018|fire_alerts|location|missing|primary_forest_loss|provenance|provider|scope|tree_cover_loss
+AUTH-045,GET /api/v1/agriquill/gfw/datasets,IT,200,200,False,True,True,True,hits|missing|provider|source|term
+AUTH-046,GET /api/v1/agriquill/gfw/coastal-vessels,IT,200,200,False,True,True,True,fishing_effort|fishing_events|location|missing|provenance|provider|scope|window
+AUTH-047,GET /api/v1/agriquill/gfw/vessels,IT,200,200,False,True,True,True,missing|provider|query|source|vessels
+AUTH-048,POST /api/v1/agriquill/telemetry/ttn,IT,401,401,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-049,POST /api/v1/agriquill/telemetry/chirpstack,IT,401,401,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-050,POST /api/v1/agriquill/telemetry/readings,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-051,GET /api/v1/agriquill/telemetry/latest,IT,200,200,False,True,True,True,missing|reading
+AUTH-052,POST /api/v1/agriquill/contracts/verify,IT,200,200,False,True,True,True,contract|diagnostics|is_valid|sha256
+AUTH-053,PUT /api/v1/agriquill/contracts/{farm_id},IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-054,GET /api/v1/agriquill/contracts/{farm_id},IT,200,200,False,True,True,True,contract|diagnostics|farm_id|is_valid|sha256|text
+AUTH-055,POST /api/v1/agriquill/contracts/{farm_id}/plan,IT,200,200,False,True,True,True,farm_id|missing|status|tasks
+AUTH-056,GET /api/v1/agriquill/contracts,IT,200,200,False,True,True,True,contracts
+AUTH-057,POST /api/v1/agriquill/contracts/from-site,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-058,POST /api/v1/agriquill/farms/{farm_id}/onboard,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-059,POST /api/v1/agriquill/farms/{farm_id}/parcels,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-060,GET /api/v1/agriquill/regions/{town}/crop-options,IT,200,200,False,True,True,True,country|missing|note|options|price_source|price_updated|site|town
+AUTH-061,POST /api/v1/agriquill/contracts/{farm_id}/herds,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-062,GET /api/v1/agriquill/farms/{farm_id}/certificates,IT,200,200,False,True,True,True,alert_days|alerts|certificates|farm_id|limit|offset|today|total
+AUTH-063,POST /api/v1/agriquill/farms/{farm_id}/certificates,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-064,GET /api/v1/agriquill/farms/{farm_id}/vault,IT,200,200,False,False,True,True,checks|councils|farm|farm_id|markdown|notes|path
+AUTH-065,POST /api/v1/agriquill/farms/{farm_id}/vault/notes,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-066,POST /api/v1/agriquill/farms/{farm_id}/vault/council,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-067,PATCH /api/v1/agriquill/farms/{farm_id}/certificates/{cert_id},IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-068,DELETE /api/v1/agriquill/farms/{farm_id}/certificates/{cert_id},IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-069,GET /api/v1/agriquill/farms/{farm_id}/fumigations,IT,200,200,False,True,True,True,0 rows
+AUTH-070,POST /api/v1/agriquill/farms/{farm_id}/fumigations,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-071,PATCH /api/v1/agriquill/farms/{farm_id}/fumigations/{fumigation_id},IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-072,DELETE /api/v1/agriquill/farms/{farm_id}/fumigations/{fumigation_id},IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-073,GET /api/v1/agriquill/contracts/{farm_id}/evidence-pack,IT,200,200,False,True,True,True,certificates|conversion|coverage|fumigations|gate_history|harvests|inputs|lots|plot|receipt|scope|shipment
+AUTH-074,GET /api/v1/agriquill/roadmap,IT,200,200,False,True,True,True,blocked|harnesses
+AUTH-075,GET /api/v1/agriquill/farms/{farm_id}/lots,IT,200,200,False,True,True,True,drying_order|farm_id|harvest_mass_kg|limit|lots|offset|store_max_moisture_pct|total
+AUTH-076,POST /api/v1/agriquill/farms/{farm_id}/lots,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-077,GET /api/v1/agriquill/sites,IT,200,200,False,True,True,True,sites
+AUTH-078,POST /api/v1/agriquill/sites,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-079,PATCH /api/v1/agriquill/farms/{farm_id}/parcels/{parcel_id}/delivers-to,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-080,PATCH /api/v1/agriquill/farms/{farm_id}/lots/{lot_id},IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-081,DELETE /api/v1/agriquill/farms/{farm_id}/lots/{lot_id},IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-082,POST /api/v1/agriquill/farms/{farm_id}/lots/{lot_id}/moisture,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-083,POST /api/v1/agriquill/farms/{farm_id}/lots/{lot_id}/mill,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-084,GET /api/v1/agriquill/contracts/{farm_id}/monitoring,IT,200,200,False,True,True,True,farm_id|missing|status
+AUTH-085,GET /api/v1/agriquill/contracts/{farm_id}/satellite,IT,200,200,False,True,True,True,farm_id|parcels|provenance|window_days
+AUTH-086,GET /api/v1/agriquill/contracts/{farm_id}/risk,IT,200,200,False,True,True,True,farm_id|level|missing
+AUTH-087,POST /api/v1/agriquill/contracts/{farm_id}/persona-plan,IT,200,200,False,True,True,True,farm_id|missing|status
+AUTH-088,GET /api/v1/agriquill/contracts/{farm_id}/seasons,IT,200,200,False,True,True,True,farm_id|month|months|now|reason|rule|runs
+AUTH-089,POST /api/v1/agriquill/farms/{farm_id}/parcels/{parcel_id}/season-run,IT,200,200,False,True,True,True,cached|comparison|farm_id|parcel_id|plan_sha256|spread|status|years
+AUTH-090,GET /api/v1/agriquill/farms/{farm_id}/harvests,IT,200,200,False,True,True,True,farm_id|harvests|limit|offset|total
+AUTH-091,POST /api/v1/agriquill/farms/{farm_id}/harvests,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-092,GET /api/v1/agriquill/farms/{farm_id}/harvests/score,IT,200,200,False,False,True,True,baseline|calibration|engines|farm_id|min_pairs|min_pairs_basis|note|scored_at|skipped|status
+AUTH-093,PATCH /api/v1/agriquill/farms/{farm_id}/harvests/{harvest_id},IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-094,DELETE /api/v1/agriquill/farms/{farm_id}/harvests/{harvest_id},IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-095,GET /api/v1/agriquill/farms/{farm_id}/site-context,IT,200,200,False,True,True,True,facts|failed|farm_id|lat|lon|pinIn|retrievedAt|samples
+AUTH-096,GET /api/v1/agriquill/contracts/{farm_id}/site-context,IT,200,200,False,True,True,True,facts|failed|farm_id|lat|lon|pinIn|retrievedAt|samples
+AUTH-097,GET /api/v1/agriquill/contracts/{farm_id}/model-card,IT,200,200,False,True,True,True,farm_id|generated_at|note|rows|statuses
+AUTH-098,GET /api/v1/agriquill/contracts/{farm_id}/flows,IT,200,200,False,True,True,True,farm_id|missing|status
+AUTH-099,GET /api/v1/agriquill/contracts/{farm_id}/harvest-reference,IT,200,200,False,True,True,True,country|country_name|farm_id|note|parcels|provenance
+AUTH-100,GET /api/v1/agriquill/contracts/{farm_id}/radar,IT,200,200,False,True,True,True,farm_id|parcels|shadow|window_days
+AUTH-101,GET /api/v1/agriquill/contracts/{farm_id}/summary,IT,200,200,False,True,True,True,contract|decisions|farm_id|ledger|missing|monitoring|name|proposals|weather|work
+AUTH-102,GET /api/v1/agriquill/contracts/{farm_id}/check,IT,200,200,False,True,True,True,backtest|farm_id|inputs|spray_recent
+AUTH-103,POST /api/v1/agriquill/contracts/{farm_id}/watch,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-104,GET /api/v1/agriquill/proposals,IT,200,200,False,True,True,True,proposals
+AUTH-105,POST /api/v1/agriquill/proposals/{proposal_id}/decision,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-106,GET /api/v1/agriquill/market/benchmarks,IT,200,200,False,True,True,True,crops|missing|provider|source
+AUTH-107,GET /api/v1/agriquill/knowledge/search,IT,200,200,False,False,True,True,hits|index_built_at|missing|note|provenance|query
+AUTH-108,GET /api/v1/agriquill/regional/benchmarks,IT,200,200,False,True,True,True,comparisons|coverage|crops|floods|metrics|periods|reason|regions|rows|runs|schema|version|warnings
+AUTH-109,POST /api/v1/agriquill/simulations/compare,IT,200,200,False,True,True,True,benchmark|calculation_version|difference_mmk|inputs|mixed|revision|rice|simulated|warnings|yield_basis|yield_t_ha
+AUTH-110,POST /api/v1/agriquill/simulations/water,IT,200,200,False,True,True,True,action_day|actuated|area_ha|branches|dates|floor_cm|forecast_rain_mm|horizon_days|lift_cm|method|missing|model_version|next_day_forecasts|origin|revision|simula
+AUTH-111,GET /api/v1/agriquill/market/enabled,IT,200,200,False,True,True,none,enabled
+AUTH-112,GET /api/v1/agriquill/market/status,IT,200,200,False,True,True,True,enabled
+AUTH-113,GET /api/v1/agriquill/market/outlook,IT,200,200,False,True,True,True,advice|baseline|coverage|demand_kg|level|market_open|nearby|on|price|produce|ratio|supply_kg|town|verdict|window_days|yield_status
+AUTH-114,GET /api/v1/agriquill/market/outlook/towns,IT,200,200,False,True,True,True,0 rows
+AUTH-115,GET /api/v1/agriquill/market/preorders,IT,200,200,False,True,True,True,0 rows
+AUTH-116,POST /api/v1/agriquill/market/preorders,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-117,GET /api/v1/agriquill/market/preorders/mine,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-118,POST /api/v1/agriquill/market/listings,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-119,GET /api/v1/agriquill/market/cues,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-120,GET /api/v1/agriquill/market/producers/{producer_id}/season,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-121,GET /api/v1/agriquill/market/supply,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-122,POST /api/v1/agriquill/market/saved-searches,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-123,GET /api/v1/agriquill/market/cues/buyer,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-124,GET /api/v1/agriquill/market/surplus,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-125,GET /api/v1/agriquill/market/signals,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-126,GET /api/v1/agriquill/market/plant-ideas,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-127,POST /api/v1/agriquill/market/preorders/{preorder_id}/offers,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-128,GET /api/v1/agriquill/market/preorders/{preorder_id}/offers,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-129,POST /api/v1/agriquill/market/preorders/{preorder_id}/offers/{offer_id}/select,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-130,GET /api/v1/agriquill/market/offers/mine,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-131,POST /api/v1/agriquill/market/season-orders,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-132,GET /api/v1/agriquill/market/season-orders/mine,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-133,GET /api/v1/agriquill/market/season-orders/matches,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-134,POST /api/v1/agriquill/market/season-orders/{order_id}/reserve,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-135,POST /api/v1/agriquill/market/offers/{offer_id}/paid,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-136,GET /api/v1/agriquill/market/buyers/{account}/reliability,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-137,GET /api/v1/agriquill/market/offers/{offer_id}/trip,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-138,POST /api/v1/agriquill/market/offers/{offer_id}/delivery,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-139,POST /api/v1/agriquill/market/offers/{offer_id}/pickup,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-140,POST /api/v1/agriquill/market/producers,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-141,GET /api/v1/agriquill/market/producers/plan,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-142,GET /api/v1/agriquill/market/producers/mine,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-143,PATCH /api/v1/agriquill/market/producers/{producer_id},IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-144,POST /api/v1/agriquill/market/producers/{producer_id}/members,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-145,POST /api/v1/agriquill/market/producers/{producer_id}/claim,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-146,POST /api/v1/agriquill/market/producers/{producer_id}/pin,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-147,POST /api/v1/agriquill/market/producers/{producer_id}/revoke-manager,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-148,GET /api/v1/agriquill/market/producers/{producer_id}/activity,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-149,GET /api/v1/agriquill/planner/catalogue,IT,200,200,False,True,True,True,species|status
+AUTH-150,POST /api/v1/agriquill/planner/suggest,IT,200,200,False,True,True,True,5 rows
+AUTH-151,GET /api/v1/agriquill/planner/water,IT,200,200,False,True,True,True,evaporation|first_below|min_cm|refill|runs|seepage_mm_day|start_cm|status|trench
+AUTH-152,GET /health,IT,200,200,False,True,True,none,status
+AUTH-153,GET /api/v1/agriquill/contracts/{farm_id}/capture,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-154,POST /api/v1/agriquill/telemetry/readings/photo,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-155,GET /api/v1/agriquill/admin/assignments,IT,200,200,False,True,True,True,accounts
+AUTH-156,GET /api/v1/agriquill/admin/assignments/{account}/history,IT,200,200,False,True,True,True,changes
+AUTH-157,PUT /api/v1/agriquill/admin/assignments/{account},IT,422,422,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-158,PUT /api/v1/agriquill/telemetry/readings/photo,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-159,GET /api/v1/agriquill/admin/report,IT,200,200,False,True,True,True,countries|cutoff|harvest_basis|since|totals|unlocated|until
+AUTH-160,GET /api/v1/agriquill/admin/report/export,IT,200,200,False,True,True,True,text/csv; charset=utf-8
+AUTH-161,GET /api/v1/agriquill/admin/report/farms/{farm_id},IT,200,200,False,True,True,True,area_ha|country|farm_id|harvest_kg|harvest_records|harvests|location_status|name|parcels|region|region_review|users
+AUTH-162,PUT /api/v1/agriquill/admin/report/farms/{farm_id}/region,IT,200,200,False,False,True,True,farm_id|location|reason|region|reviewed_at|reviewed_by
+AUTH-163,GET /api/v1/agriquill/admin/national-accounts,IT,200,200,False,True,True,True,farms|national_estimate|national_estimate_reason|official|official_reason|period|share_pct|share_reason|vintages
+AUTH-164,POST /api/v1/agriquill/admin/national-accounts/releases,IT,200,200,False,False,True,True,country|edition|imported_at|imported_by|period|price_basis|published_on|sector|series|source_url|unit|value
+AUTH-165,GET /api/v1/agriquill/admin/harvest-outlook,IT,200,200,False,True,True,True,basis|outlooks
+AUTH-166,POST /api/v1/agriquill/admin/harvest-outlook,IT,200,200,False,False,True,True,capacity_source|capacity_t|id|issued|issued_at|issued_by|plans|window_from|window_to
+AUTH-167,GET /api/v1/agriquill/admin/recovery,IT,200,200,False,True,True,True,checked_at|feeds|gaps|jobs|market|rejected|services
+AUTH-168,POST /api/v1/agriquill/admin/recovery/jobs/{run_id}/retry,IT,404,404,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-169,GET /api/v1/agriquill/admin/incidents,IT,200,200,False,True,True,True,cases|me|reviewers|signals
+AUTH-170,POST /api/v1/agriquill/admin/incidents,IT,404,404,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-171,PUT /api/v1/agriquill/admin/incidents/{case_id}/reviewer,IT,404,404,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-172,POST /api/v1/agriquill/admin/incidents/{case_id}/resolve,IT,404,404,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-173,GET /api/v1/agriquill/contracts/{farm_id}/followups,IT,200,200,False,True,True,True,followups
+AUTH-174,POST /api/v1/agriquill/contracts/{farm_id}/followups,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-175,POST /api/v1/agriquill/contracts/{farm_id}/followups/{followup_id}/resolve,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-176,POST /api/v1/agriquill/market/listings/{listing_id}/consent,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-177,POST /api/v1/agriquill/market/listings/{listing_id}/inspection,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-178,POST /api/v1/agriquill/market/lots/derive,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-179,POST /api/v1/agriquill/market/offers/{offer_id}/rejected,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-180,POST /api/v1/agriquill/market/offers/{offer_id}/cancel,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-181,POST /api/v1/agriquill/market/offers/{offer_id}/freight-quote,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-182,GET /api/v1/agriquill/market/offers/{offer_id}/settlement,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-183,POST /api/v1/agriquill/market/offers/{offer_id}/settlement,IT,403,403,False,True,True,True,code|detail|message|request_id|status|timestamp
+AUTH-001,GET /api/v1/agriquill/health,"farmer revoked, signed in again",200,200,False,True,True,,status
+AUTH-002,GET /api/v1/agriquill/auth/me,"farmer revoked, signed in again",200,200,False,True,True,,account|assignment_revision|farms|name|roles|sign_in_required|workspace
+AUTH-003,GET /api/v1/agriquill/data/health,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-004,GET /api/v1/agriquill/metrics,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-005,GET /api/v1/agriquill/territory-profile,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-006,GET /api/v1/agriquill/weather/now,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-007,GET /api/v1/agriquill/volcano/nearest,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-008,POST /api/v1/agriquill/dsl/lint,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-009,POST /api/v1/agriquill/sim/run,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-010,GET /api/v1/agriquill/sim/status/{task_id},"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-011,POST /api/v1/agriquill/ml/crop-predict,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-012,POST /api/v1/agriquill/ml/plant-recommend,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-013,POST /api/v1/agriquill/sim/snapshot,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-014,POST /api/v1/agriquill/actuation/approve,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-015,GET /api/v1/agriquill/ledger,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-016,POST /api/v1/agriquill/evidence/validate,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-017,POST /api/v1/agriquill/evidence/passport,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-018,POST /api/v1/agriquill/agronomy/eto,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-019,GET /api/v1/agriquill/ops/crops,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-020,POST /api/v1/agriquill/ops/plan,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-021,GET /api/v1/agriquill/fleet/fields,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-022,GET /api/v1/agriquill/farms,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-023,GET /api/v1/agriquill/farms/{farm_id},"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-024,GET /api/v1/agriquill/ecocrop/crops,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-025,GET /api/v1/agriquill/ecocrop/crops/{key},"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-026,POST /api/v1/agriquill/ecocrop/screen,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-027,GET /api/v1/agriquill/fleet,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-028,POST /api/v1/agriquill/tasks,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-029,GET /api/v1/agriquill/tasks,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-030,POST /api/v1/agriquill/agents/decisions,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-031,GET /api/v1/agriquill/jobs,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-032,POST /api/v1/agriquill/jobs/{name}/run,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-033,GET /api/v1/agriquill/jobs/status/{run_id},"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-034,GET /api/v1/agriquill/faostat/qcl,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-035,GET /api/v1/agriquill/fao/crop-calendar,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-036,GET /api/v1/agriquill/chirps/rainfall,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-037,GET /api/v1/agriquill/nasa-power/daily,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-038,GET /api/v1/agriquill/agronomy/et0,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-039,GET /api/v1/agriquill/regions,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-040,GET /api/v1/agriquill/regions/{town},"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-041,GET /api/v1/agriquill/farms/{farm_id}/region,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-042,GET /api/v1/agriquill/gleam/stress,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-043,GET /api/v1/agriquill/gleam/daily,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-044,GET /api/v1/agriquill/gfw/forest-compliance,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-045,GET /api/v1/agriquill/gfw/datasets,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-046,GET /api/v1/agriquill/gfw/coastal-vessels,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-047,GET /api/v1/agriquill/gfw/vessels,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-048,POST /api/v1/agriquill/telemetry/ttn,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-049,POST /api/v1/agriquill/telemetry/chirpstack,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-050,POST /api/v1/agriquill/telemetry/readings,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-051,GET /api/v1/agriquill/telemetry/latest,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-052,POST /api/v1/agriquill/contracts/verify,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-053,PUT /api/v1/agriquill/contracts/{farm_id},"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-054,GET /api/v1/agriquill/contracts/{farm_id},"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-055,POST /api/v1/agriquill/contracts/{farm_id}/plan,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-056,GET /api/v1/agriquill/contracts,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-057,POST /api/v1/agriquill/contracts/from-site,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-058,POST /api/v1/agriquill/farms/{farm_id}/onboard,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-059,POST /api/v1/agriquill/farms/{farm_id}/parcels,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-060,GET /api/v1/agriquill/regions/{town}/crop-options,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-061,POST /api/v1/agriquill/contracts/{farm_id}/herds,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-062,GET /api/v1/agriquill/farms/{farm_id}/certificates,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-063,POST /api/v1/agriquill/farms/{farm_id}/certificates,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-064,GET /api/v1/agriquill/farms/{farm_id}/vault,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-065,POST /api/v1/agriquill/farms/{farm_id}/vault/notes,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-066,POST /api/v1/agriquill/farms/{farm_id}/vault/council,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-067,PATCH /api/v1/agriquill/farms/{farm_id}/certificates/{cert_id},"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-068,DELETE /api/v1/agriquill/farms/{farm_id}/certificates/{cert_id},"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-069,GET /api/v1/agriquill/farms/{farm_id}/fumigations,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-070,POST /api/v1/agriquill/farms/{farm_id}/fumigations,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-071,PATCH /api/v1/agriquill/farms/{farm_id}/fumigations/{fumigation_id},"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-072,DELETE /api/v1/agriquill/farms/{farm_id}/fumigations/{fumigation_id},"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-073,GET /api/v1/agriquill/contracts/{farm_id}/evidence-pack,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-074,GET /api/v1/agriquill/roadmap,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-075,GET /api/v1/agriquill/farms/{farm_id}/lots,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-076,POST /api/v1/agriquill/farms/{farm_id}/lots,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-077,GET /api/v1/agriquill/sites,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-078,POST /api/v1/agriquill/sites,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-079,PATCH /api/v1/agriquill/farms/{farm_id}/parcels/{parcel_id}/delivers-to,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-080,PATCH /api/v1/agriquill/farms/{farm_id}/lots/{lot_id},"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-081,DELETE /api/v1/agriquill/farms/{farm_id}/lots/{lot_id},"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-082,POST /api/v1/agriquill/farms/{farm_id}/lots/{lot_id}/moisture,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-083,POST /api/v1/agriquill/farms/{farm_id}/lots/{lot_id}/mill,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-084,GET /api/v1/agriquill/contracts/{farm_id}/monitoring,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-085,GET /api/v1/agriquill/contracts/{farm_id}/satellite,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-086,GET /api/v1/agriquill/contracts/{farm_id}/risk,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-087,POST /api/v1/agriquill/contracts/{farm_id}/persona-plan,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-088,GET /api/v1/agriquill/contracts/{farm_id}/seasons,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-089,POST /api/v1/agriquill/farms/{farm_id}/parcels/{parcel_id}/season-run,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-090,GET /api/v1/agriquill/farms/{farm_id}/harvests,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-091,POST /api/v1/agriquill/farms/{farm_id}/harvests,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-092,GET /api/v1/agriquill/farms/{farm_id}/harvests/score,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-093,PATCH /api/v1/agriquill/farms/{farm_id}/harvests/{harvest_id},"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-094,DELETE /api/v1/agriquill/farms/{farm_id}/harvests/{harvest_id},"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-095,GET /api/v1/agriquill/farms/{farm_id}/site-context,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-096,GET /api/v1/agriquill/contracts/{farm_id}/site-context,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-097,GET /api/v1/agriquill/contracts/{farm_id}/model-card,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-098,GET /api/v1/agriquill/contracts/{farm_id}/flows,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-099,GET /api/v1/agriquill/contracts/{farm_id}/harvest-reference,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-100,GET /api/v1/agriquill/contracts/{farm_id}/radar,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-101,GET /api/v1/agriquill/contracts/{farm_id}/summary,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-102,GET /api/v1/agriquill/contracts/{farm_id}/check,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-103,POST /api/v1/agriquill/contracts/{farm_id}/watch,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-104,GET /api/v1/agriquill/proposals,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-105,POST /api/v1/agriquill/proposals/{proposal_id}/decision,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-106,GET /api/v1/agriquill/market/benchmarks,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-107,GET /api/v1/agriquill/knowledge/search,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-108,GET /api/v1/agriquill/regional/benchmarks,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-109,POST /api/v1/agriquill/simulations/compare,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-110,POST /api/v1/agriquill/simulations/water,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-111,GET /api/v1/agriquill/market/enabled,"farmer revoked, signed in again",200,200,False,True,True,,enabled
+AUTH-112,GET /api/v1/agriquill/market/status,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-113,GET /api/v1/agriquill/market/outlook,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-114,GET /api/v1/agriquill/market/outlook/towns,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-115,GET /api/v1/agriquill/market/preorders,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-116,POST /api/v1/agriquill/market/preorders,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-117,GET /api/v1/agriquill/market/preorders/mine,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-118,POST /api/v1/agriquill/market/listings,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-119,GET /api/v1/agriquill/market/cues,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-120,GET /api/v1/agriquill/market/producers/{producer_id}/season,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-121,GET /api/v1/agriquill/market/supply,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-122,POST /api/v1/agriquill/market/saved-searches,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-123,GET /api/v1/agriquill/market/cues/buyer,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-124,GET /api/v1/agriquill/market/surplus,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-125,GET /api/v1/agriquill/market/signals,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-126,GET /api/v1/agriquill/market/plant-ideas,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-127,POST /api/v1/agriquill/market/preorders/{preorder_id}/offers,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-128,GET /api/v1/agriquill/market/preorders/{preorder_id}/offers,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-129,POST /api/v1/agriquill/market/preorders/{preorder_id}/offers/{offer_id}/select,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-130,GET /api/v1/agriquill/market/offers/mine,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-131,POST /api/v1/agriquill/market/season-orders,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-132,GET /api/v1/agriquill/market/season-orders/mine,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-133,GET /api/v1/agriquill/market/season-orders/matches,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-134,POST /api/v1/agriquill/market/season-orders/{order_id}/reserve,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-135,POST /api/v1/agriquill/market/offers/{offer_id}/paid,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-136,GET /api/v1/agriquill/market/buyers/{account}/reliability,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-137,GET /api/v1/agriquill/market/offers/{offer_id}/trip,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-138,POST /api/v1/agriquill/market/offers/{offer_id}/delivery,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-139,POST /api/v1/agriquill/market/offers/{offer_id}/pickup,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-140,POST /api/v1/agriquill/market/producers,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-141,GET /api/v1/agriquill/market/producers/plan,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-142,GET /api/v1/agriquill/market/producers/mine,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-143,PATCH /api/v1/agriquill/market/producers/{producer_id},"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-144,POST /api/v1/agriquill/market/producers/{producer_id}/members,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-145,POST /api/v1/agriquill/market/producers/{producer_id}/claim,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-146,POST /api/v1/agriquill/market/producers/{producer_id}/pin,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-147,POST /api/v1/agriquill/market/producers/{producer_id}/revoke-manager,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-148,GET /api/v1/agriquill/market/producers/{producer_id}/activity,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-149,GET /api/v1/agriquill/planner/catalogue,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-150,POST /api/v1/agriquill/planner/suggest,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-151,GET /api/v1/agriquill/planner/water,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-152,GET /health,"farmer revoked, signed in again",200,200,False,True,True,,status
+AUTH-153,GET /api/v1/agriquill/contracts/{farm_id}/capture,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-154,POST /api/v1/agriquill/telemetry/readings/photo,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-155,GET /api/v1/agriquill/admin/assignments,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-156,GET /api/v1/agriquill/admin/assignments/{account}/history,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-157,PUT /api/v1/agriquill/admin/assignments/{account},"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-158,PUT /api/v1/agriquill/telemetry/readings/photo,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-159,GET /api/v1/agriquill/admin/report,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-160,GET /api/v1/agriquill/admin/report/export,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-161,GET /api/v1/agriquill/admin/report/farms/{farm_id},"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-162,PUT /api/v1/agriquill/admin/report/farms/{farm_id}/region,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-163,GET /api/v1/agriquill/admin/national-accounts,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-164,POST /api/v1/agriquill/admin/national-accounts/releases,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-165,GET /api/v1/agriquill/admin/harvest-outlook,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-166,POST /api/v1/agriquill/admin/harvest-outlook,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-167,GET /api/v1/agriquill/admin/recovery,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-168,POST /api/v1/agriquill/admin/recovery/jobs/{run_id}/retry,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-169,GET /api/v1/agriquill/admin/incidents,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-170,POST /api/v1/agriquill/admin/incidents,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-171,PUT /api/v1/agriquill/admin/incidents/{case_id}/reviewer,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-172,POST /api/v1/agriquill/admin/incidents/{case_id}/resolve,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-173,GET /api/v1/agriquill/contracts/{farm_id}/followups,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-174,POST /api/v1/agriquill/contracts/{farm_id}/followups,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-175,POST /api/v1/agriquill/contracts/{farm_id}/followups/{followup_id}/resolve,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-176,POST /api/v1/agriquill/market/listings/{listing_id}/consent,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-177,POST /api/v1/agriquill/market/listings/{listing_id}/inspection,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-178,POST /api/v1/agriquill/market/lots/derive,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-179,POST /api/v1/agriquill/market/offers/{offer_id}/rejected,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-180,POST /api/v1/agriquill/market/offers/{offer_id}/cancel,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-181,POST /api/v1/agriquill/market/offers/{offer_id}/freight-quote,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-182,GET /api/v1/agriquill/market/offers/{offer_id}/settlement,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-183,POST /api/v1/agriquill/market/offers/{offer_id}/settlement,"farmer revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-001,GET /api/v1/agriquill/health,"next farmer, same phone",200,200,False,True,True,,status
+AUTH-002,GET /api/v1/agriquill/auth/me,"next farmer, same phone",200,200,False,True,True,,account|assignment_revision|farms|name|roles|sign_in_required|workspace
+AUTH-003,GET /api/v1/agriquill/data/health,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-004,GET /api/v1/agriquill/metrics,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-005,GET /api/v1/agriquill/territory-profile,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-006,GET /api/v1/agriquill/weather/now,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-007,GET /api/v1/agriquill/volcano/nearest,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-008,POST /api/v1/agriquill/dsl/lint,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-009,POST /api/v1/agriquill/sim/run,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-010,GET /api/v1/agriquill/sim/status/{task_id},"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-011,POST /api/v1/agriquill/ml/crop-predict,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-012,POST /api/v1/agriquill/ml/plant-recommend,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-013,POST /api/v1/agriquill/sim/snapshot,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-014,POST /api/v1/agriquill/actuation/approve,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-015,GET /api/v1/agriquill/ledger,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-016,POST /api/v1/agriquill/evidence/validate,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-017,POST /api/v1/agriquill/evidence/passport,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-018,POST /api/v1/agriquill/agronomy/eto,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-019,GET /api/v1/agriquill/ops/crops,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-020,POST /api/v1/agriquill/ops/plan,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-021,GET /api/v1/agriquill/fleet/fields,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-022,GET /api/v1/agriquill/farms,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-023,GET /api/v1/agriquill/farms/{farm_id},"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-024,GET /api/v1/agriquill/ecocrop/crops,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-025,GET /api/v1/agriquill/ecocrop/crops/{key},"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-026,POST /api/v1/agriquill/ecocrop/screen,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-027,GET /api/v1/agriquill/fleet,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-028,POST /api/v1/agriquill/tasks,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-029,GET /api/v1/agriquill/tasks,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-030,POST /api/v1/agriquill/agents/decisions,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-031,GET /api/v1/agriquill/jobs,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-032,POST /api/v1/agriquill/jobs/{name}/run,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-033,GET /api/v1/agriquill/jobs/status/{run_id},"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-034,GET /api/v1/agriquill/faostat/qcl,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-035,GET /api/v1/agriquill/fao/crop-calendar,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-036,GET /api/v1/agriquill/chirps/rainfall,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-037,GET /api/v1/agriquill/nasa-power/daily,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-038,GET /api/v1/agriquill/agronomy/et0,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-039,GET /api/v1/agriquill/regions,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-040,GET /api/v1/agriquill/regions/{town},"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-041,GET /api/v1/agriquill/farms/{farm_id}/region,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-042,GET /api/v1/agriquill/gleam/stress,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-043,GET /api/v1/agriquill/gleam/daily,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-044,GET /api/v1/agriquill/gfw/forest-compliance,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-045,GET /api/v1/agriquill/gfw/datasets,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-046,GET /api/v1/agriquill/gfw/coastal-vessels,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-047,GET /api/v1/agriquill/gfw/vessels,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-048,POST /api/v1/agriquill/telemetry/ttn,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-049,POST /api/v1/agriquill/telemetry/chirpstack,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-050,POST /api/v1/agriquill/telemetry/readings,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-051,GET /api/v1/agriquill/telemetry/latest,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-052,POST /api/v1/agriquill/contracts/verify,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-053,PUT /api/v1/agriquill/contracts/{farm_id},"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-054,GET /api/v1/agriquill/contracts/{farm_id},"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-055,POST /api/v1/agriquill/contracts/{farm_id}/plan,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-056,GET /api/v1/agriquill/contracts,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-057,POST /api/v1/agriquill/contracts/from-site,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-058,POST /api/v1/agriquill/farms/{farm_id}/onboard,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-059,POST /api/v1/agriquill/farms/{farm_id}/parcels,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-060,GET /api/v1/agriquill/regions/{town}/crop-options,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-061,POST /api/v1/agriquill/contracts/{farm_id}/herds,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-062,GET /api/v1/agriquill/farms/{farm_id}/certificates,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-063,POST /api/v1/agriquill/farms/{farm_id}/certificates,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-064,GET /api/v1/agriquill/farms/{farm_id}/vault,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-065,POST /api/v1/agriquill/farms/{farm_id}/vault/notes,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-066,POST /api/v1/agriquill/farms/{farm_id}/vault/council,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-067,PATCH /api/v1/agriquill/farms/{farm_id}/certificates/{cert_id},"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-068,DELETE /api/v1/agriquill/farms/{farm_id}/certificates/{cert_id},"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-069,GET /api/v1/agriquill/farms/{farm_id}/fumigations,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-070,POST /api/v1/agriquill/farms/{farm_id}/fumigations,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-071,PATCH /api/v1/agriquill/farms/{farm_id}/fumigations/{fumigation_id},"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-072,DELETE /api/v1/agriquill/farms/{farm_id}/fumigations/{fumigation_id},"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-073,GET /api/v1/agriquill/contracts/{farm_id}/evidence-pack,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-074,GET /api/v1/agriquill/roadmap,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-075,GET /api/v1/agriquill/farms/{farm_id}/lots,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-076,POST /api/v1/agriquill/farms/{farm_id}/lots,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-077,GET /api/v1/agriquill/sites,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-078,POST /api/v1/agriquill/sites,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-079,PATCH /api/v1/agriquill/farms/{farm_id}/parcels/{parcel_id}/delivers-to,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-080,PATCH /api/v1/agriquill/farms/{farm_id}/lots/{lot_id},"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-081,DELETE /api/v1/agriquill/farms/{farm_id}/lots/{lot_id},"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-082,POST /api/v1/agriquill/farms/{farm_id}/lots/{lot_id}/moisture,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-083,POST /api/v1/agriquill/farms/{farm_id}/lots/{lot_id}/mill,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-084,GET /api/v1/agriquill/contracts/{farm_id}/monitoring,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-085,GET /api/v1/agriquill/contracts/{farm_id}/satellite,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-086,GET /api/v1/agriquill/contracts/{farm_id}/risk,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-087,POST /api/v1/agriquill/contracts/{farm_id}/persona-plan,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-088,GET /api/v1/agriquill/contracts/{farm_id}/seasons,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-089,POST /api/v1/agriquill/farms/{farm_id}/parcels/{parcel_id}/season-run,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-090,GET /api/v1/agriquill/farms/{farm_id}/harvests,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-091,POST /api/v1/agriquill/farms/{farm_id}/harvests,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-092,GET /api/v1/agriquill/farms/{farm_id}/harvests/score,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-093,PATCH /api/v1/agriquill/farms/{farm_id}/harvests/{harvest_id},"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-094,DELETE /api/v1/agriquill/farms/{farm_id}/harvests/{harvest_id},"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-095,GET /api/v1/agriquill/farms/{farm_id}/site-context,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-096,GET /api/v1/agriquill/contracts/{farm_id}/site-context,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-097,GET /api/v1/agriquill/contracts/{farm_id}/model-card,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-098,GET /api/v1/agriquill/contracts/{farm_id}/flows,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-099,GET /api/v1/agriquill/contracts/{farm_id}/harvest-reference,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-100,GET /api/v1/agriquill/contracts/{farm_id}/radar,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-101,GET /api/v1/agriquill/contracts/{farm_id}/summary,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-102,GET /api/v1/agriquill/contracts/{farm_id}/check,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-103,POST /api/v1/agriquill/contracts/{farm_id}/watch,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-104,GET /api/v1/agriquill/proposals,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-105,POST /api/v1/agriquill/proposals/{proposal_id}/decision,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-106,GET /api/v1/agriquill/market/benchmarks,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-107,GET /api/v1/agriquill/knowledge/search,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-108,GET /api/v1/agriquill/regional/benchmarks,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-109,POST /api/v1/agriquill/simulations/compare,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-110,POST /api/v1/agriquill/simulations/water,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-111,GET /api/v1/agriquill/market/enabled,"next farmer, same phone",200,200,False,True,True,,enabled
+AUTH-112,GET /api/v1/agriquill/market/status,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-113,GET /api/v1/agriquill/market/outlook,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-114,GET /api/v1/agriquill/market/outlook/towns,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-115,GET /api/v1/agriquill/market/preorders,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-116,POST /api/v1/agriquill/market/preorders,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-117,GET /api/v1/agriquill/market/preorders/mine,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-118,POST /api/v1/agriquill/market/listings,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-119,GET /api/v1/agriquill/market/cues,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-120,GET /api/v1/agriquill/market/producers/{producer_id}/season,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-121,GET /api/v1/agriquill/market/supply,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-122,POST /api/v1/agriquill/market/saved-searches,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-123,GET /api/v1/agriquill/market/cues/buyer,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-124,GET /api/v1/agriquill/market/surplus,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-125,GET /api/v1/agriquill/market/signals,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-126,GET /api/v1/agriquill/market/plant-ideas,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-127,POST /api/v1/agriquill/market/preorders/{preorder_id}/offers,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-128,GET /api/v1/agriquill/market/preorders/{preorder_id}/offers,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-129,POST /api/v1/agriquill/market/preorders/{preorder_id}/offers/{offer_id}/select,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-130,GET /api/v1/agriquill/market/offers/mine,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-131,POST /api/v1/agriquill/market/season-orders,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-132,GET /api/v1/agriquill/market/season-orders/mine,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-133,GET /api/v1/agriquill/market/season-orders/matches,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-134,POST /api/v1/agriquill/market/season-orders/{order_id}/reserve,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-135,POST /api/v1/agriquill/market/offers/{offer_id}/paid,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-136,GET /api/v1/agriquill/market/buyers/{account}/reliability,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-137,GET /api/v1/agriquill/market/offers/{offer_id}/trip,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-138,POST /api/v1/agriquill/market/offers/{offer_id}/delivery,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-139,POST /api/v1/agriquill/market/offers/{offer_id}/pickup,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-140,POST /api/v1/agriquill/market/producers,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-141,GET /api/v1/agriquill/market/producers/plan,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-142,GET /api/v1/agriquill/market/producers/mine,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-143,PATCH /api/v1/agriquill/market/producers/{producer_id},"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-144,POST /api/v1/agriquill/market/producers/{producer_id}/members,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-145,POST /api/v1/agriquill/market/producers/{producer_id}/claim,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-146,POST /api/v1/agriquill/market/producers/{producer_id}/pin,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-147,POST /api/v1/agriquill/market/producers/{producer_id}/revoke-manager,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-148,GET /api/v1/agriquill/market/producers/{producer_id}/activity,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-149,GET /api/v1/agriquill/planner/catalogue,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-150,POST /api/v1/agriquill/planner/suggest,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-151,GET /api/v1/agriquill/planner/water,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-152,GET /health,"next farmer, same phone",200,200,False,True,True,,status
+AUTH-153,GET /api/v1/agriquill/contracts/{farm_id}/capture,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-154,POST /api/v1/agriquill/telemetry/readings/photo,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-155,GET /api/v1/agriquill/admin/assignments,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-156,GET /api/v1/agriquill/admin/assignments/{account}/history,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-157,PUT /api/v1/agriquill/admin/assignments/{account},"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-158,PUT /api/v1/agriquill/telemetry/readings/photo,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-159,GET /api/v1/agriquill/admin/report,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-160,GET /api/v1/agriquill/admin/report/export,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-161,GET /api/v1/agriquill/admin/report/farms/{farm_id},"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-162,PUT /api/v1/agriquill/admin/report/farms/{farm_id}/region,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-163,GET /api/v1/agriquill/admin/national-accounts,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-164,POST /api/v1/agriquill/admin/national-accounts/releases,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-165,GET /api/v1/agriquill/admin/harvest-outlook,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-166,POST /api/v1/agriquill/admin/harvest-outlook,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-167,GET /api/v1/agriquill/admin/recovery,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-168,POST /api/v1/agriquill/admin/recovery/jobs/{run_id}/retry,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-169,GET /api/v1/agriquill/admin/incidents,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-170,POST /api/v1/agriquill/admin/incidents,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-171,PUT /api/v1/agriquill/admin/incidents/{case_id}/reviewer,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-172,POST /api/v1/agriquill/admin/incidents/{case_id}/resolve,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-173,GET /api/v1/agriquill/contracts/{farm_id}/followups,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-174,POST /api/v1/agriquill/contracts/{farm_id}/followups,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-175,POST /api/v1/agriquill/contracts/{farm_id}/followups/{followup_id}/resolve,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-176,POST /api/v1/agriquill/market/listings/{listing_id}/consent,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-177,POST /api/v1/agriquill/market/listings/{listing_id}/inspection,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-178,POST /api/v1/agriquill/market/lots/derive,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-179,POST /api/v1/agriquill/market/offers/{offer_id}/rejected,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-180,POST /api/v1/agriquill/market/offers/{offer_id}/cancel,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-181,POST /api/v1/agriquill/market/offers/{offer_id}/freight-quote,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-182,GET /api/v1/agriquill/market/offers/{offer_id}/settlement,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-183,POST /api/v1/agriquill/market/offers/{offer_id}/settlement,"next farmer, same phone",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-001,GET /api/v1/agriquill/health,"IT revoked, signed in again",200,200,False,True,True,,status
+AUTH-002,GET /api/v1/agriquill/auth/me,"IT revoked, signed in again",200,200,False,True,True,,account|assignment_revision|farms|name|roles|sign_in_required|workspace
+AUTH-003,GET /api/v1/agriquill/data/health,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-004,GET /api/v1/agriquill/metrics,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-005,GET /api/v1/agriquill/territory-profile,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-006,GET /api/v1/agriquill/weather/now,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-007,GET /api/v1/agriquill/volcano/nearest,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-008,POST /api/v1/agriquill/dsl/lint,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-009,POST /api/v1/agriquill/sim/run,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-010,GET /api/v1/agriquill/sim/status/{task_id},"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-011,POST /api/v1/agriquill/ml/crop-predict,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-012,POST /api/v1/agriquill/ml/plant-recommend,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-013,POST /api/v1/agriquill/sim/snapshot,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-014,POST /api/v1/agriquill/actuation/approve,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-015,GET /api/v1/agriquill/ledger,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-016,POST /api/v1/agriquill/evidence/validate,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-017,POST /api/v1/agriquill/evidence/passport,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-018,POST /api/v1/agriquill/agronomy/eto,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-019,GET /api/v1/agriquill/ops/crops,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-020,POST /api/v1/agriquill/ops/plan,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-021,GET /api/v1/agriquill/fleet/fields,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-022,GET /api/v1/agriquill/farms,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-023,GET /api/v1/agriquill/farms/{farm_id},"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-024,GET /api/v1/agriquill/ecocrop/crops,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-025,GET /api/v1/agriquill/ecocrop/crops/{key},"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-026,POST /api/v1/agriquill/ecocrop/screen,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-027,GET /api/v1/agriquill/fleet,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-028,POST /api/v1/agriquill/tasks,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-029,GET /api/v1/agriquill/tasks,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-030,POST /api/v1/agriquill/agents/decisions,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-031,GET /api/v1/agriquill/jobs,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-032,POST /api/v1/agriquill/jobs/{name}/run,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-033,GET /api/v1/agriquill/jobs/status/{run_id},"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-034,GET /api/v1/agriquill/faostat/qcl,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-035,GET /api/v1/agriquill/fao/crop-calendar,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-036,GET /api/v1/agriquill/chirps/rainfall,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-037,GET /api/v1/agriquill/nasa-power/daily,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-038,GET /api/v1/agriquill/agronomy/et0,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-039,GET /api/v1/agriquill/regions,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-040,GET /api/v1/agriquill/regions/{town},"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-041,GET /api/v1/agriquill/farms/{farm_id}/region,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-042,GET /api/v1/agriquill/gleam/stress,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-043,GET /api/v1/agriquill/gleam/daily,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-044,GET /api/v1/agriquill/gfw/forest-compliance,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-045,GET /api/v1/agriquill/gfw/datasets,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-046,GET /api/v1/agriquill/gfw/coastal-vessels,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-047,GET /api/v1/agriquill/gfw/vessels,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-048,POST /api/v1/agriquill/telemetry/ttn,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-049,POST /api/v1/agriquill/telemetry/chirpstack,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-050,POST /api/v1/agriquill/telemetry/readings,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-051,GET /api/v1/agriquill/telemetry/latest,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-052,POST /api/v1/agriquill/contracts/verify,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-053,PUT /api/v1/agriquill/contracts/{farm_id},"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-054,GET /api/v1/agriquill/contracts/{farm_id},"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-055,POST /api/v1/agriquill/contracts/{farm_id}/plan,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-056,GET /api/v1/agriquill/contracts,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-057,POST /api/v1/agriquill/contracts/from-site,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-058,POST /api/v1/agriquill/farms/{farm_id}/onboard,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-059,POST /api/v1/agriquill/farms/{farm_id}/parcels,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-060,GET /api/v1/agriquill/regions/{town}/crop-options,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-061,POST /api/v1/agriquill/contracts/{farm_id}/herds,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-062,GET /api/v1/agriquill/farms/{farm_id}/certificates,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-063,POST /api/v1/agriquill/farms/{farm_id}/certificates,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-064,GET /api/v1/agriquill/farms/{farm_id}/vault,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-065,POST /api/v1/agriquill/farms/{farm_id}/vault/notes,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-066,POST /api/v1/agriquill/farms/{farm_id}/vault/council,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-067,PATCH /api/v1/agriquill/farms/{farm_id}/certificates/{cert_id},"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-068,DELETE /api/v1/agriquill/farms/{farm_id}/certificates/{cert_id},"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-069,GET /api/v1/agriquill/farms/{farm_id}/fumigations,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-070,POST /api/v1/agriquill/farms/{farm_id}/fumigations,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-071,PATCH /api/v1/agriquill/farms/{farm_id}/fumigations/{fumigation_id},"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-072,DELETE /api/v1/agriquill/farms/{farm_id}/fumigations/{fumigation_id},"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-073,GET /api/v1/agriquill/contracts/{farm_id}/evidence-pack,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-074,GET /api/v1/agriquill/roadmap,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-075,GET /api/v1/agriquill/farms/{farm_id}/lots,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-076,POST /api/v1/agriquill/farms/{farm_id}/lots,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-077,GET /api/v1/agriquill/sites,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-078,POST /api/v1/agriquill/sites,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-079,PATCH /api/v1/agriquill/farms/{farm_id}/parcels/{parcel_id}/delivers-to,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-080,PATCH /api/v1/agriquill/farms/{farm_id}/lots/{lot_id},"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-081,DELETE /api/v1/agriquill/farms/{farm_id}/lots/{lot_id},"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-082,POST /api/v1/agriquill/farms/{farm_id}/lots/{lot_id}/moisture,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-083,POST /api/v1/agriquill/farms/{farm_id}/lots/{lot_id}/mill,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-084,GET /api/v1/agriquill/contracts/{farm_id}/monitoring,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-085,GET /api/v1/agriquill/contracts/{farm_id}/satellite,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-086,GET /api/v1/agriquill/contracts/{farm_id}/risk,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-087,POST /api/v1/agriquill/contracts/{farm_id}/persona-plan,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-088,GET /api/v1/agriquill/contracts/{farm_id}/seasons,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-089,POST /api/v1/agriquill/farms/{farm_id}/parcels/{parcel_id}/season-run,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-090,GET /api/v1/agriquill/farms/{farm_id}/harvests,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-091,POST /api/v1/agriquill/farms/{farm_id}/harvests,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-092,GET /api/v1/agriquill/farms/{farm_id}/harvests/score,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-093,PATCH /api/v1/agriquill/farms/{farm_id}/harvests/{harvest_id},"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-094,DELETE /api/v1/agriquill/farms/{farm_id}/harvests/{harvest_id},"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-095,GET /api/v1/agriquill/farms/{farm_id}/site-context,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-096,GET /api/v1/agriquill/contracts/{farm_id}/site-context,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-097,GET /api/v1/agriquill/contracts/{farm_id}/model-card,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-098,GET /api/v1/agriquill/contracts/{farm_id}/flows,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-099,GET /api/v1/agriquill/contracts/{farm_id}/harvest-reference,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-100,GET /api/v1/agriquill/contracts/{farm_id}/radar,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-101,GET /api/v1/agriquill/contracts/{farm_id}/summary,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-102,GET /api/v1/agriquill/contracts/{farm_id}/check,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-103,POST /api/v1/agriquill/contracts/{farm_id}/watch,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-104,GET /api/v1/agriquill/proposals,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-105,POST /api/v1/agriquill/proposals/{proposal_id}/decision,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-106,GET /api/v1/agriquill/market/benchmarks,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-107,GET /api/v1/agriquill/knowledge/search,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-108,GET /api/v1/agriquill/regional/benchmarks,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-109,POST /api/v1/agriquill/simulations/compare,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-110,POST /api/v1/agriquill/simulations/water,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-111,GET /api/v1/agriquill/market/enabled,"IT revoked, signed in again",200,200,False,True,True,,enabled
+AUTH-112,GET /api/v1/agriquill/market/status,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-113,GET /api/v1/agriquill/market/outlook,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-114,GET /api/v1/agriquill/market/outlook/towns,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-115,GET /api/v1/agriquill/market/preorders,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-116,POST /api/v1/agriquill/market/preorders,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-117,GET /api/v1/agriquill/market/preorders/mine,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-118,POST /api/v1/agriquill/market/listings,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-119,GET /api/v1/agriquill/market/cues,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-120,GET /api/v1/agriquill/market/producers/{producer_id}/season,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-121,GET /api/v1/agriquill/market/supply,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-122,POST /api/v1/agriquill/market/saved-searches,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-123,GET /api/v1/agriquill/market/cues/buyer,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-124,GET /api/v1/agriquill/market/surplus,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-125,GET /api/v1/agriquill/market/signals,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-126,GET /api/v1/agriquill/market/plant-ideas,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-127,POST /api/v1/agriquill/market/preorders/{preorder_id}/offers,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-128,GET /api/v1/agriquill/market/preorders/{preorder_id}/offers,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-129,POST /api/v1/agriquill/market/preorders/{preorder_id}/offers/{offer_id}/select,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-130,GET /api/v1/agriquill/market/offers/mine,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-131,POST /api/v1/agriquill/market/season-orders,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-132,GET /api/v1/agriquill/market/season-orders/mine,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-133,GET /api/v1/agriquill/market/season-orders/matches,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-134,POST /api/v1/agriquill/market/season-orders/{order_id}/reserve,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-135,POST /api/v1/agriquill/market/offers/{offer_id}/paid,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-136,GET /api/v1/agriquill/market/buyers/{account}/reliability,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-137,GET /api/v1/agriquill/market/offers/{offer_id}/trip,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-138,POST /api/v1/agriquill/market/offers/{offer_id}/delivery,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-139,POST /api/v1/agriquill/market/offers/{offer_id}/pickup,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-140,POST /api/v1/agriquill/market/producers,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-141,GET /api/v1/agriquill/market/producers/plan,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-142,GET /api/v1/agriquill/market/producers/mine,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-143,PATCH /api/v1/agriquill/market/producers/{producer_id},"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-144,POST /api/v1/agriquill/market/producers/{producer_id}/members,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-145,POST /api/v1/agriquill/market/producers/{producer_id}/claim,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-146,POST /api/v1/agriquill/market/producers/{producer_id}/pin,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-147,POST /api/v1/agriquill/market/producers/{producer_id}/revoke-manager,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-148,GET /api/v1/agriquill/market/producers/{producer_id}/activity,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-149,GET /api/v1/agriquill/planner/catalogue,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-150,POST /api/v1/agriquill/planner/suggest,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-151,GET /api/v1/agriquill/planner/water,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-152,GET /health,"IT revoked, signed in again",200,200,False,True,True,,status
+AUTH-153,GET /api/v1/agriquill/contracts/{farm_id}/capture,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-154,POST /api/v1/agriquill/telemetry/readings/photo,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-155,GET /api/v1/agriquill/admin/assignments,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-156,GET /api/v1/agriquill/admin/assignments/{account}/history,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-157,PUT /api/v1/agriquill/admin/assignments/{account},"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-158,PUT /api/v1/agriquill/telemetry/readings/photo,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-159,GET /api/v1/agriquill/admin/report,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-160,GET /api/v1/agriquill/admin/report/export,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-161,GET /api/v1/agriquill/admin/report/farms/{farm_id},"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-162,PUT /api/v1/agriquill/admin/report/farms/{farm_id}/region,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-163,GET /api/v1/agriquill/admin/national-accounts,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-164,POST /api/v1/agriquill/admin/national-accounts/releases,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-165,GET /api/v1/agriquill/admin/harvest-outlook,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-166,POST /api/v1/agriquill/admin/harvest-outlook,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-167,GET /api/v1/agriquill/admin/recovery,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-168,POST /api/v1/agriquill/admin/recovery/jobs/{run_id}/retry,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-169,GET /api/v1/agriquill/admin/incidents,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-170,POST /api/v1/agriquill/admin/incidents,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-171,PUT /api/v1/agriquill/admin/incidents/{case_id}/reviewer,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-172,POST /api/v1/agriquill/admin/incidents/{case_id}/resolve,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-173,GET /api/v1/agriquill/contracts/{farm_id}/followups,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-174,POST /api/v1/agriquill/contracts/{farm_id}/followups,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-175,POST /api/v1/agriquill/contracts/{farm_id}/followups/{followup_id}/resolve,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-176,POST /api/v1/agriquill/market/listings/{listing_id}/consent,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-177,POST /api/v1/agriquill/market/listings/{listing_id}/inspection,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-178,POST /api/v1/agriquill/market/lots/derive,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-179,POST /api/v1/agriquill/market/offers/{offer_id}/rejected,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-180,POST /api/v1/agriquill/market/offers/{offer_id}/cancel,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-181,POST /api/v1/agriquill/market/offers/{offer_id}/freight-quote,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-182,GET /api/v1/agriquill/market/offers/{offer_id}/settlement,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp
+AUTH-183,POST /api/v1/agriquill/market/offers/{offer_id}/settlement,"IT revoked, signed in again",403,403,False,True,True,,code|detail|message|request_id|status|timestamp

@@ -1,16 +1,14 @@
 import assert from 'node:assert/strict';
-import { capture } from './fieldEvidence.mjs';
+import { capture, openSurface, assertZoom, rotate, tabTo } from './fieldEvidence.mjs';
 import { chromium } from 'playwright-core';
 
 const url = (process.env.AQ_URL || 'http://127.0.0.1:15174/farmsim/') + '?story&farm=farm_b';
 assert(['localhost', '127.0.0.1'].includes(new URL(url).hostname));
 const browser = await chromium.launch({ channel: 'chrome' });
-// Z models the 640 CSS pixel layout at 200%. Browser zoom needs a separate desktop check.
-const surfaces = [['P', 360, 800], ['T', 768, 1024], ['K', 1440, 900], ['Z', 640, 400]];
 try {
-  for (const [surface, width, height] of surfaces) for (const lang of ['en', 'my']) {
+  for (const surface of 'PTKZ') for (const lang of ['en', 'my']) {
     const touch = surface === 'P' || surface === 'T';
-    const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch, deviceScaleFactor: surface === 'Z' ? 2 : 1 });
+    const page = await openSurface(browser, surface);
     const screen = async (state) => {
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), state + ' overflow');
       await capture(page, [surface, lang, state].join('-'));
@@ -18,12 +16,10 @@ try {
     const activate = async (button) => {
       await button.waitFor();
       if (touch) return button.tap();
-      for (let n = 0; n < 25 && !(await button.evaluate(el => el === document.activeElement)); n++)
-        await page.keyboard.press('Tab');
-      assert(await button.evaluate(el => el.matches(':focus-visible') &&
-        (getComputedStyle(el).outlineStyle !== 'none' || getComputedStyle(el).boxShadow !== 'none')), 'focus missing');
+      await tabTo(page, button, 25);
       await page.keyboard.press('Enter');
     };
+    const turn = async () => { if (surface === 'T') await rotate(page); };
     const privateRequests = [],
       errors = [];
     let attempts = 0;
@@ -66,10 +62,15 @@ try {
       .waitFor();
     const progressMs = await elapsed();
     assert(progressMs < 2500);
+    if (surface === 'Z') await assertZoom(page);
+    await turn();
+    await page.getByText(lang === 'en' ? 'Opening your workspace…' : 'ဖွင့်နေပါသည်…').first().waitFor();
     await screen('opening');
     await page.getByRole('alert').waitFor();
     assert.deepEqual(privateRequests, []);
     assert(!/farm_a|farm_b|F-01/.test(await page.locator('body').innerText()));
+    await turn();
+    await page.getByRole('alert').waitFor();
     await screen('outage');
     const start = await elapsed();
     await activate(page.getByRole('button', { name: lang === 'en' ? 'Retry' : 'ထပ်စမ်းပါ' }));
@@ -79,7 +80,7 @@ try {
     const depth = page.locator('input[min="-40"]');
     if (surface === 'T') {
       await depth.fill('7');
-      await page.setViewportSize({width: height, height: width});
+      await rotate(page);
       assert.equal(await depth.inputValue(), '7');
       assert(await depth.evaluate(el => el === document.activeElement));
     }
@@ -91,6 +92,11 @@ try {
     assert.equal(await page.evaluate(() => localStorage.getItem('agriquill.fieldSession.v1')), null);
     assert.equal(attempts, 3);
     assert.equal(await page.locator('#si-code').inputValue(), '');
+    if (surface === 'T') {
+      await page.locator('#si-name').fill('Ann');
+      await rotate(page);
+      assert.equal(await page.locator('#si-name').inputValue(), 'Ann');
+    }
     await screen('signin');
     const reads = privateRequests.length;
     await page.locator('.si-demo').click();
@@ -103,6 +109,8 @@ try {
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.getByText('FARM-ACCESS', {exact:true}).waitFor();
       assert(!/farm_a|farm_b|F-01/.test(await page.locator('body').innerText()));
+      await turn();
+      await page.getByText('FARM-ACCESS', {exact:true}).waitFor();
       await screen(state);
     }
     assert.equal(privateRequests.length, reads);
