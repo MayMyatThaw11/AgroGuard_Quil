@@ -15,6 +15,7 @@ const steps = [
   ['backend lint', python, ['-m', 'ruff', 'check', 'agriquill', 'tests'], api],
   ['frontend typecheck', 'npm', ['run', 'typecheck'], web],
   ['frontend tests', 'npm', ['run', 'test:farm-sim'], web],
+  ['frontend colour tokens', 'node', ['scripts/check-tokens.mjs'], web],
 ]
 
 const failed = []
