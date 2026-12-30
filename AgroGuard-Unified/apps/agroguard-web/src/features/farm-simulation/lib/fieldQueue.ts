@@ -1,4 +1,5 @@
 import type { ProducerDraft } from './farmmap/producers.ts';
+import { followupKey, type FollowupDraft } from './followups.ts';
 
 export type QueuedItem =
   | ({
@@ -18,7 +19,8 @@ export type QueuedItem =
       queuedAt: string;
       body: { proposal_id: string; decision: 'approved' | 'rejected'; decided_by: string };
     }
-  | { id: string; kind: 'producer'; queuedAt: string; body: ProducerDraft };
+  | { id: string; kind: 'producer'; queuedAt: string; body: ProducerDraft }
+  | { id: string; kind: 'followup'; queuedAt: string; body: FollowupDraft };
 
 export type SendOutcome =
   | { result: 'done'; photoPending?: boolean }
@@ -69,6 +71,7 @@ export function itemKey(item: QueuedItem): string {
   if (item.kind === 'photo') return `photo:${item.id}`;
   if (item.kind === 'reading') return `reading:${item.body.device_id}:${item.body.observed_at}`;
   if (item.kind === 'producer') return `producer:${item.body.name}:${item.body.lat}:${item.body.lon}`;
+  if (item.kind === 'followup') return `followup:${followupKey(item.body)}`;
   return `decision:${item.body.proposal_id}`;
 }
 

@@ -12,7 +12,10 @@ import {
   FolderUp,
   AlertTriangle
 } from 'lucide-react';
-import { REAL_WORLD_EARTH_PARCELS, buildCustomGoogleEarthParcel } from '../lib/googleEarth';
+import { REAL_WORLD_EARTH_PARCELS } from '../lib/googleEarth';
+import { useLang } from '../lib/i18n';
+import { fileParcel, generatedParcel, type ParcelImport } from './onboard/boundaryImport.ts';
+import { boundaryLabel } from './onboard/boundaryLabel.ts';
 import { OnboardFarmDialog } from './onboard/OnboardFarmDialog.tsx';
 import type { GoogleEarthLandParcel } from '../types';
 
@@ -36,6 +39,8 @@ export const GoogleEarthImportModal: React.FC<GoogleEarthImportModalProps> = ({
   const [customArea, setCustomArea] = useState('16.5');
   const [customEcoZone, setCustomEcoZone] = useState<GoogleEarthLandParcel['primaryEcoZone']>('lowland-delta');
   const [geoJsonError, setGeoJsonError] = useState('');
+  const [customError, setCustomError] = useState('');
+  const my = useLang() === 'my';
   const [geoJsonInput, setGeoJsonInput] = useState(`{
   "type": "Feature",
   "geometry": {
@@ -53,38 +58,18 @@ export const GoogleEarthImportModal: React.FC<GoogleEarthImportModalProps> = ({
   if (!isOpen) return null;
   if (activeTab === 'farm') return <OnboardFarmDialog onClose={onClose} onDemoPresets={() => setActiveTab('presets')} />;
 
-  const handleCustomImport = () => {
-    const lat = parseFloat(customLat) || 16.8661;
-    const lon = parseFloat(customLon) || 96.1951;
-    const area = parseFloat(customArea) || 15.0;
-    const newParcel = buildCustomGoogleEarthParcel(customName, lat, lon, area, customEcoZone);
-    onSelectParcel(newParcel);
+  const accept = (result: ParcelImport, report: (message: string) => void) => {
+    if ('error' in result) {
+      report(result.error);
+      return;
+    }
+    report('');
+    onSelectParcel(result.parcel);
     onClose();
   };
 
-  const handleGeoJsonImport = () => {
-    try {
-      setGeoJsonError('');
-      const parsed = JSON.parse(geoJsonInput);
-      const ring = parsed?.geometry?.coordinates?.[0];
-      if (!Array.isArray(ring) || ring.length < 3 || !Array.isArray(ring[0]) || ring[0].length < 2) {
-        setGeoJsonError('Expected a GeoJSON Polygon with at least 3 coordinate pairs.');
-        return;
-      }
-      const lon = Number(ring[0][0]);
-      const lat = Number(ring[0][1]);
-      if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
-        setGeoJsonError('Polygon coordinates must be valid WGS84 [lon, lat] numbers.');
-        return;
-      }
-      const name = parsed.properties?.name || 'Imported GeoJSON Boundary';
-      const newParcel = buildCustomGoogleEarthParcel(name, lat, lon, 20.0, 'lowland-delta');
-      onSelectParcel(newParcel);
-      onClose();
-    } catch {
-      setGeoJsonError('Invalid GeoJSON format. Please verify the coordinate polygon.');
-    }
-  };
+  const handleCustomImport = () => accept(generatedParcel(customName, customLat, customLon, customArea, customEcoZone), setCustomError);
+  const handleGeoJsonImport = () => accept(fileParcel(geoJsonInput), setGeoJsonError);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
@@ -106,7 +91,7 @@ export const GoogleEarthImportModal: React.FC<GoogleEarthImportModalProps> = ({
                   Google Earth &amp; Geodata Land Area Importer
                 </h3>
                 <span className="px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-[var(--surface-sunken)] text-[var(--text-secondary)] border border-[var(--border-default)]">
-                  Synthetic / GIS preview
+                  {boundaryLabel(activeTab === 'geojson' ? 'file' : activeTab === 'custom' ? 'generated' : 'example', my)}
                 </span>
               </div>
               <p className="text-xs text-[var(--text-secondary)]">
@@ -314,6 +299,13 @@ export const GoogleEarthImportModal: React.FC<GoogleEarthImportModalProps> = ({
                 </div>
               </div>
 
+              {customError && (
+                <p role="alert" className="flex items-center gap-2 text-xs text-[var(--status-error)]">
+                  <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{customError}</span>
+                </p>
+              )}
+
               <button
                 type="button"
                 onClick={handleCustomImport}
@@ -367,7 +359,7 @@ export const GoogleEarthImportModal: React.FC<GoogleEarthImportModalProps> = ({
           <div className="flex items-center space-x-4">
             <span className="flex items-center space-x-1.5">
               <Layers className="w-3.5 h-3.5 text-[var(--accent)]" />
-              <span>ISRIC SoilGrids 2.0 (250m)</span>
+              <span>Soil and weather: example values</span>
             </span>
             <span className="flex items-center space-x-1.5">
               <Ruler className="w-3.5 h-3.5 text-[var(--status-valid)]" />

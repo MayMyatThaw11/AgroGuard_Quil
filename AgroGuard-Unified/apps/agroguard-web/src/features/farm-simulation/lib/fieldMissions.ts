@@ -4,6 +4,7 @@ import {
   checkProhibitedInputs,
   checkWindCeiling,
 } from './safety.ts';
+import { checkInput } from './rulesEngine.ts';
 
 export type MachineId = 'D-01' | 'R-02' | 'T-01';
 export type MissionKind = 'command' | 'note';
@@ -79,6 +80,7 @@ export const WORK_MS = 6000;
 export const MIN_TRAVEL_MS = 2200;
 export const MAX_TRAVEL_MS = 9000;
 export const SPRAY_INPUTS: readonly string[] = ['neem_oil'];
+export const INPUT_ACTIONS: ReadonlySet<string> = new Set(['Spot-spray', 'Deliver inputs']);
 
 const RULES: readonly (readonly [RegExp, MachineId, string])[] = [
   [/spray|neem|pesticide|fungicide|treat|trichoderma/i, 'D-01', 'Spot-spray'],
@@ -117,6 +119,12 @@ function gateReason(input: CreateMissionInput): string | null {
   if (input.action === 'Spot-spray') {
     const inputs = checkProhibitedInputs(SPRAY_INPUTS, input.standard);
     if (!inputs.permitted) return inputs.rejection.detail;
+  }
+  if (input.action && INPUT_ACTIONS.has(input.action)) {
+    const named = checkInput(input.text, input.standard);
+    if (named.state === 'blocked') {
+      return `"${named.item}" is not allowed under ${named.standard}: ${named.clause}`;
+    }
   }
   return null;
 }

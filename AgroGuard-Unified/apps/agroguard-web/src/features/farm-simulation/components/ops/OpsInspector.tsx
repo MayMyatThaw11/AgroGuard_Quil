@@ -7,6 +7,7 @@ import { useOpsStore } from '../../store/opsStore.ts';
 import { OpsForecastChart } from './OpsForecastChart.tsx';
 import { OpsTaskCard } from './OpsTaskCard.tsx';
 import { FarmCheckCard } from './FarmCheckCard.tsx';
+import { FarmComplianceCard } from './FarmComplianceCard.tsx';
 import { assetCaption } from './OpsMarkers.tsx';
 import { CREW_META, formatDay, methodLabel, observedDates } from './crewMeta.ts';
 import { HerdPanel } from '../field/HerdPanel.tsx';
@@ -439,6 +440,7 @@ function FarmSummary({ farm, forecastDates, forecastWeather, field, onReplan }: 
         </section>
       )}
       {source === 'live' && <FarmCheckCard farmId={farm.id} />}
+      {source === 'live' && <FarmComplianceCard farmId={farm.id} />}
       {plan && (
         <section className="ops-section">
           <h3 className="ops-eyebrow mb-2">

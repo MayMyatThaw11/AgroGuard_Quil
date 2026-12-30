@@ -4,6 +4,8 @@ import { getContract, listContracts } from '../lib/api';
 import { getFarmMap } from '../lib/farmmap/farmMapData';
 import { fromExample, fromOwn, type FarmTarget } from '../lib/farmview/farmTarget';
 import { resolveField, type Bookmark, type ScenarioContext } from '../lib/scenario';
+import { draftStorage, latestDraft, removeDraft, type DraftEntry } from '../lib/comparisonDraft';
+import { activeSession } from '../lib/session';
 import { useLang } from '../lib/i18n';
 import { INITIAL_AI_AGENTS } from '../lib/agents/agentSystem';
 import { CropArt } from './CropArt';
@@ -31,7 +33,10 @@ export function useCaseSelection() {
   const dirty = useRef(false);
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
-  async function select(mark: Bookmark | null, manual = false) {
+  function discard() {
+    if (current) removeDraft(draftStorage(), activeSession()?.account, current.context);
+  }
+  async function select(mark: Bookmark | null, manual = false, latest = false) {
     if (
       manual &&
       current &&
@@ -43,6 +48,7 @@ export function useCaseSelection() {
       )
     )
       return;
+    if (manual && dirty.current) discard();
     request.current?.abort();
     const ctrl = (request.current = new AbortController());
     fail('');
@@ -63,6 +69,7 @@ export function useCaseSelection() {
       set(null);
     }
     wait(true);
+    let chosen = mark;
     try {
       let seed = false;
       let target: FarmTarget | null = null;
@@ -82,8 +89,9 @@ export function useCaseSelection() {
           row.farm_id === mark.id &&
           row.is_valid &&
           row.contract &&
-          row.sha256 === mark.contract
+          (latest || row.sha256 === mark.contract)
         ) {
+          chosen = { ...mark, contract: row.sha256 };
           target = fromOwn(row.farm_id, row.contract, mark.field);
           if (target) {
             target.contract = row.sha256;
@@ -96,7 +104,7 @@ export function useCaseSelection() {
         }
       }
       if (ctrl.signal.aborted) return;
-      const context = target && resolveField(mark, target);
+      const context = target && resolveField(chosen, target);
       if (!target || !context) throw Error();
       set({
         seed,
@@ -114,7 +122,19 @@ export function useCaseSelection() {
       if (!ctrl.signal.aborted) wait(false);
     }
   }
-  return { current, select, error, pending, dirty };
+  function resume({ scope }: DraftEntry) {
+    return select(
+      {
+        kind: scope.mode === 'example' ? 'example' : 'own',
+        id: scope.farm_id,
+        field: scope.parcel_id,
+        contract: scope.contract_hash ?? undefined,
+      },
+      false,
+      true,
+    );
+  }
+  return { current, select, resume, discard, error, pending, dirty };
 }
 
 type Props = {
@@ -134,6 +154,8 @@ export function ScenarioDesk({ view, selection, go, field }: Props) {
   const [loaded, load] = useState<string>();
   const [chosen, preview] = useState<{ row: Benchmark; scope: string | undefined } | null>(null);
   const { current, select, error, pending } = field;
+  const [, refreshDraft] = useState(0);
+  const unfinished = current || pending ? null : latestDraft(draftStorage(), activeSession()?.account);
   const region = view === 'vault' && !selection;
   const lots = view === 'vault' && selection === 'lots';
   const hybrid = view === 'workflow' && !selection;
@@ -322,6 +344,32 @@ export function ScenarioDesk({ view, selection, go, field }: Props) {
             >
               <CropArt crop="rice" /> {t('Try Maubin paddy', 'မအူပင် စပါးနမူနာ')}
             </button>
+          )}
+          {unfinished && (
+            <div className="aq-draft-offer" data-draft-offer>
+              <span>
+                {t('Unfinished comparison', 'မပြီးသေးသော နှိုင်းယှဉ်မှု')} · {unfinished.scope.farm_id} /{' '}
+                {unfinished.scope.parcel_id}
+              </span>
+              <button
+                className="wb-button"
+                onClick={() => {
+                  work('');
+                  void field.resume(unfinished);
+                }}
+              >
+                {t('Open and review', 'ဖွင့်၍ စစ်ဆေးရန်')}
+              </button>
+              <button
+                className="wb-button"
+                onClick={() => {
+                  removeDraft(draftStorage(), activeSession()?.account, unfinished.scope);
+                  refreshDraft((n) => n + 1);
+                }}
+              >
+                {t('Discard draft', 'မူကြမ်း ဖျက်ရန်')}
+              </button>
+            </div>
           )}
           {error && <span role="alert">{error}</span>}
           {pending && <span role="status">{t('Checking field…', 'စစ်ဆေးနေသည်')}</span>}

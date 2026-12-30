@@ -6,6 +6,8 @@ import { svgPaddies, type DemoPaddy } from '../../lib/signinField.ts';
 import { AqDataTable, type AqColumn } from '../aq/AqDataTable.tsx';
 import { AqSectionLabel } from '../aq/aqLayout.tsx';
 import { AqBadge, AqButton } from '../aq/aqPrimitives.tsx';
+import { useLang } from '../../lib/i18n.ts';
+import { boundaryLabel } from './boundaryLabel.ts';
 
 interface FilePickProps {
   id: string;
@@ -59,6 +61,7 @@ const PREVIEW_W = 360;
 const PREVIEW_H = 200;
 
 export const OutlinePreview: React.FC<{ outlines: DemoPaddy[] | null; kmz: boolean }> = ({ outlines, kmz }) => {
+  const my = useLang() === 'my';
   if (kmz) return <p className="aq-hint">KMZ files are unpacked on the server. Preview after registering.</p>;
   if (!outlines) return null;
   if (!outlines.length) return <p className="aq-hint is-error">No field outlines found in this file. The server will still check it.</p>;
@@ -71,7 +74,7 @@ export const OutlinePreview: React.FC<{ outlines: DemoPaddy[] | null; kmz: boole
         ))}
       </svg>
       <figcaption className="aq-hint">
-        {outlines.length} {outlines.length === 1 ? 'outline' : 'outlines'} read from the file
+        {outlines.length} {outlines.length === 1 ? 'outline' : 'outlines'} read from the file · {boundaryLabel('file', my)}
       </figcaption>
     </figure>
   );

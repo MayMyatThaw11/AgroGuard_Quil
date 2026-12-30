@@ -185,7 +185,7 @@ export const SiteCard: React.FC<{ farmId: string; compact?: boolean }> = ({ farm
       </div>
       {analysis.s ? (
         <div className="aq-tw-near">
-          {analysis.pinIn.length ? <p className="aq-tw-caption is-flush">Pin lies in: {analysis.s.inside.map((x) => x.label + (x.name ? ` (${x.name})` : '')).join(', ')}</p> : null}
+          {analysis.pinIn.length ? <p className="aq-tw-caption is-flush">Location lies in: {analysis.s.inside.map((x) => x.label + (x.name ? ` (${x.name})` : '')).join(', ')}</p> : null}
           {(compact ? rows.slice(0, 7) : rows).map(([key, label]) => {
             const item = near[key];
             return (

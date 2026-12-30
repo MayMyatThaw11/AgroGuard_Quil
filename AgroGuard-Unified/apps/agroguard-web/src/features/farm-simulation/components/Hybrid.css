@@ -74,3 +74,19 @@
 .aq-hybrid [role='alert'] {
   color: #f0b576;
 }
+.aq-hybrid[data-draft-status] dl {
+  display: grid;
+  gap: 6px;
+}
+.aq-hybrid[data-draft-status] dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.aq-hybrid[data-draft-status] dt {
+  color: var(--text-secondary);
+}
+.aq-hybrid[data-draft-status] .wb-button,
+.aq-hybrid > p > .wb-button {
+  min-height: 44px;
+}

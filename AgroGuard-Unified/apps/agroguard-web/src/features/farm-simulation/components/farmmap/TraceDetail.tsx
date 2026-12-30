@@ -6,11 +6,12 @@ import { suggestOutline, type OsmOutline } from '../../lib/farmmap/osmOutline.ts
 import { MIN_CORNERS, TRACE_MIN_ZOOM, ringAreaHa, tracedGeojson, tracedRing, type Corner } from '../../lib/farmmap/trace.ts';
 import { SMALL_MEDIUM_MAX_HA, farmSizeBand } from '../../lib/farmmap/farmSize.ts';
 import { farmProblems, onboardBody, onboardErrorText, type OnboardDraft } from '../../lib/onboardFiles.ts';
-import { PROVENANCE_CLASS, PROVENANCE_LABEL } from '../../lib/provenance.ts';
+import { PROVENANCE_CLASS } from '../../lib/provenance.ts';
 import { activeSession } from '../../lib/session.ts';
-import { useT } from '../../lib/i18n.ts';
+import { useLang, useT } from '../../lib/i18n.ts';
 import { AqSectionLabel } from '../aq/aqLayout.tsx';
 import { AqButton } from '../aq/aqPrimitives.tsx';
+import { boundaryLabel } from '../onboard/boundaryLabel.ts';
 import { DetailSection, KV } from './detailParts.tsx';
 
 interface TraceDetailProps {
@@ -45,6 +46,7 @@ const Field: React.FC<{ label: string; value: string; placeholder?: string; maxL
 
 export const TraceDetail: React.FC<TraceDetailProps> = ({ corners, zoom, onZoomIn, onAddCentre, crosshair, onReplace, onUndo, onClear, onCancel, onSaved, existing }) => {
   const t = useT();
+  const my = useLang() === 'my';
   const [field, setField] = useState(() => t('farmMap.trace.defaultField'));
   const [farmId, setFarmId] = useState('');
   const [name, setName] = useState('');
@@ -69,6 +71,7 @@ export const TraceDetail: React.FC<TraceDetailProps> = ({ corners, zoom, onZoomI
 
   useEffect(() => setError(''), [corners]);
 
+  const outlineLabel = boundaryLabel(osm ? 'suggested' : 'drawn', my);
   const area = ringAreaHa(tracedRing(corners));
   const tooFar = zoom < TRACE_MIN_ZOOM;
   const geojson = tracedGeojson(corners, field.trim() || t('farmMap.trace.defaultField'), osm ? `suggested from OpenStreetMap ${osm.osmId}, confirmed by user` : undefined);
@@ -128,7 +131,7 @@ export const TraceDetail: React.FC<TraceDetailProps> = ({ corners, zoom, onZoomI
           <p className="aq-meta">{result.farm_id} · {t('farmMap.trace.checked')}</p>
         </DetailSection>
         <DetailSection>
-          <KV k={t('farmMap.trace.measured')} v={`${area.toFixed(3)} ha`} sub={t('farmMap.trace.fromTrace')} />
+          <KV k={t('farmMap.trace.measured')} v={`${area.toFixed(3)} ha`} sub={outlineLabel} />
           {result.notes.map((note) => <p key={note} className="aq-fm-note">{note}</p>)}
           <AqButton variant="primary" onClick={() => onSaved(result.farm_id)}>{t('farmMap.trace.show')}</AqButton>
         </DetailSection>
@@ -159,7 +162,7 @@ export const TraceDetail: React.FC<TraceDetailProps> = ({ corners, zoom, onZoomI
         </div>
         {corners.length >= MIN_CORNERS ? (
           <div className="aq-fm-badges">
-            <span className={PROVENANCE_CLASS.measured}>{PROVENANCE_LABEL.measured}</span>
+            <span className={PROVENANCE_CLASS.inferred}>{outlineLabel}</span>
           </div>
         ) : null}
         <div className="aq-fm-badges">

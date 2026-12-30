@@ -317,7 +317,8 @@ export interface FarmsRollup {
   areaHa: number;
   areaUnknown: number;
   harvest: { lowT: number; highT: number; farms: number } | null;
-  alerts: number;
+  alerts: number | null;
+  riskUnknown: number;
   certificatesDue: { due: number; expired: number; farms: number } | null;
   lotsInStore: { lots: number; kg: number; farms: number } | null;
 }
@@ -337,10 +338,14 @@ function farmArea(spec: ContractSpec): number | null {
 export function farmsRollup(farms: readonly RollupFarm[], harvests: ReadonlyMap<string, HarvestReference>, records: ReadonlyMap<string, FarmRecords> = new Map()): FarmsRollup {
   let areaHa = 0;
   let areaUnknown = 0;
+  let riskUnknown = 0;
+  let alerts = 0;
   let lowT = 0;
   let highT = 0;
   let priced = 0;
   for (const farm of farms) {
+    if (farm.status === 'unknown') riskUnknown++;
+    if (farm.status === 'risk') alerts++;
     const area = farmArea(farm.spec);
     if (area === null) areaUnknown += 1;
     else areaHa += area;
@@ -360,7 +365,8 @@ export function farmsRollup(farms: readonly RollupFarm[], harvests: ReadonlyMap<
     areaHa: round2(areaHa),
     areaUnknown,
     harvest: priced > 0 ? { lowT: round2(lowT), highT: round2(highT), farms: priced } : null,
-    alerts: farms.filter((f) => f.status === 'risk').length,
+    alerts: riskUnknown === farms.length ? null : alerts,
+    riskUnknown,
     certificatesDue: known.length
       ? { due: certs.filter((c) => c.alert === 'due' || c.alert === 'urgent').length, expired: certs.filter((c) => c.alert === 'expired').length, farms: known.length }
       : null,
@@ -432,4 +438,13 @@ export function verdictBadge(v: FumigationVerdict): { tone: Tone; word: string; 
 export function worstVerdict(f: Pick<Fumigation, 'checks'>): FumigationVerdict | null {
   const all = Object.values(f.checks);
   return all.sort((a, b) => VERDICT_ORDER.indexOf(a.result) - VERDICT_ORDER.indexOf(b.result))[0] ?? null;
+}
+
+export type OwnFarmsNotice = 'loading' | 'error' | 'incomplete' | 'empty' | null;
+
+export function ownFarmsNotice(state: { loaded: boolean; error: string | null; incomplete: boolean; count: number }): OwnFarmsNotice {
+  if (!state.loaded) return state.count ? null : 'loading';
+  if (state.error) return 'error';
+  if (state.incomplete) return 'incomplete';
+  return state.count ? null : 'empty';
 }

@@ -1,10 +1,12 @@
 import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import { useLang } from './lib/i18n.ts';
-import { getAuthMe } from './lib/api.ts';
+import { accessCode, getAuthMe } from './lib/api.ts';
 import { ApiError } from './lib/apiError.ts';
 import { FIELD_ACCESS_MS, fieldVerifiedAt, signOut } from './lib/session.ts';
 import { SignOutButton } from './components/SignOutButton.tsx';
+import { ChunkBoundary } from './components/ChunkBoundary.tsx';
+import { clearDrafts, draftStorage, keepDraftsFor } from './lib/comparisonDraft.ts';
 import { SessionError } from './components/SessionError.tsx';
 import { SignIn } from './components/SignIn.tsx';
 import { bootPaddySettings } from './lib/paddySettingsBoot.ts';
@@ -12,11 +14,13 @@ import { checkSession } from './lib/sessionGate.ts';
 import './index.css';
 
 bootPaddySettings();
+if (!accessCode()) clearDrafts(draftStorage());
 
 const App = lazy(() => import('./App').then((m) => ({ default: m.App })));
 const FieldApp = lazy(() => import('./components/field/FieldApp.tsx').then((m) => ({ default: m.FieldApp })));
 const StoryApp = lazy(() => import('./components/story/StoryApp.tsx').then((m) => ({ default: m.StoryApp })));
 const Procurement = lazy(() => import('./components/Procurement.tsx'));
+const Selling = lazy(() => import('./components/Selling.tsx'));
 
 const params = new URLSearchParams(window.location.search);
 const fieldFarm = params.has('field') ? params.get('farm') || 'farm_ayeyarwady_demo' : null;
@@ -31,7 +35,9 @@ const Root: React.FC = () => {
     checking.current = attempt;
     setSession(undefined);
     void checkSession(attempt.signal).then((value) => {
-      if (!attempt.signal.aborted) setSession(value);
+      if (attempt.signal.aborted) return;
+      if (value && 'account' in value && value.account) keepDraftsFor(draftStorage(), value.account);
+      setSession(value);
     });
   }, []);
 
@@ -114,6 +120,7 @@ const Root: React.FC = () => {
       return <FieldApp key={session.farms[0]} farmId={session.farms[0]} restricted />;
     }
     if (session.workspace === 'buyer') return <Procurement />;
+    if (session.workspace === 'seller') return <Selling />;
     if (session.workspace !== 'it' && session.workspace !== 'training') {
       return (
         <main className="p-6 max-w-xl mx-auto text-(--ops-ink)">
@@ -145,6 +152,24 @@ const Root: React.FC = () => {
   return <App />;
 };
 
+function OpenFailed() {
+  const my = useLang() === 'my';
+  return (
+    <main className="p-6 max-w-xl mx-auto text-(--ops-ink)">
+      <h1 className="mb-3 text-xl font-bold">{my ? 'လုပ်ငန်းခွင်ကို မဖွင့်နိုင်ပါ' : 'Your workspace could not open'}</h1>
+      <p className="mb-4" role="alert">
+        {my
+          ? 'အင်တာနက်ချိတ်ပြီး ထပ်စမ်းပါ။ ဤဖုန်းတွင် သိမ်းထားသော မှတ်တမ်းများ မပျက်ပါ။'
+          : 'Check your connection and try again. Records saved on this device are still here.'}
+      </p>
+      <button type="button" className="ops-btn is-primary mr-2" onClick={() => window.location.reload()}>
+        {my ? 'ထပ်စမ်းပါ' : 'Try again'}
+      </button>
+      <SignOutButton className="ops-btn" />
+    </main>
+  );
+}
+
 function Loading() {
   const my = useLang() === 'my';
   return (
@@ -156,8 +181,10 @@ function Loading() {
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <Suspense fallback={<Loading />}>
-      <Root />
-    </Suspense>
+    <ChunkBoundary fallback={<OpenFailed />}>
+      <Suspense fallback={<Loading />}>
+        <Root />
+      </Suspense>
+    </ChunkBoundary>
   </React.StrictMode>
 );

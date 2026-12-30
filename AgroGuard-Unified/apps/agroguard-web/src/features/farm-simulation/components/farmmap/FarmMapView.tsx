@@ -10,7 +10,8 @@ import { loadLayers } from '../../lib/farmmap/farmMapStorage.ts';
 import type { SearchResult } from '../../lib/farmmap/farmMapViewTypes.ts';
 import { browserStorage } from '../../lib/paddySettingsBoot.ts';
 import { statusLabel } from '../../lib/farmmap/farmMapText.ts';
-import { useT } from '../../lib/i18n.ts';
+import { useLang, useT } from '../../lib/i18n.ts';
+import { activeSession } from '../../lib/session.ts';
 import { applyPanelToggle, type PanelState, type PanelToggle } from '../../lib/panelShortcuts.ts';
 import { usePanelShortcuts } from '../../lib/usePanelShortcuts.ts';
 import { AqPanel, AqReopen } from '../aq/aqLayout.tsx';
@@ -38,7 +39,7 @@ import { OwnFarmDetail } from './OwnFarmDetail.tsx';
 import { TraceDetail } from './TraceDetail.tsx';
 import { useOwnFarms } from './useOwnFarms.ts';
 import { useTrace } from './useTrace.ts';
-import { farmCentroid } from '../../lib/farmmap/ownFarms.ts';
+import { farmCentroid, ownFarmsNotice } from '../../lib/farmmap/ownFarms.ts';
 import { TRACE_MIN_ZOOM } from '../../lib/farmmap/trace.ts';
 import { AqSectionLabel } from '../aq/aqLayout.tsx';
 import { PoiDetail } from './PoiDetail.tsx';
@@ -66,11 +67,14 @@ import { RingDetail } from './RingDetail.tsx';
 import { LEVEL_KEY } from './TownOutlook.tsx';
 import { balanceFeatures, getTownsBalance, type TownBalance } from '../../lib/farmmap/marketBalance.ts';
 import { loadActiveProducer, myProducers } from '../../lib/farmmap/producers.ts';
-import type { Produce } from '../../lib/farmmap/market.ts';
+import { produceForCrop, type Produce } from '../../lib/farmmap/market.ts';
 import { type BuyerPlace } from './BuyerBoard.tsx';
 import { BuyerMapShell } from './BuyerMapShell.tsx';
 import type { Farm } from '../../lib/farmmap/farmMapTypes.ts';
-import { marketEnabled } from '../../lib/farmmap/market.ts';
+import { marketAccess } from '../../lib/farmmap/marketAccess.ts';
+import type { FarmPlace } from '../../lib/farmIdentity.ts';
+import { useMarketAccess } from './useMarketAccess.ts';
+import { MarketAccessNote } from './MarketAccessNote.tsx';
 import { useToasts } from './useToasts.ts';
 import { useViewCounts } from './useViewCounts.ts';
 
@@ -83,6 +87,7 @@ interface FarmMapViewProps {
   onOpenFleet: () => void;
   onOpenOps: (farmId: string) => void;
   focus?: { lat: number; lon: number } | null;
+  onPlace?: (place: FarmPlace | null) => void;
 }
 
 const RIGHT_WIDTH = 360;
@@ -98,9 +103,10 @@ interface Spot {
 
 const spotAt = (lat: number, lon: number): Spot => ({ lat: Number(lat.toFixed(SPOT_DECIMALS)), lon: Number(lon.toFixed(SPOT_DECIMALS)) });
 
-export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps, focus = null, bookmark }) => {
+export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps, focus = null, bookmark, onPlace }) => {
   const restore = useRef(bookmark?.current);
   const t = useT();
+  const my = useLang() === 'my';
   const data = useMemo(getFarmMap, []);
   const mapRef = useRef<HTMLDivElement>(null);
   const fogRef = useRef<HTMLCanvasElement>(null);
@@ -173,23 +179,15 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
 
   const guideLayout = useCallback((active: boolean) => setPanels({ left: !active && !isPhone(), right: true }), []);
   const ui = useUiMode();
-  const [marketOn, setMarketOn] = useState(false);
+  const market = useMarketAccess();
+  const marketOn = market === 'on';
+  const buyerShown = ui.shown === 'buyer';
   const [marketFarm, setMarketFarm] = useState<Farm | null>(null);
   const [balanceRows, setBalanceRows] = useState<TownBalance[] | null>(null);
+  useEffect(() => void marketAccess.refresh(), []);
   useEffect(() => {
-    const ac = new AbortController();
-    marketEnabled().then(
-      (r) => {
-        if (!ac.signal.aborted) setMarketOn(r.enabled);
-      },
-      () => {
-        if (!ac.signal.aborted) setMarketOn(false);
-      },
-    );
-    return () => {
-      ac.abort();
-    };
-  }, []);
+    if (buyerShown) setPanels((p) => ({ left: p.left && !isPhone(), right: true }));
+  }, [buyerShown]);
   useEffect(() => {
     if (!marketOn) return undefined;
     const ac = new AbortController();
@@ -448,12 +446,12 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
   const rightKey = tracing ? 'trace' : route ? 'route' : ringTown && !selection ? `ring-${ringTown}` : selection ? `${selection.kind}-${selection.id}` : spot ? `site-${spot.lat}-${spot.lon}` : 'overview';
   const setLayer = (key: LayerKey, on: boolean) => setLayers((current) => ({ ...current, [key]: on }));
   const mapWidth = rootRef.current?.clientWidth ?? 1280;
-  const buyerView = ui.shown === 'buyer' && marketOn;
+  const buyerView = buyerShown && marketOn;
   const farmerView = ui.shown === 'farmer';
   const lowMotion = useMemo(() => !motionAllowed(), []);
   const rightWidth = buyerView ? Math.max(RIGHT_WIDTH, Math.min(BUYER_WIDTH, mapWidth - 420)) : RIGHT_WIDTH;
 
-  const isOverview = panels.right && !tracing && !(marketFarm && !route) && !route && !(farm && selection?.kind === 'farm') && !ownFarm && selection?.kind !== 'own' && !site && !poi && !spot && !(ringTown && !selection) && !buyerView && !(farmerView && !selection);
+  const isOverview = panels.right && !tracing && !(marketFarm && marketOn && !route) && !route && !(farm && selection?.kind === 'farm') && !ownFarm && selection?.kind !== 'own' && !site && !poi && !spot && !(ringTown && marketOn && !selection) && !buyerShown && !(farmerView && !selection);
   const inView = useMemo(() => (engine && isOverview ? engine.inView() : []), [engine, isOverview, stats, filters]);
   const overviewStats = isOverview ? stats : null;
   const traceZoom = tracing ? stats.zoom : 0;
@@ -473,13 +471,20 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
     if (!mapCenter) return data.farms[0] ?? null;
     return data.farms.reduce<Farm | null>((best, f) => (!best || (f.lat - mapCenter.lat) ** 2 + (f.lon - mapCenter.lng) ** 2 < (best.lat - mapCenter.lat) ** 2 + (best.lon - mapCenter.lng) ** 2 ? f : best), null);
   }, [data.farms, mapCenter?.lat, mapCenter?.lng]);
+  const [soldFrom, setSoldFrom] = useState<Farm | null>(null);
+  const homeFarm = farm ?? soldFrom ?? centreFarm;
   const sellFromTop = useCallback(() => {
-    const target = farm ?? centreFarm;
-    if (target) setMarketFarm(target);
-  }, [farm, centreFarm]);
+    if (!homeFarm) return;
+    setSoldFrom(homeFarm);
+    setMarketFarm(homeFarm);
+  }, [homeFarm]);
+  useEffect(() => {
+    if (farm) setSoldFrom(farm);
+  }, [farm]);
   const closeMarket = useCallback(() => setMarketFarm(null), []);
   const closeRingTown = useCallback(() => setRingTown(null), []);
 
+  const ownNotice = ownFarmsNotice({ loaded: own.loaded, error: own.error, incomplete: own.incomplete, count: yours.length });
   const rightContent = useMemo(() => {
     if (!panels.right) return null;
     if (tracing) return (
@@ -508,14 +513,14 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
         }}
       />
     );
-    if (marketFarm && !route) return (
-      <MarketPanel farm={marketFarm} onClose={closeMarket} onDirections={planner.openTo} />
+    if (marketFarm && marketOn && !route) return (
+      <MarketPanel farm={{ ...marketFarm, produce: produceForCrop(marketFarm.crop) }} onClose={closeMarket} onDirections={planner.openTo} />
     );
     if (route) return (
       <RoutePanel route={route} onChange={planner.patch} onClose={planner.close} onStart={planner.start} />
     );
     if (farm && selection?.kind === 'farm') return (
-      <FarmDetail farm={farm} field={selection.field} onRoute={planner.open} onMarket={marketOn ? () => setMarketFarm(farm) : undefined} onFocus={() => engine?.focusFarm(farm)} onPick={pick} onOpenOps={onOpenOps} onOpen3d={() => openView(fromExample(farm, selection.field))} surroundings={surroundings} />
+      <FarmDetail farm={farm} field={selection.field} onRoute={planner.open} market={market} onMarket={() => setMarketFarm(farm)} onFocus={() => engine?.focusFarm(farm)} onPick={pick} onOpenOps={onOpenOps} onOpen3d={() => openView(fromExample(farm, selection.field))} surroundings={surroundings} />
     );
     if (ownFarm) return (
       <OwnFarmDetail
@@ -559,19 +564,28 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
         </DetailSection>
       </>
     );
-    if (ringTown && !selection) return <RingDetail town={ringTown} produce={balanceProduce} onProduce={setBalanceProduce} onClose={closeRingTown} />;
+    if (ringTown && marketOn && !selection) return <RingDetail town={ringTown} produce={balanceProduce} onProduce={setBalanceProduce} onClose={closeRingTown} />;
     if (buyerView) return <BuyerMapShell place={buyerPlace} onDirections={planner.openTo} />;
-    if (farmerView && !selection) return <TodayCard farm={centreFarm} onSell={sellFromTop} />;
+    if (buyerShown) return (
+      <DetailSection className="is-head">
+        <h2 className="aq-title">{t('farmMap.buyer.title')}</h2>
+        <MarketAccessNote access={market} />
+      </DetailSection>
+    );
+    if (farmerView && !selection) return <TodayCard farm={homeFarm} market={market} onSell={sellFromTop} />;
     return (
       <>
         <DetailSection>
           <AqSectionLabel aside={own.error ? t('farmMap.common.unavailableLower') : undefined}>{t('farmMap.view.yourFarms')}</AqSectionLabel>
-          {own.error ? <p className="aq-fm-note">{t('farmMap.view.ownFailed', { error: own.error })}</p> : null}
-          {!own.error && yours.length === 0 ? <p className="aq-fm-note">{t('farmMap.view.noOwn')}</p> : null}
+          {ownNotice === 'loading' ? <p className="aq-fm-note" role="status">{my ? 'သင့်လယ်ယာများ ဖွင့်နေသည်…' : 'Loading your farms…'}</p> : null}
+          {ownNotice === 'error' ? <p className="aq-fm-note" role="alert">{t('farmMap.view.ownFailed', { error: own.error ?? '' })}</p> : null}
+          {ownNotice === 'incomplete' ? <p className="aq-fm-note" role="alert">{my ? 'လယ်ယာအချို့ကို မဖွင့်နိုင်ပါ။ စာရင်း မပြည့်စုံပါ။' : 'Some farms could not be loaded. This list is incomplete.'}</p> : null}
+          {ownNotice === 'error' || ownNotice === 'incomplete' ? <AqButton large onClick={own.reload}>{t('farmMap.common.retry')}</AqButton> : null}
+          {ownNotice === 'empty' ? <p className="aq-fm-note">{t('farmMap.view.noOwn')}</p> : null}
           {own.error ? null : <FarmsRollup farms={ownFarms} />}
           <AqButton onClick={startTrace}><PenLine size={14} aria-hidden="true" />{t('farmMap.trace.title')}</AqButton>
           <PhotoLocate onFound={(lat, lon) => (inAsean({ lat, lon }) ? pick({ kind: 'coord', lat, lon }) : push({ tone: 'info', title: t('farmMap.search.label'), message: t('farmMap.search.outsideAsean') }))} />
-          <SitesUpload onDone={millSites.reload} />
+          {activeSession()?.roles.includes('manager') && <SitesUpload onDone={millSites.reload} />}
           {millSites.sites.map((s) => (
             <button key={s.id} type="button" className="aq-fm-near" onClick={() => pick({ kind: 'mill', id: s.id })}>
               <i className="aq-fm-flag is-unknown" aria-hidden="true" />
@@ -615,6 +629,10 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
     own.reload,
     own.link,
     own.error,
+    ownNotice,
+    my,
+    market,
+    buyerShown,
     pick,
     marketFarm,
     route,
@@ -645,13 +663,23 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
     buyerView,
     buyerPlace,
     farmerView,
-    centreFarm,
+    homeFarm,
     sellFromTop,
     startTrace,
     push,
     inView,
     overviewStats,
   ]);
+
+  const shownKind = farmView?.kind ?? (farm ? 'example' : ownFarm ? 'own' : null);
+  const shownId = farmView?.id ?? farm?.id ?? ownFarm?.id ?? null;
+  const shownLabel = farmView?.label ?? farm?.name ?? ownFarm?.spec.farm.name ?? null;
+  const shownParcel = farmView ? mainField(farmView)?.id ?? null
+    : selection?.kind === 'farm' ? selection.field ?? null : selection?.kind === 'own' ? selection.parcel ?? null : null;
+  const shownContract = farmView ? farmView.contract ?? null : ownFarm?.sha256 ?? null;
+  useEffect(() => {
+    onPlace?.(shownKind && shownId ? { kind: shownKind, farmId: shownId, label: shownLabel, parcelId: shownParcel, contract: shownContract } : null);
+  }, [onPlace, shownKind, shownId, shownLabel, shownParcel, shownContract]);
 
   const latest = farmView?.kind === 'own' ? ownFarms.find(f => f.id === farmView.id) : undefined;
   const activeFarm = latest?.sha256 === farmView?.contract ? latest : undefined;
@@ -700,7 +728,7 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
         <div className="aq-fm-tipbox"><HoverTip info={farmView || (layerTab === 'harvest' && panels.left && stats.zoom < 10) ? null : hover} width={mapWidth} /></div>
         {tracing ? <div ref={trace.crosshairRef} className="aq-fm-crosshair" aria-hidden="true" /> : null}
       </div>
-      {farmerView ? <FarmerTopBar farmName={farm?.name ?? null} onSell={sellFromTop} /> : null}
+      {farmerView ? <FarmerTopBar farmName={homeFarm?.name ?? null} market={market} onSell={sellFromTop} /> : null}
       {farmerView ? null : <FarmMapTopBar
         view={view}
         farms={data.farms.length}

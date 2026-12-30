@@ -48,6 +48,9 @@
     left: 6px;
     max-width: calc(100% - 66px);
   }
+}
+
+@media (max-width: 1199px) {
   .aq-root.aq-farmmap {
     --aq-top-h: 84px;
   }
@@ -113,7 +116,7 @@
   }
 }
 
-@media (max-width: 639px) and (pointer: coarse) {
+@media (max-width: 1199px) and (pointer: coarse) {
   .aq-root.aq-farmmap {
     --aq-top-h: 112px;
   }
@@ -290,6 +293,10 @@
     top: 46%;
     left: var(--aq-fm-gutter);
     width: auto;
+  }
+
+  .aq-fm-right:has(> .aq-reopen) {
+    top: calc(var(--aq-top-h) + var(--aq-fm-gutter));
   }
 
   .aq-fm-right .aq-fm-right-body {

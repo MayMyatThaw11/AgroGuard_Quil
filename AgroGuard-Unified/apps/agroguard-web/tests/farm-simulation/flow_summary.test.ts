@@ -68,3 +68,31 @@ test('nitrogen totals are area-weighted and absent when nothing was logged', () 
   assert.deepEqual(out?.nitrogen, { appliedKg: 120, airKg: 18, waterKg: 28.8, n2oKg: 1.2, notCounted: 0 });
   assert.equal(flowSummary(flows([parcel('a', 21)]), { a: 2 })?.nitrogen, null);
 });
+
+test('unequal fields give the same totals and rates in any order', () => {
+  const withRates = (id: string, kg: number, n: number): ParcelFlows => ({
+    ...parcel(id, 21),
+    methane: { kg_ha: kg, range_kg_ha: [kg / 2, kg * 2], saved_vs_flooding_kg_ha: kg / 4, regime: 'AWD', season_days: 102, source: 'IPCC' },
+    nitrogen: { applied_kg_n_ha: n, volatilised_kg_n_ha: n / 10, leached_kg_n_ha: n / 5, n2o_direct_kg_n_ha: 0.3, n2o_indirect_kg_n_ha: 0.1, remaining_kg_n_ha: n / 2, not_counted: 0, not_counted_reason: null, source: 'IPCC' },
+  });
+  const parcels = [withRates('a', 100, 60), withRates('b', 40, 30), withRates('c', 10, 0)];
+  const areas = { a: 0.3, b: 1.7, c: 3 };
+  const forward = flowSummary(flows(parcels), areas);
+  const reversed = flowSummary(flows([...parcels].reverse()), areas);
+  assert.deepEqual(reversed, forward);
+  assert.equal(forward?.methane?.kgHa, 25.6);
+  assert.equal(forward?.methane?.farmKg, 128);
+  assert.deepEqual(forward?.gaps, { area: [], methane: [], nitrogen: ['c'] });
+});
+
+test('a field with no nitrogen log or area is named as a gap, never counted as zero', () => {
+  const logged: ParcelFlows = {
+    ...parcel('a', 21),
+    nitrogen: { applied_kg_n_ha: 60, volatilised_kg_n_ha: 9, leached_kg_n_ha: 14.4, n2o_direct_kg_n_ha: 0.3, n2o_indirect_kg_n_ha: 0.28, remaining_kg_n_ha: 36.3, not_counted: 0, not_counted_reason: null, source: 'IPCC' },
+  };
+  const noMethane: ParcelFlows = { ...parcel('b', 21), methane: { kg_ha: null, reason: 'no planting date', source: 'IPCC' } };
+  const out = flowSummary(flows([logged, noMethane, parcel('d', 21)]), { a: 2, b: 1, d: null });
+  assert.equal(out?.nitrogen?.appliedKg, 120);
+  assert.deepEqual(out?.gaps, { area: ['d'], methane: ['b'], nitrogen: ['b'] });
+  assert.equal(out?.methane?.farmKg, null);
+});

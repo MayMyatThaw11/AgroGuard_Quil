@@ -243,7 +243,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                       </span>
                     </div>
                     <div className="text-xs text-slate-400">
-                      Citation: ASEAN Standard for Organic Agriculture (ASOA) 2026, Section 3.2.1 (Fertility &amp; Soil Management). Prohibits synthetic nitrogenous salts.
+                      Citation: ASEAN Standard for Organic Agriculture (ASOA) 2026, Section 3.2.1 (Fertility &amp; Soil Management). To verify: section not checked against the published text. Prohibits synthetic nitrogenous salts.
                     </div>
                   </div>
                 </div>

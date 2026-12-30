@@ -1,38 +1,29 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Handshake, Languages } from 'lucide-react';
-import { getCues, loadCueState, showCue } from '../../lib/farmmap/marketCues.ts';
-import { marketEnabled } from '../../lib/farmmap/market.ts';
-import { loadActiveProducer, myProducers } from '../../lib/farmmap/producers.ts';
+import { loadCueCount } from '../../lib/farmmap/gatedMarket.ts';
+import { marketAccess, type MarketAccess } from '../../lib/farmmap/marketAccess.ts';
 import { LANGS, isLang, setLang, useLang, useT } from '../../lib/i18n.ts';
 import { browserStorage } from '../../lib/paddySettingsBoot.ts';
 import { AqButton } from '../aq/aqPrimitives.tsx';
 
-function useCueCount(): number {
+function useCueCount(access: MarketAccess): number {
   const [count, setCount] = useState(0);
   useEffect(() => {
     let live = true;
-    marketEnabled()
-      .then((r) => (r.enabled ? myProducers() : []))
-      .then(async (rows) => {
-        const id = loadActiveProducer(browserStorage());
-        const mine = rows.find((p) => p.id === id) ?? (rows.length === 1 ? rows[0] : null);
-        if (!mine) return 0;
-        const state = loadCueState(browserStorage());
-        const [cue] = await getCues(mine.id, state.seenAt);
-        return cue && showCue(cue, state) ? (cue.kind === 'new-buyers' ? Number(cue.params.n) || 1 : 1) : 0;
-      })
-      .then((n) => live && setCount(n), () => live && setCount(0));
+    setCount(0);
+    void loadCueCount(access, browserStorage()).then((n) => live && setCount(n));
     return () => {
       live = false;
     };
-  }, []);
+  }, [access]);
   return count;
 }
 
-export const FarmerTopBar: React.FC<{ farmName: string | null; onSell: () => void }> = ({ farmName, onSell }) => {
+export const FarmerTopBar: React.FC<{ farmName: string | null; market: MarketAccess; onSell: () => void }> = ({ farmName, market, onSell }) => {
   const t = useT();
   const lang = useLang();
-  const count = useCueCount();
+  const my = lang === 'my';
+  const count = useCueCount(market);
   const before = useRef(0);
   const [ripple, setRipple] = useState(false);
   useEffect(() => {
@@ -51,11 +42,18 @@ export const FarmerTopBar: React.FC<{ farmName: string | null; onSell: () => voi
             {LANGS.map((l) => <option key={l.id} value={l.id} lang={l.id}>{l.name}</option>)}
           </select>
         </label>
-        <AqButton variant="primary" large onClick={onSell}>
+        {market === 'off' ? <span className="aq-fm-note" role="status" data-market-access="off">{my ? 'ဈေးကွက် ပိတ်ထားသည်' : 'Market is off'}</span> : null}
+        {market === 'checking' ? <span className="aq-fm-note" role="status" data-market-access="checking">{my ? 'ဈေးကွက် စစ်ဆေးနေသည်…' : 'Checking market…'}</span> : null}
+        {market === 'unavailable' ? (
+          <AqButton variant="secondary" large data-market-access="unavailable" onClick={() => void marketAccess.refresh()}>
+            {my ? 'ဈေးကွက် မရနိုင်ပါ · ထပ်စမ်းပါ' : 'Market unavailable · Retry'}
+          </AqButton>
+        ) : null}
+        {market === 'on' ? <AqButton variant="primary" large onClick={onSell}>
           <Handshake size={16} aria-hidden="true" />
           {t('farmMap.farmer.sell')}
           {count ? <span className={`aq-fm-farmer-badge${ripple ? ' is-ripple' : ''}`} onAnimationEnd={() => setRipple(false)}>{count}</span> : null}
-        </AqButton>
+        </AqButton> : null}
       </div>
     </header>
   );

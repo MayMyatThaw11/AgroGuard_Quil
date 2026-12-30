@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { getMonitoring, request, type MonitoringPaddy } from '../lib/api';
 import { useLang } from '../lib/i18n';
 import type { FarmTarget } from '../lib/farmview/farmTarget';
+import { readingState } from './readingState';
 
 type Reading = {
   device_id: string;
@@ -65,6 +66,22 @@ export function FieldMonitoring({ target }: { target: FarmTarget }) {
     new Date(v).toLocaleString(my ? 'my-MM' : 'en-GB', { timeZone: 'Asia/Yangon' }) + ' MMT';
   const row = data?.paddy,
     reading = data?.reading;
+  const state = readingState(Boolean(reading), row?.sensor);
+  const warning = {
+    current: null,
+    missing: t(
+      'Water depth is not known. Measure the tube before deciding.',
+      'ရေအနက် မသိရပါ။ ဆုံးဖြတ်မီ ရေပြွန်ကို တိုင်းပါ။',
+    ),
+    stale: t(
+      'This reading is too old for today’s water decision. Measure again.',
+      'ဤတိုင်းတာချက်သည် ဟောင်းနေပြီ။ ယနေ့ ရေဆုံးဖြတ်ရန် ပြန်တိုင်းပါ။',
+    ),
+    check: t(
+      'Check the device before using this reading.',
+      'ဤတိုင်းတာချက်ကို မသုံးမီ ကိရိယာကို စစ်ပါ။',
+    ),
+  }[state];
   return (
     <section className="aq-monitor">
       <h2>{t('Field evidence · read only', 'လယ်ကွက် အချက်အလက် · ဖတ်ရန်သာ')}</h2>
@@ -100,6 +117,7 @@ export function FieldMonitoring({ target }: { target: FarmTarget }) {
                       t('No reading', 'တိုင်းတာချက်မရှိပါ')
                     )}
                   </p>
+                  {warning && <p role="status">{warning}</p>}
                   {row?.sensor?.issues.map((issue) => (
                     <p key={issue}>
                       {t('Inspect device', 'ကိရိယာစစ်ပါ')} · {issue}

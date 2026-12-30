@@ -10,6 +10,7 @@ import { TwinGate } from './TwinGate.tsx';
 import { TwinPlanBoard } from './TwinPlanBoard.tsx';
 import { TwinPlanView, type TwinToast } from './TwinPlanView.tsx';
 import { TwinProtectView } from './TwinProtectView.tsx';
+import { twinProvenance } from './twinProvenance.ts';
 import { useTwin } from './useTwin.ts';
 
 export type TwinTab = 'fields' | 'board' | 'plan' | 'protect' | 'agents';
@@ -31,6 +32,7 @@ const Workspace: React.FC<TwinWorkspaceProps> = ({ onBack }) => {
   const [dataOpen, setDataOpen] = useState(false);
   const [toast, setToast] = useState<TwinToast | null>(null);
   const mode = twin.weather.get();
+  const provenance = twinProvenance(state.source, mode, state.sources.forecast.status);
   const issues = state.issues.filter((i) => i.level === 'error').length;
 
   const weatherReady = state.sources.forecast.status === 'ok';
@@ -64,10 +66,11 @@ const Workspace: React.FC<TwinWorkspaceProps> = ({ onBack }) => {
         <div className="aq-header-copy">
           <h1 className="aq-title">All fields, practice plans and crop protection</h1>
           <p className="aq-meta">
-            {state.farms.length} farms · {state.farms.reduce((n, f) => n + f.paddies.length, 0)} paddies · water and stage are models on Open-Meteo weather
+            {state.farms.length} farms · {state.farms.reduce((n, f) => n + f.paddies.length, 0)} paddies · water and stage are model estimates
           </p>
         </div>
-        <AqBadge tone={state.source === 'api' ? 'accent' : 'warning'}>{state.source === 'api' ? 'Your API' : 'Demo fixture'}</AqBadge>
+        <AqBadge tone={state.source === 'api' ? 'accent' : 'warning'}>{provenance.records}</AqBadge>
+        <AqBadge tone={provenance.weatherTone}>{provenance.weather}</AqBadge>
         {issues ? <AqBadge tone="alert">{issues} records rejected</AqBadge> : null}
         <span className="aq-spacer" />
         <label className="aq-tw-field is-inline">

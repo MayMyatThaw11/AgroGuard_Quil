@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { KeyRound, Lock, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { CircleCheck, KeyRound, Lock, ShieldAlert, ShieldCheck } from 'lucide-react';
 import type { ActuationVerdict, CrewTask, OpsWeatherDay } from '../../data/ops/types.ts';
 import { evaluateActuation, type ActuationRequest } from '../../lib/api.ts';
 import { SIGN_IN_TO_APPROVE, isSignInNeeded, writeErrorText } from '../../lib/apiError.ts';
+import { useLang } from '../../lib/i18n.ts';
 import { blockedLabel, slotLabel } from '../../lib/liveOps.ts';
+import { numberCheck } from './complianceLines.ts';
 import { CREW_META, PRIORITY_CHIP, formatDay } from './crewMeta.ts';
 
 interface OpsTaskCardProps {
@@ -207,6 +209,10 @@ function Approval({
 export const OpsTaskCard: React.FC<OpsTaskCardProps> = ({ task, standard, weather, focused, farmId, readOnly = false }) => {
   const meta = CREW_META[task.agent];
   const Icon = meta.icon;
+  const my = useLang() === 'my';
+  const numbers = numberCheck(task);
+  const held = numbers.state === 'held';
+  const untraced = held && task.blocked_reason?.startsWith('UNTRACED_NUMBER:');
   return (
     <article className={`ops-task ${focused ? 'is-focused' : ''}`}>
       <div className="flex items-center gap-2 mb-1.5">
@@ -217,7 +223,7 @@ export const OpsTaskCard: React.FC<OpsTaskCardProps> = ({ task, standard, weathe
           {meta.short} · {formatDay(task.date)}
         </span>
         <span className="flex-1" />
-        {task.blocked_reason ? (
+        {task.blocked_reason || held ? (
           <span className="ops-chip is-red">Blocked</span>
         ) : (
           <span className={`ops-chip ${PRIORITY_CHIP[task.priority]}`}>{task.priority}</span>
@@ -236,10 +242,24 @@ export const OpsTaskCard: React.FC<OpsTaskCardProps> = ({ task, standard, weathe
           Allow {task.schedule.travel_h_before} h to get here from {task.schedule.travel_from ?? 'the last field'}.
         </p>
       ) : null}
-      {task.numbers_checked && !task.blocked_reason && (
-        <p className="mt-1 text-[11px] text-(--ops-ink-3)">✓ Every number here is backed by the evidence below.</p>
+      {numbers.state === 'checked' && (
+        <p className="mt-1 flex items-center gap-1 text-[11px] text-(--ops-green-deep)">
+          <CircleCheck className="w-3.5 h-3.5 shrink-0" aria-hidden />
+          {my ? 'ကိန်းဂဏန်းများ စစ်ပြီး' : 'Numbers checked'}
+        </p>
       )}
-      {task.blocked_reason && (
+      {numbers.state === 'held' && (
+        <p className="mt-1 text-[11px] font-semibold text-(--ops-red)" role="note">
+          {numbers.numbers.length > 0
+            ? my
+              ? `ဆိုင်းငံ့ထားသည်။ ${numbers.numbers.join(', ')} သည် အထောက်အထားနှင့် မကိုက်ညီပါ။ စိုက်ပျိုးရေးပညာရှင်ကို မေးပါ။`
+              : `Held: ${numbers.numbers.join(', ')} does not match the evidence below. Ask your agronomist.`
+            : my
+              ? 'ဆိုင်းငံ့ထားသည်။ ကိန်းဂဏန်းတစ်ခုသည် အထောက်အထားနှင့် မကိုက်ညီပါ။'
+              : 'Held: a number here does not match the evidence below.'}
+        </p>
+      )}
+      {task.blocked_reason && !untraced && (
         <p className="mt-1 text-[11px] font-semibold text-(--ops-red)">{blockedLabel(task.blocked_reason)}</p>
       )}
       {task.evidence.length > 0 && (
@@ -249,7 +269,7 @@ export const OpsTaskCard: React.FC<OpsTaskCardProps> = ({ task, standard, weathe
           ))}
         </div>
       )}
-      {task.actuation && <Approval task={task} standard={standard} weather={weather} farmId={farmId} readOnly={readOnly} />}
+      {task.actuation && !task.blocked_reason && !held && <Approval task={task} standard={standard} weather={weather} farmId={farmId} readOnly={readOnly} />}
     </article>
   );
 };

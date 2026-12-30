@@ -9,6 +9,46 @@ export interface RehearsalLine {
   tone: LineTone;
 }
 
+export interface RehearsalCard {
+  id: 'hold' | 'act' | 'dry';
+  title: string;
+  days: number;
+  of: number;
+  note: string;
+  tone: 'ok' | 'act';
+}
+
+export function rehearsalCards(r: Rehearsal, my: boolean, formatDate: (iso: string) => string): RehearsalCard[] {
+  const titles: Record<RehearsalCard['id'], string> = my
+    ? { hold: 'မလုပ်ဘဲ စောင့်လျှင်', act: 'အတည်ပြုလျှင်', dry: 'အတည်ပြုသော်လည်း မိုးမရွာလျှင်' }
+    : { hold: 'If you wait', act: 'If approved', dry: 'If approved but no rain comes' };
+  const card = (id: RehearsalCard['id']): RehearsalCard => {
+    const branch = r.branches[id];
+    const first = branch.first_breach_day;
+    const sameAsAct = id === 'dry' && r.forecast_rain_mm <= 0;
+    const note = sameAsAct
+      ? my
+        ? 'မိုးရွာရန် ခန့်မှန်းချက်မရှိ၍ အတည်ပြုသည့်အတိုင်း တူသည်'
+        : 'No rain is forecast, so this is the same as acting'
+      : first === null
+        ? my
+          ? 'အနိမ့်ဆုံးမျဉ်းအထက်တွင် ရှိမည်'
+          : 'Stays above the floor'
+        : my
+          ? `ပထမဆုံးရက် ${formatDate(r.dates[first])}`
+          : `First on ${formatDate(r.dates[first])}`;
+    return {
+      id,
+      title: titles[id],
+      days: branch.days_below_floor,
+      of: id === 'hold' ? r.dates.length : r.dates.length - r.action_day,
+      note,
+      tone: branch.days_below_floor > 0 ? 'act' : 'ok',
+    };
+  };
+  return [card('hold'), card('act'), card('dry')];
+}
+
 const SPI_KEYS: Readonly<Record<string, Key>> = {
   'extremely wet': 'spi.extremely_wet',
   'very wet': 'spi.very_wet',

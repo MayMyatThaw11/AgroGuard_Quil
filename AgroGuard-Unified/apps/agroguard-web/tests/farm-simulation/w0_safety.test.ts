@@ -4,7 +4,7 @@
 // F-W0-2 the field-command modal never approves; approval is a separate typed step.
 // F-W0-3 agent views never show or send a PIN or a confirmation.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import test, { afterEach, beforeEach } from 'node:test';
 import { ApiError } from '../../src/features/farm-simulation/lib/apiError.ts';
 import { approvalReady } from '../../src/features/farm-simulation/lib/fieldMissions.ts';
@@ -193,6 +193,20 @@ test('agent and proposal views carry no PIN, confirmation or token', () => {
   for (const file of ['components/twin/TwinAgentsView.tsx', 'components/field/ProposalList.tsx']) {
     assert.doesNotMatch(read(file), SECRET_WORDS, `${file} must not handle approval secrets`);
   }
+});
+
+const APPROVAL_WORDS = /approval_pin|operator_confirmed|challenge_token|approvalPin|operatorConfirmed|evaluateActuation|\bPIN\b/;
+
+test('no twin view, where the browser agents live, handles a PIN, confirmation or token', () => {
+  const files = readdirSync(new URL('components/twin/', FEATURE)).filter((file) => file.endsWith('.tsx'));
+  assert.ok(files.includes('TwinAgentsView.tsx') && files.length > 5);
+  for (const file of files) assert.doesNotMatch(read(`components/twin/${file}`), APPROVAL_WORDS, file);
+  assert.doesNotMatch(read('lib/livetwin/twinAgents.ts'), APPROVAL_WORDS);
+});
+
+test('a blocked or held crew task offers no approval step', () => {
+  const card = read('components/ops/OpsTaskCard.tsx');
+  assert.match(card, /task\.actuation && !task\.blocked_reason && !held && <Approval/);
 });
 
 test('deciding a proposal sends a name and a decision, never a PIN', () => {

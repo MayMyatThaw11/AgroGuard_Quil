@@ -16,7 +16,7 @@ import { buildOpsPlanRequest } from '../../lib/opsPayload.ts';
 import { toOverrides } from '../../lib/paddySettings.ts';
 import { applyPanelToggle, type PanelState, type PanelToggle } from '../../lib/panelShortcuts.ts';
 import { usePanelShortcuts } from '../../lib/usePanelShortcuts.ts';
-import type { AgronomyContext } from '../../lib/agronomist.ts';
+import { agronomyContext } from '../../lib/agronomist.ts';
 import { useOpsStore } from '../../store/opsStore.ts';
 import { GROUND_CREDIT, locationLabel } from '../../lib/ground/groundSpan.ts';
 import { useGround } from '../../lib/ground/useGround.ts';
@@ -225,30 +225,24 @@ const OpsWorkspace: React.FC<OpsWorkspaceProps> = ({ farm, hasFixture, onBack, r
     return ids;
   }, [plan, dayOffset]);
 
-  const agronomyContext = useMemo<AgronomyContext>(() => {
-    const p = farm.paddies[0] ?? null;
-    return {
-      paddy: p
-        ? {
-            id: p.id,
-            crop: p.cropName,
-            stage: p.stage,
-            day: p.daysSincePlanting,
-            waterNowCm: depthCm[p.id] ?? 0,
-            lowestAheadCm: depthCm[p.id] ?? 0,
-            ndvi: 0.68,
-            areaHa: p.areaHa,
-          }
-        : null,
-      windMs: activeWeather[0]?.windMs ?? 2.2,
-      rain72hMm: activeWeather.slice(0, 3).reduce((sum, d) => sum + d.rainMm, 0),
-      rain7dMm: activeWeather.slice(0, 7).reduce((sum, d) => sum + d.rainMm, 0),
-      thresholds: appliedSettings,
-      standard: farm.standard,
-    };
-  }, [farm, depthCm, activeWeather, appliedSettings]);
-
   const openMission = useMemo(() => missions.find((m) => m.id === openThreadId) ?? null, [missions, openThreadId]);
+  const pinnedPaddyId = composerDraft ? composerDraft.paddyId : (openMission?.paddyId ?? null);
+  const herds = live?.herds;
+  const missionContext = useMemo(
+    () =>
+      agronomyContext({
+        paddyId: pinnedPaddyId,
+        paddies: farm.paddies,
+        herds: herds ?? [],
+        history: activeHistory,
+        series: plan?.forecast.series ?? {},
+        weather: activeWeather,
+        thresholds: appliedSettings,
+        standard: farm.standard,
+      }),
+    [pinnedPaddyId, farm, herds, activeHistory, plan, activeWeather, appliedSettings]
+  );
+
   const toMap = onBack
     ? () => onBack(farm.lat !== undefined && farm.lon !== undefined ? { lat: farm.lat, lon: farm.lon } : undefined)
     : undefined;
@@ -318,7 +312,7 @@ const OpsWorkspace: React.FC<OpsWorkspaceProps> = ({ farm, hasFixture, onBack, r
       {composerDraft && (
         <FieldComposerModal
           draft={composerDraft}
-          context={agronomyContext}
+          context={missionContext}
           onClose={() => setComposerDraft(null)}
         />
       )}
@@ -326,7 +320,7 @@ const OpsWorkspace: React.FC<OpsWorkspaceProps> = ({ farm, hasFixture, onBack, r
       {openMission && (
         <FieldThreadModal
           mission={openMission}
-          context={agronomyContext}
+          context={missionContext}
           onClose={() => setOpenThreadId(null)}
         />
       )}

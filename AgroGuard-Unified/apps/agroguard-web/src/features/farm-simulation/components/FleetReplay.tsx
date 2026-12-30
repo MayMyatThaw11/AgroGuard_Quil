@@ -87,7 +87,7 @@ function Run({ target, active }: Props) {
     if (!l) return t('Idle', 'အားနေ');
     if (unit.cancelled) return t('Cancelled', 'ပယ်ဖျက်ပြီး');
     if (l.done) return t('Complete', 'ပြီးစီး');
-    if (!l.online) return t('Sensor offline', 'အာရုံခံကိရိယာ ပြတ်တောက်');
+    if (!l.online) return t('Simulated sensor offline', 'သရုပ်ပြ အာရုံခံကိရိယာ ပြတ်တောက်');
     if (!l.tank) return t('Refill needed', 'ရေပြန်ဖြည့်ရန်');
     if (!l.running) return t('Paused', 'ခေတ္တရပ်');
     if (unit.transferRemaining > 0) return t('Inter-field transfer', 'အကွက်ကြား ရွှေ့ပြောင်းနေ');

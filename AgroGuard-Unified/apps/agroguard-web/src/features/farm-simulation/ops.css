@@ -229,6 +229,9 @@
 .ops-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .ops-btn.is-primary { background: var(--ops-green); color: #fff; border-color: transparent; }
 .ops-btn.is-primary:hover { background: var(--ops-green-deep); }
+.ops-btn.is-primary:disabled { opacity: 1; background: var(--ops-surface-sunken); color: var(--ops-ink-2); border-color: var(--ops-line); }
+.field-photo { position: relative; cursor: pointer; }
+.field-photo:focus-within { outline: 2px solid var(--ops-green-ring); outline-offset: 2px; }
 .ops-btn.is-icon { width: 32px; padding: 0; }
 
 .ops-rail {

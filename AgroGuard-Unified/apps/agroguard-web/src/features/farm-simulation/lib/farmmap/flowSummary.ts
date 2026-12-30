@@ -20,6 +20,7 @@ export interface FlowSummary {
   nitrogen: { appliedKg: number; airKg: number; waterKg: number; n2oKg: number; notCounted: number } | null;
   methane: { kgHa: number; low: number; high: number; savedKgHa: number | null; farmKg: number | null; regime: string; days: number } | null;
   climate: { farmT: number; lowT: number; highT: number; leftOut: string[] } | null;
+  gaps: { area: string[]; methane: string[]; nitrogen: string[] };
 }
 
 function farmClimate(sized: ParcelFlows[], areaHa: Record<string, number | null>): FlowSummary['climate'] {
@@ -37,7 +38,8 @@ const round = (v: number) => Math.round(v);
 
 export function flowSummary(flows: FarmFlows | null, areaHa: Record<string, number | null>): FlowSummary | null {
   const parcels = flows?.parcels ?? [];
-  const sized = parcels.filter((p) => (areaHa[p.id] ?? 0) > 0);
+  const hasArea = (p: ParcelFlows) => (areaHa[p.id] ?? 0) > 0;
+  const sized = parcels.filter(hasArea).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   if (sized.length === 0) return null;
   const sum = (pick: (p: ParcelFlows) => number | null) => {
     let total = 0;
@@ -57,10 +59,13 @@ export function flowSummary(flows: FarmFlows | null, areaHa: Record<string, numb
   const known = outflow.every((t) => t.m3 !== null) && rain !== null;
   const out = outflow.reduce((s, t) => s + (t.m3 ?? 0), 0);
   const wettest = [...(flows?.days ?? [])].sort((a, b) => b.canopy.wet_hours - a.canopy.wet_hours)[0];
-  const ch4 = sized.find((p) => p.methane.kg_ha !== null)?.methane;
+  const emitting = sized.filter((p) => p.methane.kg_ha !== null && p.methane.range_kg_ha);
+  const emittingHa = emitting.reduce((s, p) => s + (areaHa[p.id] ?? 0), 0);
+  const perHa = (pick: (p: ParcelFlows) => number) => Math.round((emitting.reduce((s, p) => s + pick(p) * (areaHa[p.id] ?? 0), 0) / emittingHa) * 10) / 10;
   const farmKg = sized.every((p) => p.methane.kg_ha !== null) ? sized.reduce((s, p) => s + (p.methane.kg_ha ?? 0) * (areaHa[p.id] ?? 0), 0) : null;
   const nKg = (pick: (p: ParcelFlows) => number) => Math.round(sized.reduce((s, p) => s + (p.nitrogen ? pick(p) * (areaHa[p.id] ?? 0) : 0), 0) * 10) / 10;
-  const logged = sized.some((p) => (p.nitrogen?.applied_kg_n_ha ?? 0) > 0 || (p.nitrogen?.not_counted ?? 0) > 0);
+  const hasLog = (p: ParcelFlows) => (p.nitrogen?.applied_kg_n_ha ?? 0) > 0 || (p.nitrogen?.not_counted ?? 0) > 0;
+  const logged = sized.some(hasLog);
   return {
     days: flows?.days?.length ?? 0,
     climate: farmClimate(sized, areaHa),
@@ -79,9 +84,21 @@ export function flowSummary(flows: FarmFlows | null, areaHa: Record<string, numb
     scale: Math.max(rain ?? 0, out, 1),
     evaporationUpperBound: sized.some((p) => p.water.days.some((d) => d.evaporation_bound !== 'ponded')),
     wettestDay: wettest ? { date: wettest.date, wetHours: wettest.canopy.wet_hours, vpdMax: wettest.canopy.vpd_kpa_max } : null,
-    methane:
-      ch4 && ch4.kg_ha !== null && ch4.range_kg_ha
-        ? { kgHa: ch4.kg_ha, low: ch4.range_kg_ha[0], high: ch4.range_kg_ha[1], savedKgHa: ch4.saved_vs_flooding_kg_ha ?? null, farmKg: farmKg === null ? null : round(farmKg), regime: ch4.regime ?? '', days: ch4.season_days ?? 0 }
-        : null,
+    methane: emitting.length
+      ? {
+          kgHa: perHa((p) => p.methane.kg_ha ?? 0),
+          low: perHa((p) => p.methane.range_kg_ha?.[0] ?? 0),
+          high: perHa((p) => p.methane.range_kg_ha?.[1] ?? 0),
+          savedKgHa: emitting.every((p) => p.methane.saved_vs_flooding_kg_ha != null) ? perHa((p) => p.methane.saved_vs_flooding_kg_ha ?? 0) : null,
+          farmKg: farmKg === null ? null : round(farmKg),
+          regime: [...new Set(emitting.map((p) => p.methane.regime).filter(Boolean))].join(', '),
+          days: Math.max(...emitting.map((p) => p.methane.season_days ?? 0)),
+        }
+      : null,
+    gaps: {
+      area: parcels.filter((p) => !hasArea(p)).map((p) => p.id).sort(),
+      methane: sized.filter((p) => !emitting.includes(p)).map((p) => p.id),
+      nitrogen: sized.filter((p) => !hasLog(p)).map((p) => p.id),
+    },
   };
 }

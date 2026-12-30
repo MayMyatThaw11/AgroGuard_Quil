@@ -10,7 +10,9 @@ import { LanguagePicker } from './LanguagePicker.tsx';
 import { SignOutButton } from '../SignOutButton.tsx';
 import { AccessCodeField } from './AccessCodeField.tsx';
 import { DecisionReview, ProposalList } from './ProposalList.tsx';
+import { FollowupList, ReportBlocked } from './Followups.tsx';
 import { TubeReadingForm } from './TubeReadingForm.tsx';
+import { nextStep, type NextStep } from '../../lib/nextStep.ts';
 import { useFarmField, type FarmField } from './useFarmField.ts';
 import { activeSession, fieldPlots, fieldVerifiedAt, rememberPlot, type CapturePlot } from '../../lib/session.ts';
 import { archiveLegacyQueue } from '../../lib/fieldStore.ts';
@@ -48,7 +50,7 @@ function numberAt(thresholds: Record<string, unknown> | undefined, key: string, 
   return typeof value === 'number' ? value : fallback;
 }
 
-function TaskLine({ task }: { task: CrewTask }) {
+function TaskLine({ task, field }: { task: CrewTask; field?: FarmField }) {
   const t = useT();
   const slot = slotLabel(task.schedule?.start, task.schedule?.end);
   const blocked = blockedLabel(task.blocked_reason);
@@ -65,7 +67,63 @@ function TaskLine({ task }: { task: CrewTask }) {
         )}
       </p>
       {task.actuation && !blocked && <p className="mt-1 text-[12px] text-(--ops-ink-2)">{t('task.needsApproval')}</p>}
+      {field && <ReportBlocked task={task} field={field} />}
     </li>
+  );
+}
+
+function NextStepCard({ step }: { step: NextStep }) {
+  const my = useLang() === 'my';
+  const slot = step.kind === 'job' || step.kind === 'passed' ? slotLabel(step.task.schedule?.start, step.task.schedule?.end) : null;
+  const title =
+    step.kind === 'measure'
+      ? my
+        ? `${step.paddyId} တွင် ရေအနက် တိုင်းပါ`
+        : `Measure the water in ${step.paddyId}`
+      : step.kind === 'none'
+        ? my
+          ? 'ယနေ့ လုပ်ရန် မကျန်ပါ'
+          : 'Nothing left to do today'
+        : step.task.title;
+  const why =
+    step.kind === 'measure'
+      ? my
+        ? 'လက်ရှိ ဖတ်ချက် မရှိသေးပါ။ အောက်တွင် နှိပ်၍ မှတ်ပါ။'
+        : 'There is no current reading. Tap the field below to log one.'
+      : step.kind === 'job'
+        ? step.task.actuation
+          ? my
+            ? 'တာဝန်ခံ အတည်မပြုမီ စက်မဖွင့်ပါနှင့်။'
+            : 'Wait for the manager to approve before any machine runs.'
+          : null
+        : step.kind === 'blocked'
+          ? my
+            ? 'ယခု မလုပ်ပါနှင့်။'
+            : 'Do not start this now.'
+          : step.kind === 'passed'
+            ? my
+              ? 'သတ်မှတ်ချိန် ကျော်သွားပါပြီ။ ပြီးမပြီး တာဝန်ခံနှင့် စစ်ပါ။'
+              : 'The planned time has passed. Check with the manager whether it was done.'
+            : my
+            ? 'နောက်တစ်ကြိမ် ရေတိုင်းပြီးလျှင် ပြန်ကြည့်ပါ။'
+            : 'Check again after the next water reading.';
+  return (
+    <section className="ops-task mb-4" aria-labelledby="next-step">
+      <h2 id="next-step" className="text-[13px] font-semibold text-(--ops-ink-2)">
+        {my ? 'နောက်လုပ်ရန်' : 'Next step'}
+      </h2>
+      <p className="mt-1 text-[17px] font-semibold wrap-anywhere">{title}</p>
+      {slot && <p className="mt-1 text-[13px] tabular-nums">{slot}</p>}
+      {step.kind === 'blocked' && (
+        <p className="mt-1 text-[13px] text-(--ops-red)">{blockedLabel(step.task.blocked_reason)}</p>
+      )}
+      {why && <p className="mt-1 text-[13px] text-(--ops-ink-2)">{why}</p>}
+      {step.kind === 'measure' && step.more > 0 && (
+        <p className="mt-1 text-[13px] text-(--ops-ink-2) tabular-nums">
+          {my ? `ဖတ်ချက်လိုသော အခြားကွက် ${step.more}` : `Other fields needing a reading: ${step.more}`}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -108,12 +166,14 @@ function PaddyCard({
             {plot.crop_id === 'rice_lowland' ? (my ? 'လယ်စပါး' : 'Lowland rice') : plot.crop_id.replaceAll('_', ' ')}
           </p>
         )}
-        <p className="mt-1 text-[22px] font-bold tabular-nums">
-          {paddy.now === undefined ? '—' : `${paddy.now.toFixed(1)} cm`}
-          {paddy.sigma_cm ? (
-            <span className="text-[13px] font-medium text-(--ops-ink-3)"> ± {paddy.sigma_cm.toFixed(1)}</span>
-          ) : null}
-        </p>
+        {paddy.now !== undefined && (
+          <p className="mt-1 text-[22px] font-bold tabular-nums">
+            {`${paddy.now.toFixed(1)} cm`}
+            {paddy.sigma_cm ? (
+              <span className="text-[13px] font-medium text-(--ops-ink-3)"> ± {paddy.sigma_cm.toFixed(1)}</span>
+            ) : null}
+          </p>
+        )}
         {(paddy.missing[0]?.reason || paddy.now != null) && (
           <p className="text-[12px] text-(--ops-ink-3)">
             {paddy.missing[0]?.reason ??
@@ -298,6 +358,8 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
   const field = useFarmField(farmId, load, false, restricted);
   const paddies: LivePaddy[] = plan?.paddies ?? plots.map((plot) => ({ ...plot, missing: [] }));
 
+  const step = nextStep(paddies, plan?.tasks ?? [], plan?.local_now, field.loggedDevices, plan?.status === 'OK');
+
   const setRole = (next: Role) => {
     setRoleState(next);
     try {
@@ -394,7 +456,7 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
         </p>
       )}
       {restricted && plots.length > 0 && !plan?.paddies && (
-        <p role="status">
+        <p role="status" className="mb-3 text-sm text-(--ops-ink-2)">
           {my ? 'မှတ်တမ်းသာ တင်နိုင်ပါသည်။ လက်ရှိခန့်မှန်းချက် မရပါ။' : 'Capture only. Current forecast unavailable.'}
         </p>
       )}
@@ -445,16 +507,16 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
         </p>
       )}
       {field.lastError && field.queued > 0 && (
-        <p className="mb-3 text-sm text-(--ops-ink)" role="status">
+        <div className="ops-task mb-3 text-sm text-(--ops-ink)" role="status">
           {/failed to fetch|network|timeout|timed out|load failed/i.test(field.lastError)
             ? my
               ? 'လက်ခံရရှိကြောင်း အတည်ပြုချက် မရသေးပါ။ ထပ်မဖြည့်ဘဲ ပြန်ပို့ပါ။'
               : 'Confirmation is still pending. Retry here without entering the reading again.'
-            : t('send.notSent', { error: field.lastError })}{' '}
-          <button type="button" className="ops-btn" onClick={() => void field.flush()}>
+            : t('send.notSent', { error: field.lastError })}
+          <button type="button" className="ops-btn mt-2 w-full" onClick={() => void field.flush()}>
             {t('send.retry')}
           </button>
-        </p>
+        </div>
       )}
       {field.rejected.map((row) => {
         const item = row.item;
@@ -493,6 +555,7 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
 
       {role === 'crew' && (
         <>
+          {step && <NextStepCard step={step} />}
           <h2 className="ops-eyebrow mb-2">{t('crew.paddies')}</h2>
           <ul className="space-y-2 mb-4">
             {paddies.map((p) => {
@@ -515,7 +578,7 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
           <h2 className="ops-eyebrow mb-2">{t('crew.today')}</h2>
           <ul className="space-y-2 mb-4">
             {todayTasks.length ? (
-              todayTasks.map((t) => <TaskLine key={t.id} task={t} />)
+              todayTasks.map((t) => <TaskLine key={t.id} task={t} field={field} />)
             ) : (
               <li className="text-[13px] text-(--ops-ink-3)">
                 {plan?.status === 'OK'
@@ -547,6 +610,7 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
 
       {role === 'manager' && (
         <>
+          <FollowupList field={field} />
           <div className="flex items-baseline justify-between mb-2">
             <h2 className="ops-eyebrow">{t('mgr.proposals')}</h2>
             <button type="button" className="ops-btn" onClick={() => void field.watch()} disabled={field.watching}>

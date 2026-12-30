@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { accessCode, decideProposal, getAuthMe, postReading, putPhotoChunk, producerToken } from './api.ts';
+import { followupKey, reportFollowup } from './followups.ts';
 import { planToken } from './quota.ts';
 import { createProducer } from './farmmap/producers.ts';
 import { ApiError } from './apiError.ts';
@@ -12,6 +13,12 @@ export async function sendItem(item: QueuedItem, farmId?: string): Promise<SendO
   try {
     if (item.kind === 'producer') {
       await createProducer(item.body);
+    } else if (item.kind === 'followup') {
+      if (!farmId) return { result: 'retry', message: 'Open the farm to send this report' };
+      const saved = await reportFollowup(farmId, item.id, item.body);
+      if (saved.farm_id !== farmId || saved.status !== 'open' || followupKey(saved) !== followupKey(item.body)) {
+        return { result: 'retry', message: 'Report receipt could not be verified' };
+      }
     } else if (item.kind === 'decision') {
       const { proposal_id, decision, decided_by } = item.body;
       const receipt = await decideProposal(proposal_id, decision, decided_by);

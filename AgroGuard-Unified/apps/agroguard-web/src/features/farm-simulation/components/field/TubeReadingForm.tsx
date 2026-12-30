@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Droplets } from 'lucide-react';
+import { Camera, Droplets } from 'lucide-react';
 import type { QueuedItem } from '../../lib/fieldQueue.ts';
 import { newId } from '../../lib/useFieldQueue.ts';
 import { photoToBase64 } from '../../lib/photo.ts';
@@ -93,7 +93,7 @@ export const TubeReadingForm: React.FC<TubeReadingFormProps> = ({
     <form className="space-y-2" onSubmit={submit} aria-label={t('tube.form', { label })}>
       <fieldset disabled={busy} className="min-w-0 space-y-2">
         <div className="grid grid-cols-2 gap-2">
-          <label className="block text-[11px] text-(--ops-ink-2)">
+          <label className="flex flex-col justify-between text-[13px] text-(--ops-ink-2)">
             {t('tube.depth')}
             <input
               className="ops-input mt-1 tabular-nums"
@@ -108,7 +108,7 @@ export const TubeReadingForm: React.FC<TubeReadingFormProps> = ({
               onChange={(e) => setDepth(e.target.value)}
             />
           </label>
-          <label className="block text-[11px] text-(--ops-ink-2)">
+          <label className="flex flex-col justify-between text-[13px] text-(--ops-ink-2)">
             {t('tube.wind')}
             <input
               className="ops-input mt-1 tabular-nums"
@@ -123,39 +123,62 @@ export const TubeReadingForm: React.FC<TubeReadingFormProps> = ({
             />
           </label>
         </div>
-        <label className="block text-[11px] text-(--ops-ink-2)">
-          {t('tube.photo')}
-          <input
-            className="ops-input mt-1"
-            type="file"
-            accept="image/jpeg,image/png"
-            capture="environment"
-            onChange={(e) => void pickPhoto(e.target.files?.[0])}
-          />
-        </label>
-        {(photo || photoError) && (
-          <button
-            type="button"
-            className="ops-btn"
-            onClick={(e) => {
-              const input = e.currentTarget.form?.querySelector<HTMLInputElement>('input[type=file]');
-              if (input) input.value = '';
-              setPhoto(null);
-              setPhotoError(null);
-            }}
-          >
-            {my ? 'ဓာတ်ပုံဖယ်ရန်' : 'Remove photo'}
-          </button>
-        )}
-        {photoError && (
-          <p className="text-[11px] text-(--ops-red)" role="alert">
-            {photoError}
-          </p>
-        )}
-        <p className="text-[11px] text-(--ops-ink-3) tabular-nums">
+        <p className="text-[13px] text-(--ops-ink-2) tabular-nums">
           {my
             ? 'မြေမျက်နှာပြင်တွင် 0 cm၊ မြေပြင်အောက် 5 cm ဆိုလျှင် −5၊ မြေပြင်အထက် 5 cm ဆိုလျှင် 5 ထည့်ပါ။'
             : 'Enter 0 at soil level, −5 for 5 cm below the soil, or 5 for 5 cm above it.'}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          {depthOk && depthValue !== 0 && (
+            <button type="button" className="ops-btn" onClick={() => setDepth(String(-depthValue))}>
+              {depthValue > 0
+                ? my
+                  ? `မြေပြင်အောက်လား။ −${depthValue} cm သုံးရန်`
+                  : `Below the soil? Use −${depthValue} cm`
+                : my
+                  ? `မြေပြင်အထက်လား။ ${-depthValue} cm သုံးရန်`
+                  : `Above the soil? Use ${-depthValue} cm`}
+            </button>
+          )}
+          <label className="field-photo ops-btn">
+            <Camera className="w-4 h-4" aria-hidden />
+            {photo
+              ? my
+                ? 'ဓာတ်ပုံထည့်ပြီး'
+                : 'Photo added'
+              : my
+                ? 'ဓာတ်ပုံထည့်ရန်'
+                : 'Add photo'}
+            <input
+              className="sr-only"
+              aria-label={t('tube.photo')}
+              type="file"
+              accept="image/jpeg,image/png"
+              capture="environment"
+              onChange={(e) => void pickPhoto(e.target.files?.[0])}
+            />
+          </label>
+          {(photo || photoError) && (
+            <button
+              type="button"
+              className="ops-btn"
+              onClick={(e) => {
+                const input = e.currentTarget.form?.querySelector<HTMLInputElement>('input[type=file]');
+                if (input) input.value = '';
+                setPhoto(null);
+                setPhotoError(null);
+              }}
+            >
+              {my ? 'ဓာတ်ပုံဖယ်ရန်' : 'Remove photo'}
+            </button>
+          )}
+        </div>
+        {photoError && (
+          <p className="text-[13px] text-(--ops-red)" role="alert">
+            {photoError}
+          </p>
+        )}
+        <p className="text-[12px] text-(--ops-ink-3) tabular-nums">
           <span className="block wrap-anywhere">{my ? 'ကိရိယာ' : 'Gauge'} {deviceId}</span>
           {reporter.trim() ? '' : ` ${t('tube.nameFirst')}`}
         </p>
@@ -171,7 +194,7 @@ export const TubeReadingForm: React.FC<TubeReadingFormProps> = ({
         </p>
       )}
       {note && (
-        <p className="text-[11px] text-(--ops-green-deep) tabular-nums" role="status">
+        <p className="text-[13px] text-(--ops-green-deep) tabular-nums" role="status">
           {note}
         </p>
       )}

@@ -21,12 +21,15 @@ import {
   Cpu
 } from 'lucide-react';
 import { SignOutButton } from './SignOutButton.tsx';
-import { listContracts, type ContractListing } from '../lib/api.ts';
-import { currentFarmId, farmHref } from '../lib/onboardFiles.ts';
+import type { FarmPlace } from '../lib/farmIdentity.ts';
+import type { FarmList } from '../lib/useFarmList.ts';
+import { farmHref } from '../lib/onboardFiles.ts';
 import type { AseanPreset } from '../types';
 import { organicPremiumPerHa } from '../data/presets';
 
 export interface GlobalTopBarProps {
+  place: FarmPlace;
+  farmList: FarmList;
   presets: AseanPreset[];
   activePreset: AseanPreset;
   onSelectPreset: (preset: AseanPreset) => void;
@@ -56,6 +59,8 @@ export interface GlobalTopBarProps {
 const BRING_FARM = '__bring_your_farm__';
 
 export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
+  place,
+  farmList,
   presets,
   activePreset,
   onSelectPreset,
@@ -87,8 +92,6 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
   const [envDropdownOpen, setEnvDropdownOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [overflowMenuOpen, setOverflowMenuOpen] = useState(false);
-  const [farms, setFarms] = useState<ContractListing[]>([]);
-  const farmId = currentFarmId(window.location.search);
 
   const envRef = useRef<HTMLDivElement | null>(null);
   const exportRef = useRef<HTMLDivElement | null>(null);
@@ -116,19 +119,9 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
     };
   }, []);
 
-  useEffect(() => {
-    const ac = new AbortController();
-    listContracts(ac.signal)
-      .then((body) => {
-        if (!ac.signal.aborted) setFarms(body.contracts);
-      })
-      .catch(() => undefined);
-    return () => {
-      ac.abort();
-    };
-  }, []);
-
-  const farmOptions = farms.some((f) => f.farm_id === farmId) ? farms : [{ farm_id: farmId, name: null }, ...farms];
+  const { farms, status, reload } = farmList;
+  const listed = farms.some((f) => f.farm_id === place.farmId);
+  const target = [place.label ? `${place.label} (${place.farmId})` : place.farmId, place.parcelId].filter(Boolean).join(' / ');
 
   return (
     <header className="fv-global h-11 bg-[var(--surface-base)] border-b border-[var(--border-default)] flex items-center justify-between px-3 text-xs select-none z-30 shrink-0">
@@ -167,7 +160,7 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
         </button>
 
         {/* Environment Context: Combined Selector */}
-        <div className="relative" ref={envRef}>
+        {presets.length > 0 && <div className="relative" ref={envRef}>
           <button
             type="button"
             onClick={() => setEnvDropdownOpen(!envDropdownOpen)}
@@ -232,12 +225,15 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
               })}
             </div>
           )}
-        </div>
+        </div>}
 
         <select
           aria-label="Farm"
-          title="Farm"
-          value={farmId}
+          title={target}
+          aria-busy={status === 'loading'}
+          data-farm={place.farmId}
+          data-parcel={place.parcelId ?? ''}
+          value={place.farmId}
           onChange={(e) => {
             if (e.target.value === BRING_FARM) {
               onOpenGoogleEarth?.();
@@ -249,13 +245,28 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
           }}
           className="px-2 py-1 rounded-md bg-[var(--surface-sunken)] hover:bg-[var(--surface-raised)] border border-[var(--border-default)] text-[var(--text-primary)] text-[11px] max-w-[180px] truncate"
         >
-          {farmOptions.map((f) => (
+          {!listed && (
+            <option value={place.farmId}>
+              {place.kind === 'example' ? (my ? 'နမူနာ · ' : 'Example · ') : ''}{place.label ? `${place.label} (${place.farmId})` : place.farmId}
+            </option>
+          )}
+          {status === 'loading' && <option disabled value="">{my ? 'လယ်ယာများ ဖွင့်နေသည်…' : 'Loading farms…'}</option>}
+          {status === 'error' && <option disabled value="">{my ? 'လယ်ယာစာရင်း မရနိုင်ပါ' : 'Farm list unavailable'}</option>}
+          {farms.map((f) => (
             <option key={f.farm_id} value={f.farm_id}>
               {f.name ? `${f.name} (${f.farm_id})` : f.farm_id}
             </option>
           ))}
           {onOpenGoogleEarth && <option value={BRING_FARM}>Bring your farm…</option>}
         </select>
+        {place.parcelId && (
+          <span className="text-[11px] text-[var(--text-secondary)] truncate max-w-[120px]" title={target}>{place.parcelId}</span>
+        )}
+        {status === 'error' && (
+          <button type="button" onClick={reload} className="px-2 min-h-11 rounded-md text-[11px] text-[var(--text-primary)] underline">
+            {my ? 'လယ်ယာစာရင်း ထပ်ဖွင့်ရန်' : 'Retry farm list'}
+          </button>
+        )}
       </div>
 
       {/* 3. Right: Agent Status, Primary "Run Scenario", Export Menu, Overflow Menu, Avatar */}
@@ -314,6 +325,10 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
 
           {exportMenuOpen && (
             <div className="absolute right-0 top-full mt-1 w-52 rounded-lg bg-[var(--surface-base)] border border-[var(--border-default)] shadow-lg z-50 p-1 space-y-0.5">
+              <p className="px-2.5 py-1.5 text-[11px] text-[var(--text-secondary)] break-words" data-export-target>
+                {my ? 'ထုတ်ယူမည့် လယ်ယာ · ' : 'Exporting · '}{target}
+                {!onExportGeoJSON && <span className="block">{my ? 'နယ်နိမိတ် ထုတ်ယူရန် လယ်ကွက်တစ်ခု ရွေးပါ။' : 'Open a field in a workspace to export its boundary.'}</span>}
+              </p>
               <button
                 type="button"
                 onClick={() => {
@@ -348,7 +363,7 @@ export const GlobalTopBar: React.FC<GlobalTopBarProps> = ({
                   className="w-full text-left px-2.5 py-1.5 rounded hover:bg-[var(--surface-hover)] text-xs text-[var(--text-primary)] flex items-center space-x-2"
                 >
                   <FileCode className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>Export .agri DSL Script</span>
+                  <span>{my ? 'တည်းဖြတ်မူကြမ်း (နမူနာ) သိမ်းရန်' : 'Save editor draft (example, not this farm)'}</span>
                 </button>
               )}
             </div>

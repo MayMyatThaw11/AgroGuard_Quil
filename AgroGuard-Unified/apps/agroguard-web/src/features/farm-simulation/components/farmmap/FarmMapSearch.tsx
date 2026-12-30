@@ -47,6 +47,7 @@ export const FarmMapSearch: React.FC<FarmMapSearchProps> = ({ inputRef, onPick }
       event.preventDefault();
       setActive((index) => Math.max(0, index - 1));
     } else if (event.key === 'Enter') {
+      event.preventDefault();
       choose(results[active]);
     } else if (event.key === 'Escape') {
       setOpen(false);

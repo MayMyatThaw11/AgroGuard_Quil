@@ -412,7 +412,7 @@ export const EN = {
   'farmMap.view.ownFailed': 'Could not load your farms: {error}',
   'farmMap.view.noOwn': 'No farm onboarded yet. Trace your field or import a boundary file to see a replica of your real farm here.',
   'farmMap.trace.title': 'Trace your field',
-  'farmMap.common.parcels': '{n} parcels',
+  'farmMap.common.parcels': 'Parcels ({n})',
   'farmMap.view.demoContract': 'bundled demo contract',
   'farmMap.view.fromFile': 'from your boundary file',
   'farmMap.view.showDetails': 'Show details ( ] )',

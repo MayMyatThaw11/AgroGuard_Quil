@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Rehearsal } from '../../src/features/farm-simulation/data/ops/types.ts';
 import { translate, type Key, type Vars } from '../../src/features/farm-simulation/lib/i18n.ts';
-import { rehearsalLines } from '../../src/features/farm-simulation/lib/rehearsal.ts';
+import { rehearsalCards, rehearsalLines } from '../../src/features/farm-simulation/lib/rehearsal.ts';
 
 const branch = (p50: number[], first: number | null, below: number) => ({
   p10: p50.map((v) => v - 1),
@@ -68,4 +68,22 @@ test('A scored job shows prediction against measurement and flags a job that did
 test('The rehearsal translates', () => {
   const lines = rehearsalLines(REHEARSAL, null, null, (k, v) => translate('my', k, v), day);
   assert.match(lines[0].text, /အတည်ပြုလျှင်/);
+});
+
+test('Three cards show hold, act and dry with their days below the floor', () => {
+  const cards = rehearsalCards(REHEARSAL, false, day);
+  assert.deepEqual(cards.map((c) => c.id), ['hold', 'act', 'dry']);
+  assert.deepEqual(cards.map((c) => [c.days, c.of, c.tone]), [[2, 4, 'act'], [0, 3, 'ok'], [0, 3, 'ok']]);
+  assert.equal(cards[0].note, 'First on 10-17');
+  assert.equal(cards[1].note, 'Stays above the floor');
+});
+
+test('With no rain forecast the dry card says it repeats the act card', () => {
+  const dry = rehearsalCards({ ...REHEARSAL, forecast_rain_mm: 0 }, false, day)[2];
+  assert.equal(dry.note, 'No rain is forecast, so this is the same as acting');
+  assert.equal(dry.days, 0);
+});
+
+test('The three cards read in Burmese', () => {
+  for (const card of rehearsalCards(REHEARSAL, true, day)) assert.match(card.title, /[\u1000-\u109f]/);
 });

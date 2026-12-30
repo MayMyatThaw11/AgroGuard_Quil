@@ -4,7 +4,7 @@ import { failedText } from '../../lib/apiError.ts';
 import type { ContractSpec } from '../../lib/contractFarm.ts';
 import { flowSummary, type FlowTerm } from '../../lib/farmmap/flowSummary.ts';
 import { PROVENANCE_CLASS, PROVENANCE_LABEL } from '../../lib/provenance.ts';
-import { activeLocale, tr, useT, type Key } from '../../lib/i18n.ts';
+import { activeLocale, tr, useLang, useT, type Key } from '../../lib/i18n.ts';
 import { AqProgress, AqSectionLabel } from '../aq/aqLayout.tsx';
 import { DetailSection, KV, More } from './detailParts.tsx';
 
@@ -22,6 +22,7 @@ const Term: React.FC<{ term: FlowTerm; scale: number }> = ({ term, scale }) => (
 
 export const FlowView: React.FC<{ farmId: string; spec: ContractSpec }> = ({ farmId, spec }) => {
   const t = useT();
+  const my = useLang() === 'my';
   const [data, setData] = useState<FarmFlows | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
@@ -45,6 +46,10 @@ export const FlowView: React.FC<{ farmId: string; spec: ContractSpec }> = ({ far
     );
   }
   const net = summary.netM3;
+  const { gaps } = summary;
+  const parcels = data.parcels ?? [];
+  const unknown = [...new Set(parcels.flatMap((p) => p.water.unknown.map((u) => u.reason)))];
+  const assumed = [...new Set(parcels.flatMap((p) => p.methane.assumed ?? []))];
   return (
     <DetailSection>
       <AqSectionLabel aside={t('farmMap.flow.nextDays', { n: summary.days })}>{t('farmMap.flow.title')}</AqSectionLabel>
@@ -54,6 +59,7 @@ export const FlowView: React.FC<{ farmId: string; spec: ContractSpec }> = ({ far
       {summary.inflow.map((t) => <Term key={t.key} term={t} scale={summary.scale} />)}
       {summary.outflow.map((t) => <Term key={t.key} term={t} scale={summary.scale} />)}
       <KV k={t('farmMap.flow.balance')} v={net === null ? t('farmMap.flow.notKnown') : `${net > 0 ? '+' : ''}${m3(net)}`} sub={net === null ? t('farmMap.flow.termMissing') : net < 0 ? t('farmMap.flow.losing') : t('farmMap.flow.covered')} />
+      {gaps.area.length ? <p className="aq-fm-note">{my ? `ဧရိယာ မသိသောကြောင့် မပါဝင်သော လယ်ကွက် - ${gaps.area.join(', ')}` : `Left out because the area is not known: ${gaps.area.join(', ')}`}</p> : null}
       {summary.evaporationUpperBound ? <p className="aq-fm-note">{t('farmMap.flow.upperBound')}</p> : null}
       {summary.methane ? (
         <KV
@@ -62,6 +68,8 @@ export const FlowView: React.FC<{ farmId: string; spec: ContractSpec }> = ({ far
           sub={`${summary.methane.low}–${summary.methane.high} kg/ha · ${summary.methane.regime}${summary.methane.savedKgHa ? ` · ${t('farmMap.flow.saved', { n: summary.methane.savedKgHa })}` : ''}`}
         />
       ) : null}
+      {summary.methane && gaps.methane.length ? <p className="aq-fm-note">{my ? `မီသိန်း မသိသော လယ်ကွက် - ${gaps.methane.join(', ')}` : `Methane not known for: ${gaps.methane.join(', ')}`}</p> : null}
+      {summary.nitrogen && gaps.nitrogen.length ? <p className="aq-fm-note">{my ? `ဓာတ်မြေဩဇာ မှတ်တမ်းမရှိသော လယ်ကွက် - ${gaps.nitrogen.join(', ')}။ အောက်ပါ စုစုပေါင်းတွင် မပါဝင်ပါ။` : `No fertiliser log for: ${gaps.nitrogen.join(', ')}. The total below leaves them out.`}</p> : null}
       {summary.nitrogen ? (
         <KV
           k={t('farmMap.flow.nitrogen')}
@@ -82,8 +90,8 @@ export const FlowView: React.FC<{ farmId: string; spec: ContractSpec }> = ({ far
           <KV key={p.id} k={`${p.id} (${p.stage ?? t('farmMap.flow.stageUnknown')})`} v={t('farmMap.flow.parcelMm', { rain: p.water.total.rain_mm, crop: p.water.total.transpiration_mm, evap: p.water.total.evaporation_mm, drain: p.water.total.percolation_mm ?? '—' })} sub={p.methane.kg_ha === null ? p.methane.reason : `${t('farmMap.common.days', { n: p.methane.season_days ?? '?' })}, ${p.methane.season_basis}`} />
         ))}
         <p className="aq-fm-note">{data.parcels?.[0]?.water.method}</p>
-        {data.parcels?.[0]?.water.unknown.map((u) => <p key={u.field} className="aq-fm-note">{t('farmMap.flow.notCountedReason', { reason: u.reason })}</p>)}
-        {data.parcels?.[0]?.methane.assumed?.map((a) => <p key={a} className="aq-fm-note">{t('farmMap.flow.assumed', { text: a })}</p>)}
+        {unknown.map((reason) => <p key={reason} className="aq-fm-note">{t('farmMap.flow.notCountedReason', { reason })}</p>)}
+        {assumed.map((a) => <p key={a} className="aq-fm-note">{t('farmMap.flow.assumed', { text: a })}</p>)}
         <p className="aq-fm-note">{t('farmMap.flow.srcWater', { src: data.sources?.water ?? '' })}</p>
         <p className="aq-fm-note">{t('farmMap.flow.srcMethane', { src: data.sources?.methane ?? '' })}</p>
         <p className="aq-fm-note">{t('farmMap.flow.srcNitrogen', { src: data.parcels?.[0]?.nitrogen?.source ?? '' })}</p>

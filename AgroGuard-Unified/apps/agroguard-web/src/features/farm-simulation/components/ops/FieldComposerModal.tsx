@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { AlertTriangle, Bot, MessageSquare, Plane, Send, ShieldAlert, Tractor, X } from 'lucide-react';
-import { MACHINES, MACHINE_IDS, inferAction, type MachineId } from '../../lib/fieldMissions.ts';
-import { WIND_CEILING_MS } from '../../lib/safety.ts';
+import { INPUT_ACTIONS, MACHINES, MACHINE_IDS, inferAction, type MachineId } from '../../lib/fieldMissions.ts';
+import { useLang } from '../../lib/i18n.ts';
+import { checkInput } from '../../lib/rulesEngine.ts';
+import { WIND_CEILING_MS, prohibitedFor } from '../../lib/safety.ts';
 import { useFieldMissionStore, type ComposerDraft } from '../../store/fieldMissionStore.ts';
 import type { AgronomyContext } from '../../lib/agronomist.ts';
 import { AqButton } from '../aq/aqPrimitives.tsx';
@@ -20,6 +22,8 @@ export const FieldComposerModal: React.FC<FieldComposerModalProps> = ({ draft, c
   const [selectedMachine, setSelectedMachine] = useState<MachineId | 'auto'>('auto');
   const [selectedAction, setSelectedAction] = useState<string | null>(null);
   const [text, setText] = useState('');
+  const [inputName, setInputName] = useState('');
+  const my = useLang() === 'my';
 
   const inferred = useMemo(
     () => inferAction(text, selectedMachine === 'auto' ? null : selectedMachine),
@@ -30,6 +34,11 @@ export const FieldComposerModal: React.FC<FieldComposerModalProps> = ({ draft, c
   const effAction: string = selectedAction ?? inferred.action;
 
   const isDrone = effMachine === 'D-01';
+  const takesInput = INPUT_ACTIONS.has(effAction);
+  const picked = checkInput(takesInput ? inputName : '', context.standard);
+  const typed = checkInput(takesInput ? text : '', context.standard);
+  const banned = picked.state === 'blocked' ? picked : typed.state === 'blocked' ? typed : null;
+  const inputBlocked = banned !== null;
   const windExceeded = isDrone && context.windMs > WIND_CEILING_MS;
 
   const actions = useMemo(() => {
@@ -41,6 +50,7 @@ export const FieldComposerModal: React.FC<FieldComposerModalProps> = ({ draft, c
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (kind === 'command' && inputBlocked) return;
     if (kind === 'note') {
       addNote({
         text: text.trim() || 'Field observation note',
@@ -58,7 +68,9 @@ export const FieldComposerModal: React.FC<FieldComposerModalProps> = ({ draft, c
       kind: 'command',
       machine: effMachine,
       action: effAction,
-      text: text.trim() || effAction,
+      text: [text.trim() || effAction, takesInput && inputName.trim() ? `Input: ${inputName.trim()}` : '']
+        .filter(Boolean)
+        .join('. '),
       target: { x: draft.x, z: draft.z },
       paddyId: draft.paddyId,
       windMs: context.windMs,
@@ -143,6 +155,55 @@ export const FieldComposerModal: React.FC<FieldComposerModalProps> = ({ draft, c
                 ))}
               </div>
 
+              {takesInput && (
+                <div className="flex flex-col gap-1 text-xs">
+                  <label className="text-[var(--aq-stone-500)]" htmlFor="fc-input">
+                    {my ? 'အသုံးပြုမည့် ဆေး သို့မဟုတ် မြေဩဇာ' : 'Input to use'}
+                  </label>
+                  <input
+                    id="fc-input"
+                    className="aq-input w-full min-h-11 p-2 text-xs rounded border"
+                    list="fc-input-names"
+                    autoComplete="off"
+                    maxLength={80}
+                    value={inputName}
+                    aria-invalid={inputBlocked}
+                    aria-describedby="fc-input-check"
+                    onChange={(e) => setInputName(e.target.value)}
+                  />
+                  <datalist id="fc-input-names">
+                    {['neem_oil', 'compost', ...(prohibitedFor(context.standard) ?? [])].map((name) => (
+                      <option key={name} value={name.replace(/_/g, ' ')} />
+                    ))}
+                  </datalist>
+                  <div id="fc-input-check" role="status">
+                    {banned ? (
+                      <p className="flex items-start gap-1.5 text-[var(--aq-clay-700)]">
+                        <ShieldAlert size={14} className="shrink-0" aria-hidden="true" />
+                        <span>
+                          {my
+                            ? `${banned.item.replace(/_/g, ' ')} ကို ဤစံနှုန်းအရ အသုံးပြုခွင့်မရှိပါ။`
+                            : `${banned.item.replace(/_/g, ' ')} is not allowed under ${banned.standard}.`}{' '}
+                          {banned.clause}
+                        </span>
+                      </p>
+                    ) : picked.state === 'not_listed' ? (
+                      <p className="text-[var(--aq-stone-500)]">
+                        {my
+                          ? 'တားမြစ်စာရင်းတွင် မတွေ့ပါ။ ခွင့်ပြုထားသည်ဟု မဆိုလိုပါ။ အသိအမှတ်ပြုအဖွဲ့ကို မေးပါ။'
+                          : 'Not on the banned list. That does not mean it is approved: ask your certifier.'}
+                      </p>
+                    ) : picked.state === 'unchecked' || picked.state === 'no_standard' ? (
+                      <p className="text-[var(--aq-grain-700)]">
+                        {my
+                          ? 'ဤလယ်၏ စံနှုန်းအတွက် စာရင်းမရှိ၍ မစစ်ရသေးပါ။'
+                          : 'Not checked: there is no banned-input list for this farm standard.'}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+              )}
+
               {windExceeded && (
                 <div className="p-2 rounded bg-red-500/10 border border-red-500/20 text-red-600 dark:text-red-400 text-xs flex items-center gap-2">
                   <ShieldAlert size={14} />
@@ -177,7 +238,7 @@ export const FieldComposerModal: React.FC<FieldComposerModalProps> = ({ draft, c
             <AqButton variant="ghost" onClick={onClose}>
               Cancel
             </AqButton>
-            <AqButton variant="primary" type="submit" disabled={kind === 'command' && windExceeded}>
+            <AqButton variant="primary" type="submit" disabled={kind === 'command' && (windExceeded || inputBlocked)}>
               <Send size={13} />
               {kind === 'command' ? 'Propose command' : 'Submit note'}
             </AqButton>

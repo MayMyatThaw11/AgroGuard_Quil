@@ -30,10 +30,11 @@ import { ApiError, SIGN_IN_TO_WRITE, failedText, writeErrorText } from '../../li
 import type { ContractSpec } from '../../lib/contractFarm.ts';
 import { verdictBadge, worstVerdict, type Tone } from '../../lib/farmmap/ownFarms.ts';
 import { activeSession } from '../../lib/session.ts';
-import { activeLocale, tr, useT, type Key } from '../../lib/i18n.ts';
+import { activeLocale, tr, useLang, useT, type Key } from '../../lib/i18n.ts';
 import { AqSectionLabel, AqSwitch } from '../aq/aqLayout.tsx';
 import { AqBadge, AqButton } from '../aq/aqPrimitives.tsx';
 import { DetailSection, KV, More } from './detailParts.tsx';
+import { coverageFromCsv, lotsStanding } from './tradeMath.ts';
 import { rememberRecords } from './useOwnFarms.ts';
 
 export type Write = (run: (by: string) => Promise<unknown>, done: string) => Promise<boolean>;
@@ -355,6 +356,7 @@ const EvidencePack: React.FC<{ farmId: string; spec: ContractSpec }> = ({ farmId
   const [parcel, setParcel] = useState(spec.parcels[0]?.id ?? '');
   const [start, setStart] = useState(planted);
   const [end, setEnd] = useState(today());
+  const my = useLang() === 'my';
   const [state, setState] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const plots = Object.fromEntries(spec.parcels.map((p) => [p.id, p.id]));
@@ -363,13 +365,15 @@ const EvidencePack: React.FC<{ farmId: string; spec: ContractSpec }> = ({ farmId
     setState(null);
     try {
       const blob = await downloadEvidencePack(farmId, parcel, start || null, end || null, format);
+      const notice = format === 'csv' ? coverageFromCsv(await blob.text()) : null;
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = `evidence-${farmId}-${parcel}.${format}`;
       a.click();
       URL.revokeObjectURL(url);
-      setState(tr('farmMap.rec.downloaded', { format: format.toUpperCase() }));
+      const coverage = notice ? (notice.coverage === 'complete' ? (my ? ' မှတ်တမ်း ပြည့်စုံသည်။' : ' All sections were read.') : ` ${my ? 'မပြည့်စုံပါ' : 'Not complete'}: ${notice.coverage}.`) : '';
+      setState(`${tr('farmMap.rec.downloaded', { format: format.toUpperCase() })}${coverage}`);
     } catch (err) {
       setState(failedText(err, tr('farmMap.rec.notDownloaded')));
     } finally {
@@ -386,6 +390,7 @@ const EvidencePack: React.FC<{ farmId: string; spec: ContractSpec }> = ({ farmId
         <Field label={tr('farmMap.rec.seasonTo')} type="date" value={end} onChange={setEnd} />
       </div>
       <p className="aq-fm-note">{planted ? tr('farmMap.rec.seasonStart') : tr('farmMap.rec.noPlanting')}</p>
+      <p className="aq-fm-note">{my ? 'ဤဖိုင်သည် လယ်မှတ်တမ်းသာ ဖြစ်ပြီး အတည်ပြုထားသော ကုန်တင်ပို့မှု မဟုတ်ပါ။ ပယ်ဖျက်ထားသော မှတ်တမ်းများကို ဖော်ပြထားသည်။' : 'This file is a farm record, not a verified shipment. Voided records are marked in it.'}</p>
       <div className="aq-fm-badges">
         <AqButton disabled={busy} onClick={() => void get('csv')}><Download size={14} aria-hidden="true" />CSV</AqButton>
         <AqButton disabled={busy} onClick={() => void get('html')}><Download size={14} aria-hidden="true" />HTML</AqButton>
@@ -485,7 +490,7 @@ export const RecordsSection: React.FC<{ farmId: string; spec: ContractSpec }> = 
   const { certs, fumigations, lots } = data;
   const next = certs.certificates.find((c) => !c.voided_at) ?? null;
   const nextBadge = next ? alertBadge(next, certs.alert_days) : null;
-  const stored = lots.lots.filter((l) => !l.voided_at && !l.mill);
+  const stored = lotsStanding(lots.lots);
   const last = fumigations.find((f) => !f.voided_at) ?? null;
   const lastVerdict = last ? worstVerdict(last) : null;
   const max = lots.store_max_moisture_pct;
@@ -499,11 +504,11 @@ export const RecordsSection: React.FC<{ farmId: string; spec: ContractSpec }> = 
           <div className="aq-fm-badges"><Entered by={next.added_by} /><Computed /></div>
         </>
       ) : <KV k={t('farmMap.rec.nextDeadline')} v={t('farmMap.rec.noCert')} sub={t('farmMap.rec.addForAlerts')} />}
-      <KV k={t('farmMap.rec.lotsInStore')} v={stored.length ? `${stored.length} · ${kg(stored.reduce((s, l) => s + l.mass_kg, 0))}` : t('farmMap.rec.noneRecorded')} sub={stored.length ? t('farmMap.rec.storeAt', { max }) : undefined} />
+      <KV k={t('farmMap.rec.lotsInStore')} v={stored.length ? `${stored.length} · ${kg(stored.reduce((s, l) => s + l.standing_kg, 0))}` : t('farmMap.rec.noneRecorded')} sub={stored.length ? t('farmMap.rec.storeAt', { max }) : undefined} />
       {stored.slice(0, SHOWN_LOTS).map((l) => (
         <div key={l.id} className={`aq-alert ${l.moisture_now !== null && l.moisture_now > max ? 'is-warning' : ''}`}>
           {l.moisture_now !== null && l.moisture_now > max ? <TriangleAlert size={14} aria-hidden="true" /> : l.moisture_now === null ? <CircleHelp size={14} aria-hidden="true" /> : <CircleCheck size={14} aria-hidden="true" />}
-          <span><b>{l.id}</b> · {kg(l.mass_kg)} · {moistureLine(l, max)}</span>
+          <span><b>{l.id}</b> · {kg(l.standing_kg)} · {moistureLine(l, max)}</span>
         </div>
       ))}
       {stored.length > SHOWN_LOTS ? <p className="aq-fm-note">{t('farmMap.rec.moreLots', { n: stored.length - SHOWN_LOTS })}</p> : null}

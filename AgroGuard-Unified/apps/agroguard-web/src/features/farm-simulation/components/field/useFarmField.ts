@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Proposal } from '../../data/ops/types.ts';
 import { getProposals, runWatch } from '../../lib/api.ts';
+import { getFollowups, type Followup, type FollowupDraft } from '../../lib/followups.ts';
 import { writeErrorText } from '../../lib/apiError.ts';
 import { useFieldQueue, useReporter } from '../../lib/useFieldQueue.ts';
 import { activeSession } from '../../lib/session.ts';
@@ -11,6 +12,9 @@ export interface FarmField {
   setReporter: (name: string) => void;
   proposals: Proposal[];
   pendingIds: Set<string>;
+  loggedDevices: Set<string>;
+  followups: Followup[];
+  waitingFollowups: FollowupDraft[];
   queued: number;
   queueReady: boolean;
   held: number;
@@ -37,9 +41,16 @@ export function useFarmField(farmId: string, onChange?: () => void, readOnly = f
 
   const canManage = !restricted || Boolean(activeSession()?.roles.includes('manager'));
   const requestId = useRef(0);
+  const [followups, setFollowups] = useState<Followup[]>([]);
+  const [logged, setLogged] = useState<string[]>([]);
 
   const refresh = useCallback(async () => {
     const id = ++requestId.current;
+    void getFollowups(farmId)
+      .then((result) => {
+        if (id === requestId.current) setFollowups(result.followups);
+      })
+      .catch(() => undefined);
     if (!canManage) {
       setProposals([]);
       return;
@@ -58,6 +69,16 @@ export function useFarmField(farmId: string, onChange?: () => void, readOnly = f
   }, [refresh, onChange]);
 
   const queue = useFieldQueue(sent, farmId);
+
+  const queueAdd = queue.add;
+  const add = useCallback<typeof queueAdd>(
+    async (item) => {
+      const saved = await queueAdd(item);
+      if (saved && item.kind === 'reading') setLogged((ids) => [...ids, item.body.device_id]);
+      return saved;
+    },
+    [queueAdd]
+  );
 
   const watch = useCallback(async () => {
     setWatching(true);
@@ -81,12 +102,20 @@ export function useFarmField(farmId: string, onChange?: () => void, readOnly = f
     [queue.items]
   );
 
+  const loggedDevices = useMemo(
+    () => new Set([...logged, ...queue.items.flatMap((i) => (i.kind === 'reading' ? [i.body.device_id] : []))]),
+    [logged, queue.items]
+  );
+
   return {
     readOnly,
     reporter: activeSession()?.workspace === 'farmer' ? activeSession()!.name : reporter,
     setReporter,
     proposals: canManage ? proposals.filter((p) => p.farm_id === farmId) : [],
     pendingIds,
+    loggedDevices,
+    followups: followups.filter((row) => row.farm_id === farmId),
+    waitingFollowups: queue.items.flatMap((i) => (i.kind === 'followup' ? [i.body] : [])),
     queued: queue.items.length,
     queueReady: queue.ready,
     held: queue.held,
@@ -99,7 +128,7 @@ export function useFarmField(farmId: string, onChange?: () => void, readOnly = f
     acceptRecorded: queue.acceptRecorded,
     watching,
     watchError,
-    add: queue.add,
+    add,
     flush: queue.flush,
     watch,
     refresh,

@@ -237,6 +237,14 @@ test('a farm with unknown area is left out of the hectares and counted, and a mi
   const r = farmsRollup([known, unknown], new Map());
   assert.equal(r.areaHa, 1.2);
   assert.equal(r.areaUnknown, 1);
+  assert.equal(r.riskUnknown, 1);
+  assert.equal(r.alerts, 0);
+  const missing = farmsRollup([unknown], new Map());
+  assert.equal(missing.alerts, null);
+  assert.equal(missing.riskUnknown, 1);
+  const partial = farmsRollup([{ ...known, status: 'risk' }, unknown], new Map());
+  assert.equal(partial.alerts, 1);
+  assert.equal(partial.riskUnknown, 1);
   assert.equal(r.harvest, null);
 });
 

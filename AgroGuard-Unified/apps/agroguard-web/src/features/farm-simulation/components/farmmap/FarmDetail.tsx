@@ -1,6 +1,6 @@
 import { CropArt } from '../CropArt';
 import React, { useMemo } from 'react';
-import { Box, ChevronRight, Route, ScanLine, ShieldCheck, Tractor } from 'lucide-react';
+import { Box, ChevronRight, Handshake, Route, ScanLine, ShieldCheck, Tractor } from 'lucide-react';
 import { getFarmMap } from '../../lib/farmmap/farmMapData.ts';
 import { decide } from '../../lib/farmmap/farmDecisions.ts';
 import { fieldsOf } from '../../lib/farmmap/farmMapGeometry.ts';
@@ -22,6 +22,8 @@ import { AqProgress, AqSectionLabel, AqStatTile } from '../aq/aqLayout.tsx';
 import { TechniqueFit } from '../site/TechniqueFit.tsx';
 import { FarmDecisions } from './FarmDecisions.tsx';
 import { BarRow, DetailSection, KV, UpdatedLine } from './detailParts.tsx';
+import type { MarketAccess } from '../../lib/farmmap/marketAccess.ts';
+import { MarketAccessNote } from './MarketAccessNote.tsx';
 import { Glyph } from './Glyph.tsx';
 import { tintStyle } from './tint.ts';
 import { WeatherBlock } from './WeatherBlock.tsx';
@@ -31,7 +33,8 @@ interface FarmDetailProps {
   field: string | null;
   onRoute: () => void;
   onFocus: () => void;
-  onMarket?: () => void;
+  market: MarketAccess;
+  onMarket: () => void;
   onPick: (target: PickTarget) => void;
   onOpenOps: (farmId: string) => void;
   onOpen3d: () => void;
@@ -109,7 +112,7 @@ const TONE: Record<FarmStatus, 'accent' | 'warning' | 'alert'> = { ok: 'accent',
 
 const NEARBY: PoiType[] = ['market', 'storage', 'mill', 'water'];
 
-export const FarmDetail: React.FC<FarmDetailProps> = ({ farm, field, onRoute, onMarket, onFocus, onPick, onOpenOps, onOpen3d, surroundings }) => {
+export const FarmDetail: React.FC<FarmDetailProps> = ({ farm, field, onRoute, market, onMarket, onFocus, onPick, onOpenOps, onOpen3d, surroundings }) => {
   const t = useT();
   const data = getFarmMap();
   const safeDepthCm = usePaddySettingsStore((s) => s.applied.awd_safe_depth_cm);
@@ -239,12 +242,12 @@ export const FarmDetail: React.FC<FarmDetailProps> = ({ farm, field, onRoute, on
         ))}
       </DetailSection>
       <DetailSection className="is-actions">
-        {onMarket ? (
-          <AqButton variant="primary" onClick={onMarket}><Route size={14} aria-hidden="true" />{t('farmMap.market.sell')}</AqButton>
-        ) : (
-          <AqButton variant="primary" onClick={onRoute}><Route size={14} aria-hidden="true" />{t('farmMap.farm.routeMarket')}</AqButton>
-        )}
+        {market === 'on' ? (
+          <AqButton variant="primary" large onClick={onMarket}><Handshake size={14} aria-hidden="true" />{t('farmMap.market.sell')}</AqButton>
+        ) : null}
+        <AqButton variant={market === 'on' ? 'secondary' : 'primary'} large onClick={onRoute}><Route size={14} aria-hidden="true" />{t('farmMap.farm.routeMarket')}</AqButton>
         <AqButton variant="secondary" onClick={onFocus}><ScanLine size={14} aria-hidden="true" />{t('farmMap.farm.flyTo')}</AqButton>
+        <MarketAccessNote access={market} />
       </DetailSection>
     </>
   );

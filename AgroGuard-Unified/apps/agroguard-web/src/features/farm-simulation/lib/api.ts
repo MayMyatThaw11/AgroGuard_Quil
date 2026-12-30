@@ -82,7 +82,7 @@ async function send(path: string, init?: RequestInit): Promise<Response> {
       const body = await res.json();
       const raw = body.detail ?? body;
       explained = typeof body.detail === 'string';
-      detail = typeof raw === 'string' ? raw : JSON.stringify(raw);
+      detail = typeof raw === 'string' ? raw : Array.isArray(raw) ? raw.map((e) => e?.msg ?? '').filter(Boolean).join('. ') || detail : JSON.stringify(raw);
       code = typeof body.code === 'string' ? body.code : typeof raw?.code === 'string' ? raw.code : null;
     } catch {
       /* ignore */
@@ -110,7 +110,7 @@ export interface AuthMe {
   buyer_kind?: string | null;
   assignment_revision?:number;
   account?: string | null;
-  workspace?: 'it' | 'training' | 'farmer' | 'buyer' | 'unassigned';
+  workspace?: 'it' | 'training' | 'farmer' | 'buyer' | 'seller' | 'unassigned';
   name: string | null;
   roles: string[];
   sign_in_required: boolean;
@@ -1339,4 +1339,227 @@ export interface WeatherNowEnvelope {
 
 export async function getWeatherNow(lat: number, lon: number): Promise<WeatherNowEnvelope> {
   return request<WeatherNowEnvelope>(`/api/v1/agriquill/weather/now?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`, { signal: AbortSignal.timeout(12000) });
+}
+
+const ADMIN = '/api/v1/agriquill/admin';
+
+function adminSend<T>(method: 'POST' | 'PUT', path: string, body: unknown) {
+  return request<T>(ADMIN + path, { method, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
+}
+
+export interface ReportTotals {
+  farms: number;
+  users: number;
+  parcels: number;
+  area_ha: number | null;
+  farms_unknown_area: number;
+  reporting_farms: number;
+  harvest_kg: Record<string, number>;
+}
+
+export interface ReportFarm {
+  farm_id: string;
+  name: string | null;
+  country: string | null;
+  region: string | null;
+  location_status: string;
+  parcels: number | null;
+  area_ha: number | null;
+  users: number;
+  harvest_records: number;
+  harvest_kg: Record<string, number>;
+}
+
+export interface FarmReport {
+  cutoff: string;
+  totals: ReportTotals;
+  countries: {
+    country: string;
+    totals: ReportTotals;
+    regions: { region: string; totals: ReportTotals; farms: ReportFarm[] }[];
+  }[];
+  unlocated: { totals: ReportTotals; farms: ReportFarm[] };
+}
+
+export interface ReportFarmDetail extends Omit<ReportFarm, 'users'> {
+  users: { account: string; name: string }[];
+  harvests: {
+    id: string;
+    parcel: string;
+    harvested_on: string;
+    method: string;
+    fresh_kg: number;
+    corrected_at: string | null;
+    counted: boolean;
+  }[];
+}
+
+export function getFarmReport(signal?: AbortSignal) {
+  return request<FarmReport>(`${ADMIN}/report`, { signal });
+}
+
+export async function getFarmReportCsv(): Promise<string> {
+  return (await send(`${ADMIN}/report/export`)).text();
+}
+
+export function getReportFarm(farmId: string, signal?: AbortSignal) {
+  return request<ReportFarmDetail>(`${ADMIN}/report/farms/${encodeURIComponent(farmId)}`, { signal });
+}
+
+export function reviewFarmRegion(farmId: string, region: string, reason: string) {
+  return adminSend<{ region: string }>('PUT', `/report/farms/${encodeURIComponent(farmId)}/region`, { region, reason });
+}
+
+export interface OfficialRelease {
+  series: string;
+  sector: string;
+  period: string;
+  price_basis: string;
+  unit: string;
+  value: number;
+  edition: string;
+  published_on: string;
+  source_url: string;
+}
+
+export interface NationalAccounts {
+  period: string;
+  official: OfficialRelease | null;
+  official_reason: string | null;
+  vintages: OfficialRelease[];
+  farms: {
+    value_mmk: number | null;
+    reason: string | null;
+    complete_farms: number;
+    enrolled_farms: number;
+  };
+  share_pct: number | null;
+  share_reason: string | null;
+}
+
+export function getNationalAccounts(period: string, signal?: AbortSignal) {
+  return request<NationalAccounts>(`${ADMIN}/national-accounts?period=${encodeURIComponent(period)}`, { signal });
+}
+
+export interface OutlookFigures {
+  observed_t: number;
+  planned_t: number;
+  expected_t: number;
+  capacity_t: number | null;
+  gap_t: number | null;
+}
+
+export interface HarvestOutlook {
+  id: string;
+  issued_at: string;
+  window_from: string;
+  window_to: string;
+  capacity_source: string | null;
+  issued: OutlookFigures;
+  now: OutlookFigures;
+  coverage: { farms_in_plan: number; enrolled_farms: number; farms_without_plan: string[] };
+}
+
+export interface OutlookPlan {
+  window_from: string;
+  window_to: string;
+  capacity_t: number | null;
+  capacity_source: string | null;
+  plans: { farm_id: string; parcel: string; area_ha: number; yield_t_ha: number }[];
+}
+
+export function getHarvestOutlooks(signal?: AbortSignal) {
+  return request<{ outlooks: HarvestOutlook[] }>(`${ADMIN}/harvest-outlook`, { signal });
+}
+
+export function issueHarvestOutlook(plan: OutlookPlan) {
+  return adminSend<{ id: string }>('POST', '/harvest-outlook', plan);
+}
+
+interface RecoverySection<Row> {
+  state: 'ok' | 'off' | 'unavailable';
+  reason: string | null;
+  rows: Row[];
+}
+
+export interface RecoveryView {
+  checked_at: string;
+  market: RecoverySection<never>;
+  services: { name: string; affects: string; state: string; failures: number }[];
+  feeds: RecoverySection<{ farm_id: string; device: string; state: string; last_seen: string | null }>;
+  gaps: RecoverySection<{
+    farm_id: string;
+    device: string;
+    expected: number;
+    received: number;
+    missing: number;
+    longest: { from: string; to: string; missing: number };
+  }> & { every_min?: number };
+  rejected: RecoverySection<{
+    reference: string;
+    farm_id: string | null;
+    device: string;
+    at: string;
+    fields: string[];
+    partly_saved: boolean;
+  }> & { refused_since_start?: number; audits_waiting?: number };
+  jobs: RecoverySection<{
+    run_id: string;
+    job: string;
+    status: 'FAILED' | 'STALLED';
+    error: string | null;
+    waiting_s: number;
+  }>;
+}
+
+export function getRecovery(signal?: AbortSignal) {
+  return request<RecoveryView>(`${ADMIN}/recovery`, { signal });
+}
+
+export function retryJob(runId: string) {
+  return adminSend<{ run_id: string; status: string }>('POST', `/recovery/jobs/${encodeURIComponent(runId)}/retry`, {});
+}
+
+export interface IncidentSignal {
+  id: string;
+  kind: string;
+  source: string | null;
+  since: string;
+  farms: { farm_id: string; devices: string[] }[];
+}
+
+export interface IncidentCase extends IncidentSignal {
+  status: 'open' | 'resolved';
+  revision: number;
+  reviewer: string;
+  opened_at: string;
+  followups: Record<string, { status: string; evidence: string | null }>;
+  timeline: { at: string; event: string; actor: string; note: string | null }[];
+}
+
+export interface IncidentBoard {
+  signals: IncidentSignal[];
+  cases: IncidentCase[];
+  reviewers: string[];
+  me: string;
+}
+
+export function getIncidents(signal?: AbortSignal) {
+  return request<IncidentBoard>(`${ADMIN}/incidents`, { signal });
+}
+
+export function openIncident(signalId: string, reviewer: string) {
+  return adminSend<IncidentCase>('POST', '/incidents', { signal_id: signalId, reviewer });
+}
+
+export function assignIncident(caseId: string, reviewer: string, revision: number, reason: string) {
+  return adminSend<IncidentCase>('PUT', `/incidents/${encodeURIComponent(caseId)}/reviewer`, {
+    reviewer,
+    expected_revision: revision,
+    reason,
+  });
+}
+
+export function resolveIncident(caseId: string, note: string) {
+  return adminSend<IncidentCase>('POST', `/incidents/${encodeURIComponent(caseId)}/resolve`, { note });
 }

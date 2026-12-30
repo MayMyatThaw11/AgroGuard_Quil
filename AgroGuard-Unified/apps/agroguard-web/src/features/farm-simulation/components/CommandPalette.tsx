@@ -40,7 +40,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = props => {
     { title: 'Open paddy settings', icon: SlidersHorizontal, run: () => props.onSetActiveView('paddy-settings') },
     { title: 'Open terminal output', icon: Terminal, run: props.onOpenTerminal },
     { title: 'Replay example season', icon: Play, run: props.onSimulate },
-    { title: 'Load example data', icon: Satellite, run: props.onFetchSatellite },
+    { title: 'Refresh soil and weather profile', icon: Satellite, run: props.onFetchSatellite },
     { title: 'Apply example input fix', icon: ShieldCheck, run: props.onFixLint },
     { title: props.isSplitView ? 'Focus one panel' : 'Split code and canvas', icon: Columns, run: props.onToggleSplit },
     { title: 'Open farm agents', icon: Satellite, run: () => props.onSetActiveView('agents') },

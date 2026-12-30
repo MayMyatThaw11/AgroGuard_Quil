@@ -38,11 +38,14 @@ export const FarmsRollup: React.FC<{ farms: readonly RollupFarm[] }> = ({ farms 
       <div className="aq-fm-tiles is-three">
         <AqStatTile label={t('farmMap.common.farms')} value={String(r.farms)} />
         <AqStatTile label={t('farmMap.common.area')} value={r.areaUnknown === r.farms ? '—' : fmt(r.areaHa)} unit="ha" />
-        <AqStatTile label={t('farmMap.status.risk')} value={String(r.alerts)} tone={r.alerts ? 'alert' : 'default'} />
+        <AqStatTile label={t('farmMap.status.risk')} value={r.alerts === null ? '—' : String(r.alerts)} tone={r.alerts ? 'alert' : 'default'} />
       </div>
       <p className="aq-fm-note">
         {t('farmMap.over.fromContracts')}{r.demo ? ` · ${t('farmMap.over.demo', { n: r.demo })}` : ''}{r.areaUnknown ? ` · ${t('farmMap.over.areaUnknown', { n: r.areaUnknown })}` : ''}
       </p>
+      {r.riskUnknown > 0 && (
+        <p className="aq-fm-note">{t('farmMap.status.risk')} · {t('farmMap.status.unknown')} ({r.riskUnknown}/{r.farms})</p>
+      )}
       <More label={t('farmMap.over.harvestStock')}>
         <KV
           k={t('farmMap.over.harvestNational')}

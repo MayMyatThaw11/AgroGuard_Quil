@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { request } from '../lib/api';
 import { ApiError } from '../lib/apiError';
+import { draftOffer, draftStorage, removeDraft, saveDraft, type ComparisonDraft, type DraftOffer } from '../lib/comparisonDraft';
+import { activeSession } from '../lib/session';
 import { useLang } from '../lib/i18n';
 import type { ScenarioContext } from '../lib/scenario';
 import type { Benchmark } from './RegionalRecords';
@@ -20,8 +22,10 @@ type Option = {
   covered: boolean;
   sensitivity_per_mmk: number;
 };
+type YieldSource = 'entered' | 'regional_record' | 'edited_regional_record';
 type Result = {
   simulated: boolean;
+  yield_basis: { value: number; unit: string; source: YieldSource; period: string | null };
   inputs: { context: ScenarioContext };
   rice: Option;
   mixed: Option;
@@ -56,6 +60,40 @@ export function Hybrid({ context, benchmark, onBrowse }: Props) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const pending = useRef<AbortController | null>(null);
+  const account = activeSession()?.account;
+  const [offer, setOffer] = useState<DraftOffer | null>(() => draftOffer(draftStorage(), account, context));
+  const [undo, setUndo] = useState<{ values: ComparisonDraft; offer: DraftOffer } | null>(null);
+  const [kept, setKept] = useState<'none' | 'saved' | 'failed'>('none');
+  const touched = useRef(false);
+  useEffect(() => {
+    if (!touched.current || !account) return;
+    const saved = saveDraft(draftStorage(), account, context, { common, animals, kind, applied, manual, revision });
+    setKept(saved ? 'saved' : 'failed');
+  }, [account, context, common, animals, kind, applied, manual, revision]);
+  function fill(values: ComparisonDraft) {
+    pending.current?.abort();
+    setCommon(values.common);
+    setAnimals(values.animals);
+    setKind(values.kind);
+    setApplied(values.applied);
+    setManual(values.manual);
+    setRevision(values.revision);
+    setResult(null);
+    setError('');
+    setBusy(false);
+  }
+  function restore(chosen: DraftOffer) {
+    setUndo({ values: { common, animals, kind, applied, manual, revision }, offer: chosen });
+    fill(chosen.entry.draft);
+    setOffer(null);
+  }
+  function discard() {
+    touched.current = false;
+    removeDraft(draftStorage(), account, context);
+    setOffer(null);
+    setUndo(null);
+    setKept('none');
+  }
   useEffect(() => () => pending.current?.abort(), []);
   const poultry = kind === 'poultry';
   const animal = animals[kind] ?? { cycles: '1' };
@@ -72,6 +110,8 @@ export function Hybrid({ context, benchmark, onBrowse }: Props) {
     benchmark.available_on <= common.start &&
     benchmark.available_on <= new Date().toISOString().slice(0, 10);
   function edit() {
+    touched.current = true;
+    setUndo(null);
     pending.current?.abort();
     setRevision((v) => v + 1);
     setResult(null);
@@ -213,6 +253,11 @@ export function Hybrid({ context, benchmark, onBrowse }: Props) {
       'အရှုံးအမြတ်မျှဈေး သတ်မှတ်ဘောင်ကျော်နေသည်',
     ),
   };
+  const yieldSources: Record<YieldSource, string> = {
+    entered: t('entered by you, not measured', 'သင်ထည့်ထားသည်၊ တိုင်းတာထားခြင်း မဟုတ်ပါ'),
+    regional_record: t('regional record, not this field', 'ဒေသမှတ်တမ်း၊ ဤလယ်ကွင်း၏ တန်ဖိုး မဟုတ်ပါ'),
+    edited_regional_record: t('regional record, edited by you', 'ဒေသမှတ်တမ်းကို သင်ပြင်ဆင်ထားသည်'),
+  };
   const kinds = {
     fish: t('Rice + fish', 'စပါးနှင့်ငါး'),
     shrimp: t('Rice + shrimp', 'စပါးနှင့်ပုစွန်'),
@@ -227,12 +272,98 @@ export function Hybrid({ context, benchmark, onBrowse }: Props) {
         )}
       </p>
     );
+  if (offer) {
+    const { draft, savedAt, scope } = offer.entry;
+    const review = offer.status === 'review';
+    const saved = draft.animals[draft.kind] ?? {};
+    const rows = [
+      [t('Aggregate paddy', 'စုစုပေါင်းစပါး') + ' (t/ha)', draft.manual ?? (draft.applied ? String(draft.applied.yield_tonnes_per_ha) : draft.common.yield)],
+      [t('Usable after exclusions', 'အသုံးပြုနိုင်သော မြေ') + ' (ha)', draft.common.usable_ha],
+      [t('Start', 'စတင်ရက်'), draft.common.start],
+      [t('End', 'ပြီးဆုံးရက်'), draft.common.end],
+      [kinds[draft.kind as keyof typeof kinds], saved.species],
+    ];
+    return (
+      <div className="aq-hybrid" data-draft-status={offer.status}>
+        <section>
+          <strong>
+            {t('Unfinished comparison', 'မပြီးသေးသော နှိုင်းယှဉ်မှု')} · {context.farm_id} / {context.parcel_id}
+          </strong>
+          <p>
+            {t('Saved on this device', 'ဤဖုန်းတွင် သိမ်းထားသည်')} · {new Date(savedAt).toLocaleString(my ? 'my-MM' : 'en-GB')}
+          </p>
+          {review && (
+            <p role="alert">
+              {t(
+                'The farm contract changed after you saved this. Check each value before using it.',
+                'သင်သိမ်းပြီးနောက် စာချုပ် ပြောင်းလဲသွားသည်။ မသုံးမီ တန်ဖိုးတိုင်းကို စစ်ဆေးပါ။',
+              )}{' '}
+              {scope.contract_hash?.slice(0, 12) ?? '—'} → {context.contract_hash?.slice(0, 12) ?? '—'}
+            </p>
+          )}
+          <dl>
+            {rows.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value || '—'}</dd>
+              </div>
+            ))}
+          </dl>
+          <div>
+            <button type="button" className="wb-button" onClick={() => restore(offer)}>
+              {review ? t('Use these values as a new draft', 'မူကြမ်းအသစ်အဖြစ် သုံးရန်') : t('Restore draft', 'မူကြမ်း ပြန်ဖွင့်ရန်')}
+            </button>
+            <button type="button" className="wb-button" onClick={discard}>
+              {t('Discard draft', 'မူကြမ်း ဖျက်ရန်')}
+            </button>
+          </div>
+        </section>
+      </div>
+    );
+  }
   return (
     <form className="aq-hybrid" onSubmit={compare}>
       <strong>
         {t('Paddy comparison · simulation', 'စပါး နှိုင်းယှဉ်မှု · သရုပ်ပြ')} · {context.parcel_id}{' '}
         · r{revision}
       </strong>
+      {undo && (
+        <p aria-live="polite">
+          {t('Draft restored. Nothing has been sent.', 'မူကြမ်း ပြန်ဖွင့်ပြီးပါပြီ။ မည်သည့်အရာမျှ မပို့ရသေးပါ။')}{' '}
+          <button
+            type="button"
+            className="wb-button"
+            onClick={() => {
+              fill(undo.values);
+              setOffer(undo.offer);
+              setUndo(null);
+            }}
+          >
+            {t('Undo restore', 'ပြန်ဖွင့်ခြင်း ပယ်ဖျက်ရန်')}
+          </button>
+        </p>
+      )}
+      {kept === 'saved' && (
+        <p aria-live="polite">
+          {t('Draft saved on this device only.', 'မူကြမ်းကို ဤဖုန်းတွင်သာ သိမ်းထားသည်။')}{' '}
+          <button
+            type="button"
+            className="wb-button"
+            onClick={() => {
+              if (!window.confirm(t('Discard this draft and clear the form?', 'မူကြမ်းကို ဖျက်ပြီး ပုံစံကို ရှင်းမလား။'))) return;
+              discard();
+              fill({ common: { rice_cycles: '1' }, animals: {}, kind: 'fish', applied: null, manual: null, revision: 0 });
+            }}
+          >
+            {t('Discard draft', 'မူကြမ်း ဖျက်ရန်')}
+          </button>
+        </p>
+      )}
+      {kept === 'failed' && (
+        <p role="alert">
+          {t('This draft could not be saved on this device. Finish before leaving.', 'ဤဖုန်းတွင် မူကြမ်း မသိမ်းနိုင်ပါ။ မထွက်မီ ပြီးအောင်လုပ်ပါ။')}
+        </p>
+      )}
       <p>
         {t(
           'Use hypothetical inputs for both options. One interval, concurrent enterprises. No annualization.',
@@ -370,6 +501,11 @@ export function Hybrid({ context, benchmark, onBrowse }: Props) {
           <strong>
             {t('Margin change', 'အမြတ်ပြောင်းလဲမှု')} · {format(result.difference_mmk)} MMK
           </strong>
+          <p data-yield-source={result.yield_basis.source}>
+            {t('Estimated yield used', 'အသုံးပြုထားသော ခန့်မှန်းအထွက်')} · {format(result.yield_basis.value)}{' '}
+            {result.yield_basis.unit} · {yieldSources[result.yield_basis.source]}
+            {result.yield_basis.period && ' · ' + result.yield_basis.period}
+          </p>
           {[result.rice, result.mixed].map((o, i) => (
             <div key={i}>
               <h4>

@@ -6,7 +6,7 @@ test('CommandPalette search filtering contract: filters actions and regional pre
   const baseActions = [
     'Open farm operations',
     'Replay example season',
-    'Load example data',
+    'Refresh soil and weather profile',
     'Apply example input fix',
     'Split code and canvas',
     'Open field canvas',
