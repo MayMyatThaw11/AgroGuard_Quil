@@ -292,3 +292,58 @@ def test_adding_a_field_needs_the_manager_token_and_the_farm():
         headers=ADMIN,
     )
     assert missing.status_code == 404
+
+
+def test_a_broken_row_gets_a_receipt_and_a_retry_adds_nothing():
+    when = (datetime.now(UTC) - timedelta(days=3)).strftime("%Y-%m-%dT%H:%M")
+    payload = body(
+        readings_csv=(
+            f"field,observed_at,water_depth_cm\nNorth field,{when},5.0\n"
+            f"North field,{when},nan\nSouth plot,{when},\nSouth plot,{when},2.0\n"
+        ),
+        utc_offset="+06:30",
+    )
+    first = onboard_farm(payload)
+    assert first.status_code == 200, first.text
+    receipt = first.json()["readings"]
+    assert (receipt["stored"], receipt["duplicate"]) == (2, 0)
+    assert [r["line"] for r in receipt["rejected"]] == [3, 4]
+    assert receipt["rejected"][1]["reason"] == "water_depth_cm is empty"
+
+    def state() -> tuple[list[str], list[str], int]:
+        parcels = live.load(FARM)[1]["contract"]["parcels"]
+        devices = sorted(set(onboard._water_devices(live.load(FARM)[1]["contract"]).values()))
+        listed = client.get(f"{BASE}/contracts", headers=ANN).json()["contracts"]
+        return [p["id"] for p in parcels], devices, sum(c["farm_id"] == FARM for c in listed)
+
+    before = state()
+    again = onboard_farm(payload)
+    assert again.status_code == 200, again.text
+    assert (again.json()["readings"]["stored"], again.json()["readings"]["duplicate"]) == (0, 2)
+    assert state() == before
+    assert len(before[0]) == len(before[1]) == 2 and before[2] == 1
+
+
+def test_a_retried_field_is_not_stored_twice():
+    onboard_farm(body())
+    ring = shifted_square(0.002)
+    assert add_parcel("East field", ring).status_code == 200
+    assert add_parcel("East field", ring).status_code == 409
+    ids = [p["id"] for p in live.load(FARM)[1]["contract"]["parcels"]]
+    assert ids.count("East-field") == 1 and len(ids) == 3
+
+
+def test_onboarding_again_never_drops_a_field_or_herd_added_later():
+    first = client.post(f"{BASE}/farms/{FARM}/onboard", json=body(), headers=ANN)
+    assert first.status_code == 200, first.text
+    live.add_herd(FARM, {"id": "ducks-1", "kind": "ducks", "count": 20}, "Ann")
+    east = [[lat, lon + 0.01] for lon, lat in SQUARE]
+    onboard.add_parcels(FARM, {"East-1": east}, "Ann")
+    kept = live.load(FARM)[0]
+
+    again = client.post(f"{BASE}/farms/{FARM}/onboard", json=body(), headers=ANN)
+
+    assert again.status_code == 422
+    assert "East-1" in again.json()["detail"]
+    assert "ducks-1" in again.json()["detail"]
+    assert live.load(FARM)[0] == kept

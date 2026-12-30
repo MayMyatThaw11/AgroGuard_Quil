@@ -324,8 +324,7 @@ def test_it_review_audit(monkeypatch, path, key, purpose):
     assert get_ledger(settings.ledger_path).entries() == before
     reopened = Ledger(audit)
     assert reopened.verify()
-    [entry] = reopened.entries()
-    assert entry["kind"] == "it_review"
+    [entry] = [e for e in reopened.entries() if e["kind"] == "it_review"]
     assert entry["payload"] == {
         "actor": "code:Admin",
         "purpose": purpose,
@@ -341,6 +340,33 @@ def test_it_review_audit(monkeypatch, path, key, purpose):
     assert failed.status_code == 503
     assert failed.json()["detail"] == "IT review could not be recorded"
     assert key not in failed.json()
+
+
+@pytest.mark.parametrize("path", ["ledger", "contracts", "sites"])
+def test_private_review_rechecks_same_client_after_revocation(path, monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "environment", "production")
+    users = "Admin:admin-code:it;Ben:code-b:farmer:farm_b"
+    settings.users = SecretStr(users)
+    url = f"{BASE}/{path}"
+    first = client.get(url, headers=ADMIN)
+    assert first.status_code == 200
+    audit = Ledger(Path(settings.data_dir) / "access-audit.jsonl")
+    [review] = audit.entries()
+    settings.users = SecretStr(users.replace(":it;", ":crew;"))
+    revoked = client.get(url, headers=ADMIN)
+    assert revoked.status_code == 403
+    me = client.get(f"{BASE}/auth/me", headers=BEN).json()
+    assert me["farms"] == [B]
+    fresh = {**BEN, "X-AgriQuill-Assignment": f"{me['account']}@{me['assignment_revision']}"}
+    denied = client.get(url, headers=fresh)
+    assert denied.status_code == 403
+    assert A not in denied.text
+    own = client.get(f"{BASE}/contracts/{B}/capture?include_crop=true", headers=fresh)
+    assert own.status_code == 200 and own.json()["farm_id"] == B
+    assert audit.entries() == [review] and audit.verify()
+    for result in (first, revoked, denied, own):
+        assert result.headers.get("cache-control") == "private, no-store"
 
 
 def test_assigned_proposal_scope_and_decision_replay(monkeypatch):
@@ -659,3 +685,54 @@ def test_open_mode_keeps_everything_open():
     assert len(client.get(f"{BASE}/ledger").json()["entries"]) == len(chain.entries())
     me = client.get(f"{BASE}/auth/me").json()
     assert me["farms"] is None and me["sign_in_required"] is False
+
+
+def test_every_it_request_is_audited_before_it_runs(monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "environment", "production")
+    settings.users = SecretStr("Admin:admin-code:it;Ann:code-a:farmer:farm_a;Cat:cat:crew,manager")
+    audit = Path(settings.data_dir) / "access-audit.jsonl"
+    for path in ("health", "auth/me", "market/enabled"):
+        assert client.get(f"{BASE}/{path}", headers=ADMIN).status_code == 200
+    ann = client.get(f"{BASE}/auth/me", headers=ANN).json()
+    headers = {**ANN, "X-AgriQuill-Assignment": f"{ann['account']}@{ann['assignment_revision']}"}
+    assert client.get(f"{BASE}/contracts/{A}/capture", headers=headers).status_code == 200
+    cat = {"X-AgriQuill-Write-Token": "cat"}
+    assert client.get(f"{BASE}/contracts/{A}", headers=cat).status_code == 200
+    assert not audit.exists()
+
+    tube = {"device_id": f"{A}-F-01-tube", "metric": "water_depth_cm"}
+    assert client.get(f"{BASE}/contracts/{A}", headers=ADMIN).status_code == 200
+    assert client.get(f"{BASE}/telemetry/latest", params=tube, headers=ADMIN).status_code == 200
+    note = {"text": "x", "written_by": "Admin"}
+    assert client.post(f"{BASE}/farms/{A}/vault/notes", headers=ADMIN, json=note).status_code == 403
+    reopened = Ledger(audit)
+    assert reopened.verify()
+    assert [(e["kind"], e["payload"]) for e in reopened.entries()] == [
+        (
+            "it_access",
+            {"actor": "code:Admin", "purpose": purpose, "farm_id": A, "device_id": device},
+        )
+        for purpose, device in (
+            ("GET /contracts/{farm_id}", None),
+            ("GET /telemetry/latest", tube["device_id"]),
+            ("POST /farms/{farm_id}/vault/notes", None),
+        )
+    ]
+    with audit.open("ab") as stream:
+        stream.write(b"partial")
+    failed = client.get(f"{BASE}/contracts/{A}", headers=ADMIN)
+    assert failed.status_code == 503
+    assert failed.json()["detail"] == "IT review could not be recorded"
+
+
+def test_simulation_result_is_only_returned_to_the_account_that_ran_it():
+    get_settings().users = SecretStr("Admin:admin-code:it;Lee:lee:it")
+    run = client.post(
+        f"{BASE}/sim/run", headers=ADMIN, json={"parcel_id": "P1", "simulation_days": 30}
+    )
+    url = run.json()["check_status_url"]
+    own = client.get(url, headers=ADMIN)
+    assert own.status_code == 200
+    assert set(own.json()) == {"task_id", "status", "result", "elapsed_ms", "design_target_ms"}
+    assert client.get(url, headers={"X-AgriQuill-Write-Token": "lee"}).status_code == 404

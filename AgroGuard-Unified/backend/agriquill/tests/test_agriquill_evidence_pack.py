@@ -130,3 +130,56 @@ def test_api_serves_the_pack_as_csv_and_refuses_an_unknown_plot():
     r = client.get(url, params={"parcel": "p1", "format": "csv"}, headers=ANN)
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
     assert client.get(url, params={"parcel": "nope"}, headers=ANN).status_code == 404
+
+
+def test_pack_states_scope_and_coverage_the_same_in_every_format():
+    lots.record(
+        "farm_e",
+        {
+            "id": "OLD",
+            "parcels": ["p1"],
+            "harvested_on": "2025-10-10",
+            "mass_kg": 10.0,
+            "certifier": None,
+        },
+        "Ann",
+    )
+    lots.void("farm_e", "L1", "typed twice", "Ann")
+    pack = evidence_pack.build("farm_e", "p1", date(2026, 6, 1), date(2026, 12, 31))
+    assert [x["id"] for x in pack["lots"]] == ["L1"]
+    assert pack["scope"]["parcel"] == "p1" and pack["scope"]["cutoff"]
+    assert pack["coverage"]["complete"] is True
+    assert pack["coverage"]["sections"]["lots"] == {
+        "status": "complete",
+        "rows": 1,
+        "voided": 1,
+        "source": "records read for this pack",
+        "reason": None,
+    }
+    for text in (evidence_pack.to_csv(pack), evidence_pack.to_html(pack)):
+        assert "typed twice" in text and "complete" in text
+        assert "not a verified shipment" in text.lower()
+
+
+def test_one_failed_section_marks_every_format_incomplete(monkeypatch):
+    def broken(*_args, **_kwargs):
+        raise OSError("page two did not load")
+
+    monkeypatch.setattr(evidence_pack.fumigation, "history", broken)
+    pack = evidence_pack.build("farm_e", "p1")
+    assert pack["fumigations"] == [] and pack["coverage"]["complete"] is False
+    assert pack["coverage"]["sections"]["fumigations"]["status"] == "failed"
+    assert "INCOMPLETE" in evidence_pack.to_csv(pack).splitlines()[1]
+    assert "INCOMPLETE" in evidence_pack.to_html(pack)
+
+
+def test_example_history_is_labelled_and_never_a_verified_shipment(monkeypatch):
+    monkeypatch.setattr(evidence_pack, "is_example", lambda spec, farm_id: True)
+    pack = evidence_pack.build("farm_e", "p1")
+    assert pack["shipment"] == {
+        "verified": False,
+        "example": True,
+        "statement": "EXAMPLE DATA. This is not a verified shipment.",
+    }
+    assert "EXAMPLE DATA" in evidence_pack.to_csv(pack).splitlines()[1]
+    assert "EXAMPLE DATA" in evidence_pack.to_html(pack)

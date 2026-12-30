@@ -266,3 +266,12 @@ def test_planner_needs_sign_in_when_the_server_requires_it() -> None:
         assert client.get("/api/v1/agriquill/planner/catalogue").status_code == 401
     finally:
         settings.users = saved
+
+
+def test_a_farmer_card_opens_selling_only() -> None:
+    phone = claim_from_phone(coop_profile())
+    me = client.get("/api/v1/agriquill/auth/me", headers=phone).json()
+    assert me["workspace"] == "seller" and me["name"] and me["farms"] == []
+    assert client.get(f"{BASE}/producers/mine", headers=phone).status_code == 200
+    for path in ("/contracts", "/ledger", "/proposals", "/knowledge/search?q=rice"):
+        assert client.get(f"/api/v1/agriquill{path}", headers=phone).status_code == 403, path

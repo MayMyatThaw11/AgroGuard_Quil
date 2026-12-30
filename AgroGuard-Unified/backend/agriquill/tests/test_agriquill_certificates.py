@@ -56,6 +56,12 @@ def test_alert_levels_follow_60_and_14_days():
     assert certificates.alert_level(-1) == "expired"
 
 
+def test_a_certificate_expiring_in_13_days_is_urgent_in_the_calendar():
+    certificates.add("farm_a", cert("organic", TODAY + timedelta(days=13)), "Ann")
+    row = certificates.calendar("farm_a", TODAY)["certificates"][0]
+    assert row["days_left"] == 13 and row["alert"] == "urgent"
+
+
 def test_china_registration_reminds_before_30_june_even_with_a_later_expiry():
     certificates.add("farm_a", cert("china_exporter_registration", date(2027, 3, 1)), "Ann")
     row = certificates.calendar("farm_a", TODAY)["certificates"][0]

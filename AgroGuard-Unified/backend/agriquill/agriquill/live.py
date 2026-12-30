@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import re
 import threading
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -42,7 +43,9 @@ def _ledger() -> Any:
     return get_ledger(get_settings().ledger_path)
 
 
-def register(farm_id: str, text: str, registered_by: str = "system") -> dict[str, Any]:
+def _register_in_tx(
+    tx: Any, farm_id: str, text: str, registered_by: str
+) -> tuple[dict[str, Any], str]:
     verdict = contract.verify(text)
     found = (verdict["contract"] or {}).get("farm", {}).get("id")
     if not verdict["is_valid"] or found != farm_id:
@@ -58,7 +61,7 @@ def register(farm_id: str, text: str, registered_by: str = "system") -> dict[str
                 }
             )
         raise ContractRejected(verdict)
-    owners = device_owners()
+    owners = _device_owners_from(tx.items("contract"))
     devices = declared_devices(verdict["contract"])
     taken = sorted(d for d in devices if owners.get(d, set()) - {farm_id})
     if taken:
@@ -81,34 +84,69 @@ def register(farm_id: str, text: str, registered_by: str = "system") -> dict[str
         "registered_by": registered_by,
         "registered_at": now_iso(),
     }
-    _STORE.put("contract", farm_id, record, f"agriquill:contract/{farm_id}", digest, None)
+    tx.put("contract", farm_id, record, f"agriquill:contract/{farm_id}")
+    return {**verdict, "farm_id": farm_id, "registered_at": record["registered_at"]}, digest
+
+
+def _load_in_tx(tx: Any, farm_id: str) -> tuple[str, dict[str, Any]] | None:
+    stored = tx.get("contract", farm_id)
+    if stored is not None:
+        text = stored["text"]
+    elif farm_id in SEEDS and SEEDS[farm_id].is_file():
+        text = SEEDS[farm_id].read_text(encoding="utf-8")
+    else:
+        return None
+    return text, contract.verify(text)
+
+
+def register(farm_id: str, text: str, registered_by: str = "system") -> dict[str, Any]:
+    with _STORE.transaction() as tx:
+        out, digest = _register_in_tx(tx, farm_id, text, registered_by)
     _ledger().append(
         "contract_registered",
         {"farm_id": farm_id, "sha256": digest, "registered_by": registered_by},
     )
-    return {**verdict, "farm_id": farm_id, "registered_at": record["registered_at"]}
+    return out
+
+
+def update_contract(
+    farm_id: str,
+    transform: Callable[[str, dict[str, Any]], str],
+    registered_by: str,
+) -> dict[str, Any]:
+    with _STORE.transaction() as tx:
+        loaded = _load_in_tx(tx, farm_id)
+        if loaded is None:
+            raise KeyError(farm_id)
+        text, verdict = loaded
+        new_text = transform(text, verdict)
+        out, digest = _register_in_tx(tx, farm_id, new_text, registered_by)
+    _ledger().append(
+        "contract_registered",
+        {"farm_id": farm_id, "sha256": digest, "registered_by": registered_by},
+    )
+    return out
 
 
 def add_herd(farm_id: str, herd: dict[str, Any], added_by: str) -> dict[str, Any]:
-    loaded = load(farm_id)
-    if loaded is None:
-        raise KeyError(farm_id)
-    text, verdict = loaded
-    existing = {h["id"] for h in (verdict["contract"] or {}).get("herds", [])}
-    if herd["id"] in existing:
-        raise ValueError(f"herd {herd['id']} already exists")
-    lines = [f"herd {herd['id']} {{", f"    kind: {herd['kind']}"]
-    if herd.get("species"):
-        lines.append(f'    species: "{herd["species"]}"')
-    lines.append(f"    count: {int(herd['count'])}")
-    if herd.get("paddy"):
-        lines.append(f"    paddy: {herd['paddy']}")
-    if herd.get("min_water_cm") is not None:
-        lines.append(f"    min_water: {herd['min_water_cm']} cm")
-    if herd.get("min_oxygen_mg_l") is not None:
-        lines.append(f"    min_oxygen: {herd['min_oxygen_mg_l']} mg/L")
-    lines.append("}")
-    return register(farm_id, text.rstrip() + "\n\n" + "\n".join(lines) + "\n", added_by)
+    def transform(text: str, verdict: dict[str, Any]) -> str:
+        existing = {h["id"] for h in (verdict["contract"] or {}).get("herds", [])}
+        if herd["id"] in existing:
+            raise ValueError(f"herd {herd['id']} already exists")
+        lines = [f"herd {herd['id']} {{", f"    kind: {herd['kind']}"]
+        if herd.get("species"):
+            lines.append(f'    species: "{herd["species"]}"')
+        lines.append(f"    count: {int(herd['count'])}")
+        if herd.get("paddy"):
+            lines.append(f"    paddy: {herd['paddy']}")
+        if herd.get("min_water_cm") is not None:
+            lines.append(f"    min_water: {herd['min_water_cm']} cm")
+        if herd.get("min_oxygen_mg_l") is not None:
+            lines.append(f"    min_oxygen: {herd['min_oxygen_mg_l']} mg/L")
+        lines.append("}")
+        return text.rstrip() + "\n\n" + "\n".join(lines) + "\n"
+
+    return update_contract(farm_id, transform, added_by)
 
 
 FARM_BLOCK = """farm {farm_id} {{
@@ -257,9 +295,8 @@ def _devices_of(text: str) -> frozenset[str]:
     return found
 
 
-def device_owners() -> dict[str, set[str]]:
-    """Devices per farm from the stored contract texts; each text is parsed once per process."""
-    texts = {r["farm_id"]: r["text"] for r in _STORE.items("contract")}
+def _device_owners_from(rows: list[dict[str, Any]]) -> dict[str, set[str]]:
+    texts = {r["farm_id"]: r["text"] for r in rows}
     for farm_id, path in SEEDS.items():
         if farm_id not in texts and path.is_file():
             texts[farm_id] = path.read_text(encoding="utf-8")
@@ -268,6 +305,11 @@ def device_owners() -> dict[str, set[str]]:
         for device in _devices_of(text):
             owners.setdefault(device, set()).add(farm_id)
     return owners
+
+
+def device_owners() -> dict[str, set[str]]:
+    """Devices per farm from the stored contract texts; each text is parsed once per process."""
+    return _device_owners_from(_STORE.items("contract"))
 
 
 def proposal_farm(proposal_id: str) -> str | None:
@@ -851,7 +893,9 @@ def _patch_proposal(farm_id: str, live: dict[str, Any]) -> dict[str, Any] | None
             continue
         tail: list[float] = []
         for value in reversed(
-            telemetry.daily_means(p["device_id"], "water_depth_cm", PAST_DAYS)[:-1]
+            telemetry.daily_means(
+                p["device_id"], "water_depth_cm", PAST_DAYS, live["utc_offset_seconds"]
+            )[:-1]
         ):
             if value is None:
                 break

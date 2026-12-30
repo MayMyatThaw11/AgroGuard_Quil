@@ -25,7 +25,7 @@ from fastapi import APIRouter, Body, Depends, FastAPI, Header, HTTPException, Qu
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, Field, model_validator
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .. import (
@@ -42,6 +42,7 @@ from .. import (
     evidence_pack,
     fleet,
     flows,
+    followups,
     fumigation,
     harvest_score,
     harvests,
@@ -86,7 +87,7 @@ from ..data.soil import fetch_soil
 from ..data.weather import fetch_current, fetch_weather, issued_rain
 from ..ledger import Ledger, get_ledger
 from ..store import RecordConflict
-from . import benchmarks, comparison, water_replay
+from . import admin, benchmarks, comparison, water_replay
 
 
 def _ledger() -> Ledger:
@@ -325,6 +326,7 @@ _BREAKERS = (
     *sitecontext._BREAKERS.values(),
 )
 _JOBS: dict[str, dict[str, Any]] = {}
+_JOB_OWNERS: dict[str, str | None] = {}
 _TWIN_TASKS = twin.TaskStore()
 _TASKS_BODY = Body(...)
 _START = Query(...)
@@ -339,13 +341,20 @@ async def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+def _seller_phone(caller: Caller) -> bool:
+    return (caller.account or "").startswith("dev:")
+
+
 @router.get("/auth/me")
 async def auth_me(caller: Caller = _CALLER) -> dict[str, Any]:
     settings = get_settings()
     required = settings.write_token is not None or bool(_user_entries(settings))
     farms = sorted(caller.farms) if caller.farms is not None else None
-    workspace = "unassigned"
-    if caller.roles == {"buyer"}:
+    workspace, name = "unassigned", caller.name
+    if _seller_phone(caller):
+        workspace = "seller"
+        name = next((p["name"] for p in producers.mine(caller.account or "")), None)
+    elif caller.roles == {"buyer"}:
         workspace = "buyer"
     elif farms is not None and len(farms) == 1 and caller.roles.intersection({"crew", "manager"}):
         workspace = "farmer"
@@ -366,7 +375,7 @@ async def auth_me(caller: Caller = _CALLER) -> dict[str, Any]:
         "workspace": workspace,
         **({"buyer_kind": caller.buyer_kind} if workspace == "buyer" else {}),
         **({"assignment_revision": caller.revision} if caller.revision is not None else {}),
-        "name": caller.name,
+        "name": name,
         "roles": sorted(caller.roles),
         "farms": farms,
         "sign_in_required": required,
@@ -388,16 +397,33 @@ async def _audit_review(
     if not caller or "it" not in caller.roles:
         return
     actor = _it(caller).account
-    path = Path(get_settings().data_dir) / "access-audit.jsonl"
     payload = {"actor": actor, "purpose": purpose, "farm_id": farm_id, "rows": count}
+    await asyncio.to_thread(_record_access, "it_review", payload)
 
-    def record() -> None:
-        get_ledger(path).append("it_review", payload)
 
+def _record_access(kind: str, payload: dict[str, Any]) -> None:
+    path = Path(get_settings().data_dir) / "access-audit.jsonl"
     try:
-        await asyncio.to_thread(record)
+        get_ledger(path).append(kind, payload)
     except (OSError, sqlite3.Error, ValueError, TypeError) as exc:
         raise HTTPException(503, "IT review could not be recorded") from exc
+
+
+def _audit_it_request(request: Request, caller: Caller) -> None:
+    farm_id = request.path_params.get("farm_id") or request.query_params.get("farm_id")
+    device_id = request.query_params.get("device_id")
+    if device_id and not farm_id:
+        farm_id = next(iter(_device_farms(device_id)), None)
+    route = request.scope["route"].path.split("/agriquill", 1)[-1]
+    _record_access(
+        "it_access",
+        {
+            "actor": caller.account,
+            "purpose": f"{request.method} {route}",
+            "farm_id": farm_id,
+            "device_id": device_id,
+        },
+    )
 
 
 class AssignmentChange(BaseModel):
@@ -441,6 +467,25 @@ def edit_assignment(account: str, req: AssignmentChange, caller: Caller = _IT) -
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     return {"account": account, "farm_id": req.farm_id, "revision": revision}
+
+
+def _people() -> list[dict[str, Any]]:
+    users = parse_users(_user_entries(get_settings()))
+    roster = _farmer_accounts(users)
+    out = []
+    for name, _, roles, farms in users:
+        row = roster.get(name.casefold())
+        if row is not None:
+            linked = {row["farm"]} if _eligible_farm(row["farm"]) else set()
+            out.append({"account": row["id"], "name": name, "farms": linked})
+        elif farms and "it" not in roles and roles != {"buyer"}:
+            out.append({"account": f"code:{name}", "name": name, "farms": set(farms)})
+    return out
+
+
+def _reviewers() -> set[str]:
+    users = parse_users(_user_entries(get_settings()))
+    return {f"code:{name}" for name, _, roles, farms in users if "it" in roles and farms is None}
 
 
 @router.get("/data/health")
@@ -523,8 +568,12 @@ async def _farm_quota(
 _QUOTA = Depends(_farm_quota)
 
 
-@router.post("/sim/run", status_code=202, dependencies=WRITE)
-async def sim_run(req: SimReq, quota: entitlements.Reservation | None = _QUOTA) -> dict[str, Any]:
+@router.post("/sim/run", status_code=202)
+async def sim_run(
+    req: SimReq,
+    caller: Caller = _CALLER,
+    quota: entitlements.Reservation | None = _QUOTA,
+) -> dict[str, Any]:
     task_id = f"sim_task_{uuid.uuid4().hex[:12]}"
     started = time.perf_counter()
     try:
@@ -540,6 +589,7 @@ async def sim_run(req: SimReq, quota: entitlements.Reservation | None = _QUOTA) 
         "elapsed_ms": elapsed_ms,
         "design_target_ms": 250,
     }
+    _JOB_OWNERS[task_id] = caller.account
     _ledger().append(
         "sim_run", {"task_id": task_id, "parcel_id": req.parcel_id, "days": req.simulation_days}
     )
@@ -551,9 +601,9 @@ async def sim_run(req: SimReq, quota: entitlements.Reservation | None = _QUOTA) 
 
 
 @router.get("/sim/status/{task_id}")
-async def sim_status(task_id: str) -> dict[str, Any]:
+async def sim_status(task_id: str, caller: Caller | None = _READER) -> dict[str, Any]:
     job = _JOBS.get(task_id)
-    if job is None:
+    if job is None or _JOB_OWNERS.get(task_id) != (caller.account if caller else None):
         raise HTTPException(status_code=404, detail="Job not found")
     return job
 
@@ -1598,7 +1648,7 @@ def _onboard_farm(farm_id: str, req: OnboardReq, files: dict[str, bytes]) -> dic
         text, notes = onboard.build_contract(
             farm_id, req.name, req.country, fields, rings, sources, req.standard, assets
         )
-        registered = live.register(farm_id, text, req.registered_by)
+        registered = onboard.register_onboarded(farm_id, text, req.registered_by)
         sheets = {
             "readings": onboard.import_readings,
             "inputs": onboard.import_inputs,
@@ -2476,6 +2526,56 @@ async def proposals_decide(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
+class FollowupReq(BaseModel):
+    id: str = Field(min_length=1, max_length=64)
+    title: str = Field(min_length=1, max_length=200)
+    paddy_id: str | None = Field(default=None, min_length=1, max_length=64)
+    reason: Literal[followups.REASONS]
+    note: str = Field(default="", max_length=500)
+    reported_at: AwareDatetime
+
+
+class FollowupDone(BaseModel):
+    evidence: str = Field(min_length=1, max_length=500)
+
+
+def _followup_farm(caller: Caller, farm_id: str) -> None:
+    _own(caller, farm_id)
+    if live.load(farm_id) is None:
+        raise HTTPException(404, f"farm {farm_id} was not found")
+
+
+@router.get("/contracts/{farm_id}/followups")
+def followups_list(farm_id: str, caller: Caller = _CALLER) -> dict[str, Any]:
+    if "it" in caller.roles:
+        _it(caller)
+    else:
+        _crew(caller)
+    _followup_farm(caller, farm_id)
+    return {"followups": followups.listing(farm_id)}
+
+
+@router.post("/contracts/{farm_id}/followups")
+def followups_report(farm_id: str, req: FollowupReq, caller: Caller = _AS_CREW) -> dict[str, Any]:
+    _followup_farm(caller, farm_id)
+    return followups.report(farm_id, req.model_dump(mode="json"), caller.name or "unnamed account")
+
+
+@router.post("/contracts/{farm_id}/followups/{followup_id}/resolve")
+def followups_resolve(
+    farm_id: str, followup_id: str, req: FollowupDone, caller: Caller = _AS_MANAGER
+) -> dict[str, Any]:
+    _followup_farm(caller, farm_id)
+    try:
+        return followups.resolve(
+            farm_id, followup_id, req.evidence, caller.name or "unnamed account"
+        )
+    except KeyError as exc:
+        raise HTTPException(404, "follow-up not found") from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
 @router.get("/market/benchmarks")
 async def market_benchmarks() -> dict[str, Any]:
     return await asyncio.to_thread(pinksheet.benchmarks)
@@ -2563,6 +2663,15 @@ def _install_error_contract(app: FastAPI) -> None:
             response: Response = await call_next(request)
             status = response.status_code
             response.headers["X-Request-ID"] = request.state.request_id
+            if any(
+                key in request.headers
+                for key in (
+                    "authorization",
+                    "x-agriquill-write-token",
+                    "x-agriquill-producer-token",
+                )
+            ):
+                response.headers["Cache-Control"] = "private, no-store"
             return response
         finally:
             route = request.scope.get("route")
@@ -2597,6 +2706,7 @@ def _install_error_contract(app: FastAPI) -> None:
 router.include_router(benchmarks.router, dependencies=[_CALLER])
 router.include_router(comparison.build(_CALLER))
 router.include_router(water_replay.build(_CALLER))
+router.include_router(admin.build(_IT, _people, _reviewers, _BREAKERS))
 
 
 _PROCUREMENT = frozenset(
@@ -2635,6 +2745,8 @@ def _workspace_access(request: Request, caller: Caller | None = _READER) -> None
         return
     if path == "/auth/me":
         return
+    if _seller_phone(caller) and not path.startswith("/market/"):
+        raise HTTPException(403, "selling access only")
     stamp = request.headers.get("X-AgriQuill-Assignment")
     check = stamp or (caller.revision is not None and request.method != "GET")
     if check and (caller.revision is None or stamp != f"{caller.account}@{caller.revision}"):
@@ -2644,6 +2756,13 @@ def _workspace_access(request: Request, caller: Caller | None = _READER) -> None
         or (_all_farms(caller) and endpoint in {contracts_list, ledger, proposals_list})
     ):
         _it(caller)
+    if "it" in caller.roles and endpoint not in {
+        contracts_list,
+        ledger,
+        proposals_list,
+        sites_list,
+    }:
+        _audit_it_request(request, caller)
     if "it" in caller.roles and path.startswith("/market/"):
         if request.method == "GET" and path in {
             "/market/benchmarks",
@@ -2686,6 +2805,9 @@ def _workspace_access(request: Request, caller: Caller | None = _READER) -> None
             contracts_monitoring,
             contracts_watch,
             contracts_add_herd,
+            followups_list,
+            followups_report,
+            followups_resolve,
         }:
             _own(caller, request.path_params["farm_id"])
             return

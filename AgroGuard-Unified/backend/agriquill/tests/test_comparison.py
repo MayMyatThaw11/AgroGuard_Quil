@@ -77,6 +77,7 @@ def test_transfer_and_undo(monkeypatch):
         season="unspecified",
         available_on="2020-01-01",
         yield_tonnes_per_ha=4.5,
+        reporting_period="2019-2020",
     )
     monkeypatch.setattr(benchmarks, "resolve", lambda key, version: row)
     body = Compare(
@@ -95,7 +96,15 @@ def test_transfer_and_undo(monkeypatch):
         benchmark=dict(benchmark_id="fixture", version="test", target="aggregate_paddy_t_ha"),
     )
     assert evaluate(body)["yield_t_ha"] == 4.5
+    assert evaluate(body)["yield_basis"] == {
+        "value": 4.5,
+        "unit": "t/ha",
+        "source": "regional_record",
+        "period": "2019-2020",
+        "estimated": True,
+    }
     body.benchmark.override = 0
+    assert evaluate(body)["yield_basis"]["source"] == "edited_regional_record"
     assert evaluate(body)["yield_t_ha"] == 0
     assert evaluate(body)["benchmark"]["yield_tonnes_per_ha"] == 4.5
     for key, invalid in dict(
@@ -108,4 +117,63 @@ def test_transfer_and_undo(monkeypatch):
         assert exc.value.status_code == 422
         row[key] = original
     body.benchmark = None
-    assert evaluate(body)["yield_t_ha"] == 3
+    undone = evaluate(body)
+    assert undone["yield_t_ha"] == 3
+    assert undone["yield_basis"] == {
+        "value": 3,
+        "unit": "t/ha",
+        "source": "entered",
+        "period": None,
+        "estimated": True,
+    }
+
+
+def test_rice_and_fish_match_the_worked_case():
+    fish = sheet(stocked_per_cycle=100, survival_pct=80, harvest_kg=0.5)
+    result = calculate(fish, 4)
+    assert result["mixed"]["paddy_tonnes"] == pytest.approx(3.6)
+    assert result["mixed"]["quantity"] == pytest.approx(40)
+    assert result["mixed"]["unit"] == "kg"
+    displaced = result["rice"]["paddy_tonnes"] - result["mixed"]["paddy_tonnes"]
+    assert displaced * 1000 == pytest.approx(400)
+
+
+@pytest.mark.parametrize(
+    "name", ["seed", "field_inputs", "labor", "water", "energy", "transport", "shared"]
+)
+def test_any_missing_shared_cost_keeps_both_margins_unknown(name):
+    body = sheet().model_dump()
+    body["costs_mmk"][name] = None
+    result = calculate(Worksheet(**body), 4)
+    for option in (result["rice"], result["mixed"]):
+        assert option["margin_mmk"] is None and option["total_mmk"] is None
+        assert name in option["missing"]
+    assert result["difference_mmk"] is None
+
+
+def test_a_missing_release_blocks_the_transfer_only(monkeypatch, tmp_path):
+    from fastapi import HTTPException
+
+    from agriquill.api import benchmarks
+    from agriquill.api.comparison import Compare, evaluate
+
+    monkeypatch.setattr(benchmarks, "SNAPSHOT", tmp_path / "absent.json")
+    request = dict(
+        context=dict(
+            mode="example",
+            farm_id="demo-delta",
+            parcel_id="P1",
+            contract_hash=None,
+            region_id="Ayeyarwady",
+            crop_id="paddy",
+            scenario_id="demo",
+        ),
+        revision=1,
+        worksheet=sheet(),
+        independent_yield=4,
+    )
+    assert evaluate(Compare(**request))["mixed"]["paddy_tonnes"] == pytest.approx(3.6)
+    transfer = dict(benchmark_id="x", version="y", target="aggregate_paddy_t_ha")
+    with pytest.raises(HTTPException) as exc:
+        evaluate(Compare(**request, benchmark=transfer))
+    assert exc.value.status_code == 503

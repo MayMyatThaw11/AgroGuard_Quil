@@ -1001,7 +1001,7 @@ def test_retry_only_repeats_transient_failures_and_the_breaker_opens_then_recove
         breaker.call(lambda: "never")
     import time
 
-    time.sleep(0.06)
+    time.sleep(0.1)
     assert breaker.call(lambda: "back") == "back"
 
 

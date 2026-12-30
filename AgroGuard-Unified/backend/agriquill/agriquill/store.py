@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import sqlite3
 import threading
 import time
@@ -14,6 +15,8 @@ from typing import Any
 from . import ledger as _ledger
 from .config import get_settings
 from .ledger import get_ledger
+
+LOG = logging.getLogger(__name__)
 
 _LOCK = threading.Lock()
 _CONNS: dict[str, tuple[sqlite3.Connection, threading.Lock]] = {}
@@ -124,8 +127,11 @@ class RecordTransaction:
         return digest
 
 
+PUBLIC_CACHE = "cache.sqlite"
+
+
 class RecordCache:
-    def __init__(self, name: str = "cache.sqlite") -> None:
+    def __init__(self, name: str = PUBLIC_CACHE) -> None:
         self.name = name
 
     def _conn(self) -> tuple[sqlite3.Connection, threading.Lock]:
@@ -134,12 +140,22 @@ class RecordCache:
             conn.execute(SCHEMA)
         return conn, lock
 
+    def _public_failure(self, exc: sqlite3.Error) -> None:
+        """Public reference data can be fetched again; every other store must fail loudly."""
+        if self.name != PUBLIC_CACHE:
+            raise exc
+        LOG.warning("public cache unavailable: %s", type(exc).__name__)
+
     def get(self, source: str, key: str) -> dict[str, Any] | None:
-        conn, lock = self._conn()
-        with lock:
-            row = conn.execute(
-                "SELECT * FROM records WHERE source = ? AND key = ?", (source, key)
-            ).fetchone()
+        try:
+            conn, lock = self._conn()
+            with lock:
+                row = conn.execute(
+                    "SELECT * FROM records WHERE source = ? AND key = ?", (source, key)
+                ).fetchone()
+        except sqlite3.Error as exc:
+            self._public_failure(exc)
+            return None
         if row is None:
             return None
         expires = row["expires_at"]
@@ -181,24 +197,41 @@ class RecordCache:
         return payload, digest
 
     def put(
-        self, source: str, key: str, payload: Any, url: str, digest: str, ttl_s: float | None
-    ) -> None:
+        self,
+        source: str,
+        key: str,
+        payload: Any,
+        url: str,
+        digest: str,
+        ttl_s: float | None,
+        requested_at: float | None = None,
+    ) -> bool:
+        """False when a row stored after `requested_at` is newer and was kept."""
         stamp = time.time()
-        conn, lock = self._conn()
-        with lock:
-            conn.execute(
-                "INSERT OR REPLACE INTO records VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (
-                    source,
-                    key,
-                    stamp,
-                    None if ttl_s is None else stamp + ttl_s,
-                    digest,
-                    url,
-                    json.dumps(payload, separators=(",", ":")),
-                ),
-            )
-            conn.commit()
+        try:
+            conn, lock = self._conn()
+            with lock, conn:
+                return bool(
+                    conn.execute(
+                        "INSERT INTO records VALUES (?, ?, ?, ?, ?, ?, ?) "
+                        "ON CONFLICT(source, key) DO UPDATE SET fetched_at=excluded.fetched_at, "
+                        "expires_at=excluded.expires_at, sha256=excluded.sha256, "
+                        "url=excluded.url, payload=excluded.payload WHERE records.fetched_at <= ?",
+                        (
+                            source,
+                            key,
+                            stamp,
+                            None if ttl_s is None else stamp + ttl_s,
+                            digest,
+                            url,
+                            json.dumps(payload, separators=(",", ":")),
+                            float("inf") if requested_at is None else requested_at,
+                        ),
+                    ).rowcount
+                )
+        except sqlite3.Error as exc:
+            self._public_failure(exc)
+            return True
 
 
 CORRECTION_STAMPS = ("corrected_at", "corrected_by", "correction_reason")
@@ -221,11 +254,21 @@ def editable(changes: Mapping[str, Any], allowed: tuple[str, ...]) -> None:
 
 
 def void_record(
-    cache: RecordCache, source: str, key: str, farm_id: str, rid: str, reason: str, by: str
+    cache: RecordCache,
+    source: str,
+    key: str,
+    farm_id: str,
+    rid: str,
+    reason: str,
+    by: str,
+    check: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     def mark(old: Any) -> dict[str, Any]:
+        row = live_row(old, rid)
+        if check:
+            check(row)
         return {
-            **live_row(old, rid),
+            **row,
             "voided_at": now_iso(),
             "void_reason": reason,
             "voided_by": by,

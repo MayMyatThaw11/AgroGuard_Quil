@@ -28,6 +28,7 @@ def evaluate(body: Compare):
         raise HTTPException(422, "Choose a paddy field for the rice comparison")
     value = body.independent_yield
     row = None
+    source = "entered"
     transfer = body.benchmark
     if transfer:
         from .benchmarks import resolve
@@ -44,9 +45,18 @@ def evaluate(body: Compare):
             or date.fromisoformat(row["available_on"]) > min(body.worksheet.start, date.today())
         ):
             raise HTTPException(422, "Incompatible region, crop, season or catalogue date")
-        value = row["yield_tonnes_per_ha"] if transfer.override is None else transfer.override
+        edited = transfer.override is not None
+        value = transfer.override if edited else row["yield_tonnes_per_ha"]
+        source = "edited_regional_record" if edited else "regional_record"
     return {
         **calculate(body.worksheet, value),
+        "yield_basis": {
+            "value": value,
+            "unit": "t/ha",
+            "source": source,
+            "period": row["reporting_period"] if row else None,
+            "estimated": True,
+        },
         "revision": body.revision,
         "inputs": body,
         "benchmark": row,

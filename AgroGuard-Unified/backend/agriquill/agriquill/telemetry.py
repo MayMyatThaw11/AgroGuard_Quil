@@ -3,7 +3,8 @@ from __future__ import annotations
 import json
 import time
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
+from itertools import pairwise
 from typing import Any
 
 from .config import get_settings
@@ -62,6 +63,7 @@ METRICS: dict[str, tuple[str, float, float]] = {
 }
 STALE_AFTER_H = {"lorawan": 6.0, "agroguard": 6.0, "manual": 72.0}
 STUCK_READINGS = 6
+REPORT_EVERY_S = 900
 ALIASES = {
     "water_depth": "water_depth_cm",
     "depth_cm": "water_depth_cm",
@@ -559,11 +561,41 @@ def health(device_id: str, metric: str) -> dict[str, Any]:
     return out
 
 
-def daily_means(device_id: str, metric: str, days: int) -> list[float | None]:
-    start = (datetime.now(UTC) - timedelta(days=days)).date()
+def report_gaps(
+    device_id: str, metric: str, start: datetime, end: datetime, every_s: int = REPORT_EVERY_S
+) -> dict[str, Any]:
+    expected = int((end - start).total_seconds() // every_s)
+    slots = {
+        round((datetime.fromisoformat(r["observed_at"]) - start).total_seconds() / every_s)
+        for r in series(device_id, metric, start.isoformat(timespec="seconds"))
+        if not r["source"].startswith("manual")
+    }
+    received = sorted(s for s in slots if 0 <= s < expected)
+    gaps = [
+        {
+            "from": (start + timedelta(seconds=every_s * max(before, 0))).isoformat(),
+            "to": (start + timedelta(seconds=every_s * after)).isoformat(),
+            "missing": after - before - 1,
+        }
+        for before, after in pairwise([-1, *received, expected])
+        if after - before > 1
+    ]
+    return {
+        "expected": expected,
+        "received": len(received),
+        "missing": expected - len(received),
+        "gaps": gaps,
+    }
+
+
+def daily_means(device_id: str, metric: str, days: int, offset_s: int = 0) -> list[float | None]:
+    zone = timezone(timedelta(seconds=offset_s))
+    start = (datetime.now(zone) - timedelta(days=days)).date()
+    since = datetime.combine(start, datetime.min.time(), zone).astimezone(UTC)
     buckets: dict[str, list[float]] = {}
-    for row in series(device_id, metric, start.isoformat()):
-        buckets.setdefault(row["observed_at"][:10], []).append(row["value"])
+    for row in series(device_id, metric, since.isoformat(timespec="seconds")):
+        day = datetime.fromisoformat(row["observed_at"]).astimezone(zone).date().isoformat()
+        buckets.setdefault(day, []).append(row["value"])
     out: list[float | None] = []
     for offset in range(days):
         key = (start + timedelta(days=offset + 1)).isoformat()

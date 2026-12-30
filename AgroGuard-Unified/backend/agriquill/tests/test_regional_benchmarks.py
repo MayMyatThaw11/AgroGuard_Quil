@@ -104,3 +104,23 @@ def test_historical_change_direction(value, expected):
     )
     previous = dict(current, reporting_period="2020-2021", yield_tonnes_per_ha=value)
     assert api.historical_change(current, [previous, current])["change_tonnes_per_ha"] == expected
+
+
+@pytest.mark.skipif(not api.SNAPSHOT.exists(), reason="Local research archive unavailable")
+def test_recount_prior_matches_on_the_reviewed_release():
+    rows = list(api.snapshot()["rows"].values())
+    scopes = {}
+    for row in rows:
+        scopes.setdefault((row["region_id"], row["crop_id"], row["season"]), []).append(row)
+    changes = [
+        (row, api.historical_change(row, group)) for group in scopes.values() for row in group
+    ]
+    matched = [(row, c["previous"]) for row, c in changes if c["previous"]]
+    long_gaps = [
+        1
+        for row, previous in matched
+        if int(row["reporting_period"][:4]) - int(previous["reporting_period"][:4]) > 1
+    ]
+    assert (len(rows), len(matched), len(rows) - len(matched)) == (3143, 2678, 465)
+    assert len(long_gaps) == 71
+    assert len({row["crop_id"] for row in rows}) == 41

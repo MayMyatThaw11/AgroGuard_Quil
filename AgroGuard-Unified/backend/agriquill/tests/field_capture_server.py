@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+from uuid import UUID
 
 import uvicorn
 from pydantic import SecretStr
@@ -104,6 +105,24 @@ def fixture(
                     producers.secrets, "token_urlsafe", return_value="fixture-grower"
                 ):
                     producers.claim(None, profile["id"], profile["claim_code"], "4321")
+                with (
+                    patch.object(producers.secrets, "choice", return_value="A"),
+                    patch.object(producers.uuid, "uuid4", return_value=UUID(int=0)),
+                ):
+                    producers.create(
+                        "fixture-coop",
+                        "cooperative",
+                        {
+                            "kind": "household",
+                            "name": "Synthetic card holder",
+                            "township": "Pathein",
+                            "lat": 16.9,
+                            "lon": 94.8,
+                            "on_behalf": True,
+                            "crops": [{"produce": "rice", "area_ha": 1.0, "harvest_month": 3}],
+                            "consent": {"by": "Fixture", "read_aloud": True, "text_version": "v1"},
+                        },
+                    )
             yield
         finally:
             store.close_all()

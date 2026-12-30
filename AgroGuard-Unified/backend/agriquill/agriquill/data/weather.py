@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import time
 from typing import Any
 
 import httpx
@@ -145,6 +146,7 @@ def fetch_hourly(
         return None
 
     def fetch() -> dict[str, Any]:
+        asked_at = time.time()
         cached = _RECORDS.get("openmeteo_hourly", key)
         try:
             own = client or httpx.Client(
@@ -172,7 +174,12 @@ def fetch_hourly(
                 "source": None,
             }
         digest = sha256(response.content)
-        _RECORDS.put("openmeteo_hourly", key, parsed, url, digest, s.weather_cache_ttl_s)
+        if not _RECORDS.put(
+            "openmeteo_hourly", key, parsed, url, digest, s.weather_cache_ttl_s, asked_at
+        ):
+            newer = fresh()
+            if newer is not None:
+                return newer
         log_fetch("openmeteo_hourly", key, digest)
         meta = {"sha256": digest, "stale": False}
         return _hourly_envelope(parsed, url, now_iso(), meta)
@@ -261,6 +268,7 @@ def fetch_current(lat: float, lon: float, client: httpx.Client | None = None) ->
         return None
 
     def fetch() -> dict[str, Any]:
+        asked_at = time.time()
         cached = _RECORDS.get("openmeteo_current", key)
         try:
             own = client or httpx.Client(
@@ -289,7 +297,12 @@ def fetch_current(lat: float, lon: float, client: httpx.Client | None = None) ->
                 "source": None,
             }
         digest = sha256(response.content)
-        _RECORDS.put("openmeteo_current", key, parsed, url, digest, s.weather_now_ttl_s)
+        if not _RECORDS.put(
+            "openmeteo_current", key, parsed, url, digest, s.weather_now_ttl_s, asked_at
+        ):
+            newer = fresh()
+            if newer is not None:
+                return newer
         log_fetch("openmeteo_current", key, digest)
         return _current_envelope(parsed, url, now_iso(), {"sha256": digest, "stale": False})
 

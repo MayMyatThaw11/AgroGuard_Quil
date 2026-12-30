@@ -194,3 +194,58 @@ def test_mcp_exposes_read_only_contract_tools():
     assert "contract_verify" in names and "ops_plan_live_preview" in names
     assert not any("watch" in n or "decision" in n for n in names)
     assert "proposal_rehearsal" in names and "rehearsal_outcomes" in names
+
+
+def test_concurrent_add_herd_preserves_both_herds():
+    import concurrent.futures
+    import threading
+
+    barrier = threading.Barrier(2)
+
+    def add(herd_id: str) -> None:
+        barrier.wait()
+        live.add_herd(
+            FARM,
+            {"id": herd_id, "kind": "duck", "count": 40, "species": "Khaki Campbell"},
+            "manager",
+        )
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(add, ["HD-CONC-1", "HD-CONC-2"]))
+
+    herds = {h["id"] for h in live.load(FARM)[1]["contract"]["herds"]}
+    assert {"HD-CONC-1", "HD-CONC-2"}.issubset(herds)
+
+
+def test_concurrent_add_parcels_preserves_both_parcels():
+    import concurrent.futures
+    import threading
+
+    from agriquill import onboard
+
+    ring_a = [
+        [16.7000, 95.6000],
+        [16.7000, 95.6010],
+        [16.7010, 95.6010],
+        [16.7010, 95.6000],
+        [16.7000, 95.6000],
+    ]
+    ring_b = [
+        [16.7050, 95.6050],
+        [16.7050, 95.6060],
+        [16.7060, 95.6060],
+        [16.7060, 95.6050],
+        [16.7050, 95.6050],
+    ]
+    barrier = threading.Barrier(2)
+
+    def add(item: tuple[str, list[list[float]]]) -> None:
+        pid, ring = item
+        barrier.wait()
+        onboard.add_parcels(FARM, {pid: ring}, "manager")
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(add, [("P-CONC-A", ring_a), ("P-CONC-B", ring_b)]))
+
+    parcels = {p["id"] for p in live.load(FARM)[1]["contract"]["parcels"]}
+    assert {"P-CONC-A", "P-CONC-B"}.issubset(parcels)

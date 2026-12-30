@@ -264,26 +264,49 @@ def check_farm_size(rings: dict[str, list[list[float]]], existing_ha: float = 0.
 
 
 def add_parcels(farm_id: str, rings: dict[str, list[list[float]]], added_by: str) -> dict[str, Any]:
-    loaded = live.load(farm_id)
-    if loaded is None:
-        raise KeyError(farm_id)
-    text, verdict = loaded
-    have = {p["id"]: p.get("boundary") for p in (verdict["contract"] or {}).get("parcels", [])}
     from .contract import ring_area_ha
 
-    check_farm_size(rings, sum(ring_area_ha(r) for r in have.values() if r))
-    for pid, ring in rings.items():
-        if pid in have:
-            raise ParcelExists(f"field {pid} already exists in {farm_id}")
-        clash = next(
-            (o for o, other in have.items() if other and geometry.rings_overlap(ring, other)), None
-        )
-        if clash:
-            raise ValueError(f"field {pid} overlaps {clash}; draw it beside it, not over it")
-        have[pid] = ring
-    blocks = "\n\n".join(parcel_block(farm_id, pid, {}, ring) for pid, ring in rings.items())
-    out = live.register(farm_id, text.rstrip() + "\n\n" + blocks + "\n", added_by)
+    def transform(text: str, verdict: dict[str, Any]) -> str:
+        have = {p["id"]: p.get("boundary") for p in (verdict["contract"] or {}).get("parcels", [])}
+        check_farm_size(rings, sum(ring_area_ha(r) for r in have.values() if r))
+        for pid, ring in rings.items():
+            if pid in have:
+                raise ParcelExists(f"field {pid} already exists in {farm_id}")
+            clash = next(
+                (o for o, other in have.items() if other and geometry.rings_overlap(ring, other)),
+                None,
+            )
+            if clash:
+                raise ValueError(f"field {pid} overlaps {clash}; draw it beside it, not over it")
+            have[pid] = ring
+        blocks = "\n\n".join(parcel_block(farm_id, pid, {}, ring) for pid, ring in rings.items())
+        return text.rstrip() + "\n\n" + blocks + "\n"
+
+    out = live.update_contract(farm_id, transform, added_by)
     return {**out, "added": list(rings)}
+
+
+def register_onboarded(farm_id: str, text: str, registered_by: str) -> dict[str, Any]:
+    def transform(_: str, verdict: dict[str, Any]) -> str:
+        before = verdict["contract"] or {}
+        after = contract.verify(text)["contract"] or {}
+        dropped = [
+            row["id"]
+            for kind in ("parcels", "herds")
+            for row in before.get(kind, [])
+            if row["id"] not in {r["id"] for r in after.get(kind, [])}
+        ]
+        if dropped:
+            raise ValueError(
+                f"{farm_id} already has {', '.join(dropped)}, which these files leave out. "
+                "Nothing was changed. Add new fields to the farm instead of importing it again."
+            )
+        return text
+
+    try:
+        return live.update_contract(farm_id, transform, registered_by)
+    except KeyError:
+        return live.register(farm_id, text, registered_by)
 
 
 def build_contract(
@@ -428,7 +451,9 @@ def import_readings(
                 raise ValueError(f"field {name!r} is not in the contract")
             if not who:
                 raise ValueError(NO_REPORTER)
-            value = float(raw or "")
+            if not raw:
+                raise ValueError("water_depth_cm is empty")
+            value = float(raw)
             stamp, assumed = _stamp(row.get("observed_at") or row.get("date") or "", tz)
             result = telemetry.ingest(device, stamp, {"water_depth_cm": value}, SOURCE, who)
         except ValueError as exc:
