@@ -117,10 +117,22 @@ function OpenFollowup({ row, field }: { row: Followup; field: FarmField }) {
 export const FollowupList: React.FC<{ field: FarmField }> = ({ field }) => {
   const my = useLang() === 'my';
   const open = field.followups.filter((row) => row.status === 'open');
-  if (open.length === 0) return null;
+  if (open.length === 0 && !field.followupsFailed) return null;
   return (
     <section className="mb-4">
       <h2 className="ops-eyebrow mb-2">{my ? 'အကူအညီ လိုနေသော အလုပ်များ' : 'Jobs that need help'}</h2>
+      {field.followupsFailed && (
+        <div className="mb-2" role="alert">
+          <p className="text-[13px] text-(--ops-red)">
+            {my
+              ? 'အကူအညီ လိုနေသော အလုပ်များကို မဖွင့်နိုင်ပါ။ အသစ်များ ရှိနိုင်သည်။'
+              : 'Could not load the jobs that need help. There may be new ones.'}
+          </p>
+          <button type="button" className="ops-btn mt-2" onClick={() => void field.refresh()}>
+            {my ? 'ထပ်ကြိုးစားရန်' : 'Try again'}
+          </button>
+        </div>
+      )}
       <ul className="space-y-2">
         {open.map((row) => (
           <OpenFollowup key={row.id} row={row} field={field} />

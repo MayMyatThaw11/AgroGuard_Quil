@@ -4,6 +4,7 @@ import type { RouteStop } from '../../lib/farmmap/engine/engineTypes.ts';
 import {
   applyToPreorder,
   bookPickup,
+  getMyListings,
   getMyOffers,
   getOutlook,
   getPreorders,
@@ -86,6 +87,7 @@ export const MarketPanel: React.FC<{ farm: SellingFarm; onClose?: () => void; on
   const [outlook, setOutlook] = useState<Outlook | null>(null);
   const [buyers, setBuyers] = useState<Preorder[] | null>(null);
   const [offers, setOffers] = useState<Offer[]>([]);
+  const [lots, setLots] = useState<Listing[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
   const [pickup, setPickup] = useState<{ pickup: Pickup; trip: Trip | null; row: Offer } | null>(null);
@@ -135,6 +137,9 @@ export const MarketPanel: React.FC<{ farm: SellingFarm; onClose?: () => void; on
   const loadOffers = useCallback(() => {
     getMyOffers().then(setOffers, (e) => setError(message(e)));
   }, []);
+  const loadLots = useCallback(() => {
+    getMyListings().then(setLots, (e) => setError(message(e)));
+  }, []);
   const loadProducers = useCallback(() => {
     myProducers().then(
       (rows) => {
@@ -148,6 +153,7 @@ export const MarketPanel: React.FC<{ farm: SellingFarm; onClose?: () => void; on
   useEffect(loadOutlook, [loadOutlook]);
   useEffect(loadBuyers, [loadBuyers]);
   useEffect(loadOffers, [loadOffers]);
+  useEffect(loadLots, [loadLots]);
   useEffect(loadProducers, [loadProducers]);
   useEffect(() => {
     setListing(null);
@@ -187,6 +193,7 @@ export const MarketPanel: React.FC<{ farm: SellingFarm; onClose?: () => void; on
       setListing(made);
       setFlash(checkText(made.check, source.qty_kg, t, weight) ?? t('farmMap.market.saved'));
       loadOutlook();
+      loadLots();
     } catch (e) {
       setError(message(e));
     } finally {
@@ -391,7 +398,7 @@ export const MarketPanel: React.FC<{ farm: SellingFarm; onClose?: () => void; on
         ))}</MoreRows> : null}
       </DetailSection>
 
-      <FallbackOptions listingId={listing?.id ?? offers.map(tradeOf).find((o) => tradeStatus(o.status) === 'closed')?.listing_id ?? null} onShared={loadOutlook} />
+      <FallbackOptions listingId={listing?.id ?? offers.map(tradeOf).find((o) => tradeStatus(o.status) === 'closed')?.listing_id ?? lots.find((x) => x.produce === produce && (x.producer_id ?? null) === activeId)?.id ?? null} shown={lots.filter((x) => x.shared)} onShared={() => { loadOutlook(); loadLots(); }} />
 
       {activeId ? <SeasonLine producerId={activeId} /> : null}
 

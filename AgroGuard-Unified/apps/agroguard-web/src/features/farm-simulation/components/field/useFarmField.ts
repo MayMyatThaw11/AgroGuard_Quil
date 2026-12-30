@@ -14,6 +14,7 @@ export interface FarmField {
   pendingIds: Set<string>;
   loggedDevices: Set<string>;
   followups: Followup[];
+  followupsFailed: boolean;
   waitingFollowups: FollowupDraft[];
   queued: number;
   queueReady: boolean;
@@ -42,15 +43,20 @@ export function useFarmField(farmId: string, onChange?: () => void, readOnly = f
   const canManage = !restricted || Boolean(activeSession()?.roles.includes('manager'));
   const requestId = useRef(0);
   const [followups, setFollowups] = useState<Followup[]>([]);
+  const [followupsFailed, setFollowupsFailed] = useState(false);
   const [logged, setLogged] = useState<string[]>([]);
 
   const refresh = useCallback(async () => {
     const id = ++requestId.current;
     void getFollowups(farmId)
       .then((result) => {
-        if (id === requestId.current) setFollowups(result.followups);
+        if (id !== requestId.current) return;
+        setFollowups(result.followups);
+        setFollowupsFailed(false);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (id === requestId.current) setFollowupsFailed(true);
+      });
     if (!canManage) {
       setProposals([]);
       return;
@@ -115,6 +121,7 @@ export function useFarmField(farmId: string, onChange?: () => void, readOnly = f
     pendingIds,
     loggedDevices,
     followups: followups.filter((row) => row.farm_id === farmId),
+    followupsFailed,
     waitingFollowups: queue.items.flatMap((i) => (i.kind === 'followup' ? [i.body] : [])),
     queued: queue.items.length,
     queueReady: queue.ready,

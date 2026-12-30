@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { activeLocale, useLang } from '../../lib/i18n.ts';
+import { activeLocale, useLang, useT, type Key } from '../../lib/i18n.ts';
+import type { Listing } from '../../lib/farmmap/market.ts';
 import { AqButton } from '../aq/aqPrimitives.tsx';
 import { DetailSection } from './detailParts.tsx';
 import { setConsent } from './tradeApi.ts';
@@ -31,7 +32,8 @@ const number = (raw: string) => (raw === '' ? null : Number(raw));
 const money = (n: number) => `${n.toLocaleString(activeLocale())} MMK`;
 const optionOf = (d: Draft): SaleOption => ({ acceptedKg: number(d.kg), price: number(d.price), costs: { transport: number(d.transport), other: number(d.other) } });
 
-export const FallbackOptions: React.FC<{ listingId: string | null; onShared: () => void }> = ({ listingId, onShared }) => {
+export const FallbackOptions: React.FC<{ listingId: string | null; shown: Listing[]; onShared: () => void }> = ({ listingId, shown, onShared }) => {
+  const t = useT();
   const my = useLang() === 'my';
   const [cost, setCost] = useState('');
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
@@ -40,12 +42,11 @@ export const FallbackOptions: React.FC<{ listingId: string | null; onShared: () 
   const [state, setState] = useState<{ busy: boolean; text: string; error: boolean }>({ busy: false, text: '', error: false });
   const spent = number(cost);
 
-  const share = async (next: boolean) => {
-    if (!listingId) return;
+  const share = async (id: string, next: boolean) => {
     setState({ busy: true, text: '', error: false });
     try {
-      await setConsent(listingId, next ? { share: true, radius_km: radius, days: DAYS } : { share: false });
-      setState({ busy: false, error: false, text: next ? (my ? `${radius} km အတွင်း ဝယ်သူများကို ${DAYS} ရက် ပြပါမည်။` : `Shown to buyers within ${radius} km for ${DAYS} days.`) : (my ? 'ဝယ်သူများကို မပြတော့ပါ။' : 'No longer shown to buyers.') });
+      await setConsent(id, next ? { share: true, radius_km: radius, days: DAYS } : { share: false });
+      setState({ busy: false, error: false, text: next ? (my ? `${radius} km အတွင်းမှ ရှာသော ဝယ်သူများကို ${DAYS} ရက် ပြပါမည်။` : `Shown for ${DAYS} days to buyers who search from within ${radius} km.`) : (my ? 'ဝယ်သူများကို မပြတော့ပါ။' : 'No longer shown to buyers.') });
       setAgreed(false);
       onShared();
     } catch (e) {
@@ -89,11 +90,25 @@ export const FallbackOptions: React.FC<{ listingId: string | null; onShared: () 
             <select className="aq-fm-select" value={radius} onChange={(e) => { setRadius(Number(e.target.value)); setAgreed(false); }}>{RADII.map((km) => <option key={km} value={km}>{km} km</option>)}</select>
           </label>
           <label className="aq-fm-ss-check"><input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /> {my ? 'သီးနှံ၊ ပမာဏ၊ မြို့နှင့် ဈေးကို ဝယ်သူများ မြင်ရန် သဘောတူသည်' : 'I agree that buyers can see the crop, kg, town and price'}</label>
+          <p className="aq-fm-mk-quiet">{my ? 'ဝယ်သူ ရေးထည့်သော နေရာကို သုံးသည်။ နေရာမှန် မမှန် စစ်မထားပါ။' : 'Distance uses the place a buyer enters. We do not check that it is true.'}</p>
           <div className="aq-fm-mk-offer-actions">
-            <AqButton disabled={!agreed || state.busy} onClick={() => void share(true)}>{my ? 'ဝယ်သူများကို ပြရန်' : 'Show to buyers'}</AqButton>
-            <AqButton variant="ghost" disabled={state.busy} onClick={() => void share(false)}>{my ? 'မပြတော့ရန်' : 'Stop showing'}</AqButton>
+            <AqButton disabled={!agreed || state.busy} onClick={() => void share(listingId, true)}>{my ? 'ဝယ်သူများကို ပြရန်' : 'Show to buyers'}</AqButton>
           </div>
         </details>
+      ) : null}
+      {shown.length ? (
+        <>
+          <p className="aq-fm-mk-subhead">{my ? 'ဝယ်သူများ ယခု မြင်နိုင်သော ကုန်သည်များ' : 'Lots buyers can see now'}</p>
+          {shown.map((lot) => {
+            const name = `${t(`farmMap.produce.${lot.produce}` as Key)}, ${lot.qty_kg.toLocaleString(activeLocale())} kg, ${lot.town}`;
+            return (
+              <div key={lot.id} className="aq-fm-mk-offer-actions">
+                <span>{name}</span>
+                <AqButton variant="ghost" disabled={state.busy} aria-label={my ? `မပြတော့ရန် ${name}` : `Stop showing ${name}`} onClick={() => void share(lot.id, false)}>{my ? 'မပြတော့ရန်' : 'Stop showing'}</AqButton>
+              </div>
+            );
+          })}
+        </>
       ) : null}
       {state.text ? <p className={state.error ? 'aq-fm-mk-error' : 'aq-fm-mk-flash'} role={state.error ? 'alert' : 'status'}>{state.text}</p> : null}
     </DetailSection>

@@ -16,7 +16,7 @@ export async function sendItem(item: QueuedItem, farmId?: string): Promise<SendO
     } else if (item.kind === 'followup') {
       if (!farmId) return { result: 'retry', message: 'Open the farm to send this report' };
       const saved = await reportFollowup(farmId, item.id, item.body);
-      if (saved.farm_id !== farmId || saved.status !== 'open' || followupKey(saved) !== followupKey(item.body)) {
+      if (saved.farm_id !== farmId || followupKey(saved) !== followupKey(item.body)) {
         return { result: 'retry', message: 'Report receipt could not be verified' };
       }
     } else if (item.kind === 'decision') {

@@ -97,6 +97,8 @@ export interface Listing {
   ready_on: string;
   town: string;
   check?: { expected_kg: number } | null;
+  producer_id?: string | null;
+  shared?: boolean;
 }
 
 const CROP_PRODUCE: Record<CropId, Produce[]> = {
@@ -163,6 +165,7 @@ export const postListing = (body: { produce: Produce; qty_kg: number; ready_on: 
   request<Listing>(`${BASE}/listings`, json(body));
 export const applyToPreorder = (preorderId: string, listingId: string, qtyKg: number) =>
   request<Offer>(`${BASE}/preorders/${encodeURIComponent(preorderId)}/offers`, json({ listing_id: listingId, qty_kg: qtyKg }));
+export const getMyListings = () => request<Listing[]>(`${BASE}/listings/mine`);
 export const getMyOffers = () => request<Offer[]>(`${BASE}/offers/mine`);
 export interface Trip {
   offer_id: string;

@@ -23,13 +23,16 @@ test('Tapping twice for the same job keeps one waiting report', () => {
   assert.notEqual(itemKey(item('a')), itemKey(item('b', 'Repair the bund')));
 });
 
-test('A report leaves the phone only when the server names the same job as open', async () => {
+test('A report leaves the phone only when the server names the same job', async () => {
   reply(saved);
   assert.deepEqual(await sendItem(item('a'), 'farm_a'), { result: 'done' });
   reply({ ...saved, farm_id: 'farm_b' });
   assert.equal((await sendItem(item('a'), 'farm_a')).result, 'retry');
+});
+
+test('A report solved before its lost reply is resent does not block the queue', async () => {
   reply({ ...saved, status: 'done' });
-  assert.equal((await sendItem(item('a'), 'farm_a')).result, 'retry');
+  assert.deepEqual(await sendItem(item('a'), 'farm_a'), { result: 'done' });
 });
 
 test('A server failure keeps the report on the phone', async () => {
