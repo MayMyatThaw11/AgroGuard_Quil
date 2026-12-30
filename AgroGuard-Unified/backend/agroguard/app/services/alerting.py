@@ -29,6 +29,7 @@ async def create_alert_for_assessment(
             Alert.opened_at >= cooldown_start,
         )
         .order_by(Alert.opened_at.desc())
+        .limit(1)
     )
     recent = result.scalar_one_or_none()
 

@@ -7,12 +7,17 @@ from typing import Any, Literal
 import httpx
 from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.core.config import get_settings
 from app.services.council.orchestrator import CouncilOrchestrator
 from app.services.council.schemas import DeliberationResponse
-from app.services.llm_provider_adapter import ProviderConfig, ping_provider, stream_provider_chat
+from app.services.llm_provider_adapter import (
+    DEFAULT_ENDPOINTS,
+    ProviderConfig,
+    ping_provider,
+    stream_provider_chat,
+)
 from app.services.subagents_council import (
     CropType,
     SubAgentId,
@@ -45,6 +50,19 @@ class ProviderPingRequest(BaseModel):
     endpoint: str = ""
     api_key: str | None = None
     model: str = ""
+
+    @model_validator(mode="after")
+    def _known_endpoint(self) -> "ProviderPingRequest":
+        settings = get_settings()
+        known = {
+            *DEFAULT_ENDPOINTS.values(),
+            settings.llm_endpoint,
+            settings.llm_local_endpoint,
+            settings.gemini_endpoint,
+        }
+        if self.endpoint and self.endpoint.rstrip("/") not in {url.rstrip("/") for url in known}:
+            raise ValueError("endpoint is not a configured provider")
+        return self
 
 
 class PersonaChatRequest(BaseModel):

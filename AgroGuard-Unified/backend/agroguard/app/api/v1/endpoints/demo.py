@@ -4,6 +4,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.db.models.field import Field
 from app.db.session import get_db_session
 from app.schemas.demo import DemoResetRequest
@@ -12,6 +13,11 @@ from app.services.growth_sim import reset_demo_data
 from app.services.observation import ingest_observation
 
 router = APIRouter(tags=["demo"])
+
+
+def _not_in_production() -> None:
+    if get_settings().environment == "production":
+        raise HTTPException(status_code=404, detail="Not Found")
 
 
 @router.get(
@@ -29,6 +35,7 @@ async def demo_scenarios():
 
 @router.post(
     "/demo-scenarios/{scenario_id}/reset",
+    dependencies=[Depends(_not_in_production)],
     status_code=status.HTTP_200_OK,
     summary="Reset a specific demo scenario",
 )
@@ -43,6 +50,7 @@ async def reset_demo_scenario(
 
 @router.post(
     "/demo/reset",
+    dependencies=[Depends(_not_in_production)],
     status_code=status.HTTP_200_OK,
     summary="Full demo reset - clear and re-seed demo data",
 )

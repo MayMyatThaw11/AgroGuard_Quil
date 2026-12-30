@@ -66,3 +66,40 @@ async def test_farmers_on_free_have_no_ha_limit_and_are_never_charged_for_a_coop
     value = await service.get_entitlements(_Session(None), 7)
     assert value.plan == "free" and value.ha_limit is None
     assert service.COOP_PLAN not in {"free", "pro"}
+
+
+class _ConsumeSession:
+    def __init__(self, subscription, used: int):
+        self.subscription = subscription
+        self.used = used
+        self.committed = False
+        self.rolled_back = False
+
+    async def get(self, model, key):
+        if model.__name__ == "Subscription":
+            return self.subscription
+        return None
+
+    async def execute(self, statement, params=None):
+        used = self.used
+
+        class _CountResult:
+            def scalar_one(self) -> int:
+                return used
+
+        return _CountResult()
+
+    async def commit(self) -> None:
+        self.committed = True
+
+    async def rollback(self) -> None:
+        self.rolled_back = True
+
+
+@pytest.mark.asyncio
+async def test_active_coop_plan_allows_fourth_farm_in_consume_farm() -> None:
+    session = _ConsumeSession(_subscription("coop_season", 100), used=3)
+    allowed, ent = await service.consume_farm(session, 7, "parcel-4")
+    assert allowed is True
+    assert session.committed is True
+    assert ent.plan == "coop_season" and ent.farms_limit is None

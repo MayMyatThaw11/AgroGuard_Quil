@@ -1,22 +1,12 @@
 # AgroGuard FastAPI Backend
 
-This folder contains the initial FastAPI backend scaffold for AgroGuard. It provides:
+The API behind AgroGuard: fields, sensor readings, alerts, Telegram messages, crop suggestions, leaf photo checks, growth simulation and AI chat. It uses PostgreSQL, with MongoDB for health updates, and runs on port 8000. The farm map has its own [API](../agriquill/README.md).
 
-- A FastAPI application factory.
-- Versioned routes under `/api/v1`.
-- Liveness and API health endpoints.
-- Environment-based settings.
-- CORS configuration for the React development server.
-- PostgreSQL/PostGIS-ready SQLAlchemy session setup.
-- Alembic migration configuration.
-- Pytest and Ruff configuration.
-- VS Code launch and test settings.
-
-Agriculture features such as fields, crops, observations, assessments, alerts, Telegram notifications, and growth simulations should be added as separate feature modules. The scaffold intentionally does not implement those product features yet.
+[Setup for the whole workspace](../../README.md) · [Data provenance](app/data/PROVENANCE.md) · [Crop suggestion model](app/ml/README.md)
 
 ## Quick start on Windows PowerShell
 
-Run these commands from this `fastapi` folder:
+Run these commands from this folder:
 
 1. Create the virtual environment: `python -m venv .venv`
 2. Activate it: `.\.venv\Scripts\Activate.ps1`
@@ -147,14 +137,3 @@ must be regenerated in BotFather.
 - View current migration state: `python -m alembic current`
 
 The health endpoints do not require a running database, so the FastAPI setup can be verified before PostgreSQL/PostGIS is installed.
-
-## Recommended next modules
-
-Add one vertical slice at a time in this order:
-
-1. Fields and seeded GIS context.
-2. Crop profiles and requirements.
-3. Sensor observations.
-4. Explainable field assessments.
-5. Alerts and Telegram delivery.
-6. Growth simulation and demo reset.

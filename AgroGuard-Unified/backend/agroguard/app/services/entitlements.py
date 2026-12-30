@@ -74,7 +74,8 @@ async def consume_farm(
 ) -> tuple[bool, Entitlements]:
     await session.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": user_id})
     subscription = await session.get(Subscription, user_id)
-    limit = None if _is_pro(subscription) else get_settings().free_farm_limit
+    unlimited = _is_pro(subscription) or _is_plan(subscription, COOP_PLAN)
+    limit = None if unlimited else get_settings().free_farm_limit
     existing = await session.get(SimulatedFarm, (user_id, parcel_id))
     if existing is None and limit is not None and await farms_used(session, user_id) >= limit:
         await session.rollback()
