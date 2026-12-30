@@ -25,6 +25,15 @@
             "command": "node .claude/hooks/block-dangerous-command.mjs"
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .claude/hooks/guard-ml-data.mjs"
+          }
+        ]
       }
     ]
   }
