@@ -1,5 +1,5 @@
 import { request } from '../api.ts';
-import type { Key, Translate } from '../i18n.ts';
+import { shortMonth, type Key, type Translate } from '../i18n.ts';
 import type { Produce } from './market.ts';
 
 export type Fit = 'strong' | 'good' | 'weak';
@@ -117,7 +117,7 @@ export const progressPct = (reserved: number, target: number): number => (target
 export const toggle = <T extends string>(list: readonly T[], id: T): T[] => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 
 export const monthsLabel = (months: readonly number[], locale: string): string =>
-  months.map((m) => new Date(2027, m - 1, 1).toLocaleDateString(locale, { month: 'short' })).join(', ');
+  months.map((m) => shortMonth(m, locale)).join(', ');
 
 export function defaultReserveKg(match: SeasonMatch): number {
   const land = match.reasons.find((r) => r.id === 'area');

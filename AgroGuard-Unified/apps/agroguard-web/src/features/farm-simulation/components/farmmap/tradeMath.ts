@@ -55,3 +55,20 @@ export function tradeStatus(status: string): 'waiting' | 'chosen' | 'closed' {
   if (status === 'cancelled' || status === 'expired') return 'closed';
   return status === 'candidate' ? 'waiting' : 'chosen';
 }
+
+interface OwnLot {
+  produce: string;
+  producer_id?: string | null;
+  qty_kg: number;
+  left_kg?: number;
+}
+
+export const leftKg = (lot: Pick<OwnLot, 'qty_kg' | 'left_kg'>) => lot.left_kg ?? lot.qty_kg;
+
+export const openLots = <T extends OwnLot>(lots: readonly T[], produce: string, producerId: string | null): T[] =>
+  lots.filter((lot) => producerId !== null && lot.producer_id === producerId && lot.produce === produce && leftKg(lot) > 0);
+
+export function paidUp(sale: { paid_on?: string | null; settlement?: { outstanding_mmk: number | null } | null }): boolean {
+  const owed = sale.settlement?.outstanding_mmk ?? null;
+  return owed === null ? Boolean(sale.paid_on) : owed <= 0;
+}

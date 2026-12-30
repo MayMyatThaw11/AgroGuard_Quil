@@ -89,3 +89,11 @@ export function localeOf(lang: Lang): string {
 export const tr: Translate = (key, vars) => translate(getLang(), key, vars);
 
 export const activeLocale = (): string => localeOf(getLang());
+
+const BURMESE_MONTHS = ['ဇန်နဝါရီ', 'ဖေဖော်ဝါရီ', 'မတ်', 'ဧပြီ', 'မေ', 'ဇွန်', 'ဇူလိုင်', 'ဩဂုတ်', 'စက်တင်ဘာ', 'အောက်တိုဘာ', 'နိုဝင်ဘာ', 'ဒီဇင်ဘာ'];
+
+export const shortMonth = (month: number, locale = activeLocale()): string =>
+  locale.startsWith('my') ? BURMESE_MONTHS[month - 1] : new Date(2027, month - 1, 1).toLocaleDateString(locale, { month: 'short' });
+
+export const shortDate = (date: Date, locale = activeLocale()): string =>
+  locale.startsWith('my') ? `${shortMonth(date.getMonth() + 1, locale)} ${date.getDate()}` : date.toLocaleDateString(locale, { day: 'numeric', month: 'short' });

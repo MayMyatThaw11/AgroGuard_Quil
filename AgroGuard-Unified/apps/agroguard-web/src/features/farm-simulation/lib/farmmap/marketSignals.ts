@@ -1,5 +1,5 @@
 import { request } from '../api.ts';
-import type { Translate } from '../i18n.ts';
+import { shortDate, type Translate } from '../i18n.ts';
 import type { MissingValue, Produce } from './market.ts';
 
 export type ReadySource = 'season-plan' | 'profile-month';
@@ -24,7 +24,7 @@ export const hasKg = (v: Signals['expected_kg']): v is { kg: number; source: KgS
 
 export function readyText(ready: Signals['ready_on'], t: Translate, locale: string): string | null {
   if (!hasReady(ready)) return null;
-  const date = new Date(`${ready.date}T00:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+  const date = shortDate(new Date(`${ready.date}T00:00:00`), locale);
   return t(ready.source === 'season-plan' ? 'farmMap.signals.readyPlan' : 'farmMap.signals.readyMonth', { date });
 }
 

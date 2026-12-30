@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { breakEven, coverageFromCsv, lotsStanding, netResult, planFor, tradeStatus, type SaleOption } from '../../src/features/farm-simulation/components/farmmap/tradeMath.ts';
+import { breakEven, coverageFromCsv, lotsStanding, netResult, openLots, paidUp, planFor, tradeStatus, type SaleOption } from '../../src/features/farm-simulation/components/farmmap/tradeMath.ts';
 
 const COST = 4_800_000;
 const option = (acceptedKg: number, price: number, costs: number | null): SaleOption => ({ acceptedKg, price, costs: { transport: costs } });
@@ -54,4 +54,22 @@ test('cancelled and expired sales are not treated as chosen', () => {
   assert.equal(tradeStatus('expired'), 'closed');
   assert.equal(tradeStatus('selected'), 'chosen');
   assert.equal(tradeStatus('candidate'), 'waiting');
+});
+
+test('a saved harvest is still there after reopening, until all of it is sold', () => {
+  const lots = [
+    { id: 'new-maize', produce: 'maize', producer_id: 'p1', qty_kg: 900 },
+    { id: 'sold', produce: 'rice', producer_id: 'p1', qty_kg: 500, left_kg: 0 },
+    { id: 'open', produce: 'rice', producer_id: 'p1', qty_kg: 500, left_kg: 200 },
+    { id: 'other-farm', produce: 'rice', producer_id: 'p2', qty_kg: 800 },
+  ];
+  assert.deepEqual(openLots(lots, 'rice', 'p1').map((lot) => lot.id), ['open']);
+  assert.deepEqual(openLots(lots, 'rice', null), []);
+});
+
+test('a sale is paid only when nothing is owed', () => {
+  assert.equal(paidUp({ paid_on: null, settlement: { outstanding_mmk: 0 } }), true);
+  assert.equal(paidUp({ paid_on: '2026-12-30', settlement: { outstanding_mmk: 1750000 } }), false);
+  assert.equal(paidUp({ paid_on: '2026-12-30', settlement: { outstanding_mmk: null } }), true);
+  assert.equal(paidUp({ paid_on: null, settlement: null }), false);
 });

@@ -19,14 +19,22 @@ function useAction(onDone: () => void) {
 
 export const SettlementLines: React.FC<{ value: Settlement }> = ({ value }) => {
   const my = useLang() === 'my';
+  const paid = value.received_mmk + value.credit_mmk;
   return (
-    <div className="aq-fm-mk-trip" role="status">
+    <div className="aq-fm-money" role="status">
       {value.outstanding_mmk === null ? (
         <p>{my ? 'သဘောတူဈေး မရှိသေးသဖြင့် ကျန်ငွေ မတွက်နိုင်ပါ။' : 'No agreed price, so the amount still owed is unknown.'}</p>
       ) : (
-        <p><strong>{my ? 'ကျန်ငွေ' : 'Still owed'}: {money(value.outstanding_mmk)}</strong></p>
+        <p className="aq-fm-money-due">{value.outstanding_mmk === 0 ? (my ? 'ငွေ အပြည့်ပေးပြီး' : 'Paid in full') : `${my ? 'ကျန်ငွေ' : 'Still owed'}: ${money(value.outstanding_mmk)}`}</p>
       )}
-      {value.owed_mmk !== null ? <p className="aq-fm-mk-quiet">{my ? 'စုစုပေါင်း' : 'Accepted goods'} {money(value.owed_mmk)} · {my ? 'လက်ခံရရှိပြီး' : 'Received'} {money(value.received_mmk)} · {my ? 'လျှော့ငွေ' : 'Credit'} {money(value.credit_mmk)}</p> : null}
+      {value.owed_mmk ? <progress max={value.owed_mmk} value={Math.min(paid, value.owed_mmk)} aria-label={my ? 'ပေးပြီးသော ငွေ' : 'Paid so far'} /> : null}
+      {value.owed_mmk !== null ? (
+        <dl className="aq-fm-facts">
+          <div><dt>{my ? 'လက်ခံသော ကုန်တန်ဖိုး' : 'Accepted goods'}</dt><dd>{money(value.owed_mmk)}</dd></div>
+          <div><dt>{my ? 'လယ်သမား လက်ခံရရှိပြီး' : 'Received by farmer'}</dt><dd>{money(value.received_mmk)}</dd></div>
+          {value.credit_mmk ? <div><dt>{my ? 'လျှော့ငွေ' : 'Credit'}</dt><dd>{money(value.credit_mmk)}</dd></div> : null}
+        </dl>
+      ) : null}
       {value.reported_mmk ? <p className="aq-fm-mk-quiet">{my ? 'ဝယ်သူပြောသော ပေးငွေ၊ လယ်သမား အတည်မပြုရသေးပါ' : 'Buyer reports paid, farmer has not confirmed'}: {money(value.reported_mmk)}</p> : null}
       {value.paid_marker && !value.funds_verified ? <p className="aq-fm-mk-quiet">{my ? 'ငွေရပြီဟု မှတ်ထားသော်လည်း ငွေလက်ခံမှတ်တမ်း မပြည့်စုံပါ။' : 'Marked as paid, but the received money is not fully recorded.'}</p> : null}
       {value.entries.map((e) => <p key={e.id} className="aq-fm-mk-quiet">{e.reference} · {e.kind === 'reversal' ? '−' : ''}{money(e.mmk)}{e.note ? ` · ${e.note}` : ''}</p>)}
@@ -66,6 +74,7 @@ export const FarmerSettlement: React.FC<{ offerId: string; value: Settlement; on
             </select>
           </label>
           <label className="aq-fm-pr-field"><span>{my ? 'ငွေလွှဲ ရည်ညွှန်းနံပါတ်' : 'Payment reference'}</span><input className="aq-fm-input" maxLength={80} value={reference} onChange={(e) => setReference(e.target.value)} /></label>
+          {kind === 'payment' ? <p className="aq-fm-mk-quiet">{my ? 'လက်ငင်းငွေ ရပါက ရက်စွဲ ရေးပါ။ ဥပမာ "Cash 30 Dec"' : 'Paid in cash? Write the date, for example "Cash 30 Dec".'}</p> : null}
           {kind === 'reversal' ? (
             <label className="aq-fm-pr-field"><span>{my ? 'ပြင်မည့် မှတ်တမ်း' : 'Entry to undo'}</span>
               <select className="aq-fm-select" value={reverses} onChange={(e) => setReverses(e.target.value)}>

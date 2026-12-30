@@ -7,7 +7,7 @@ import { askFarmsBody } from '../../lib/farmmap/supplyAsk.ts';
 import { bandTone, basisText, getSurplus, landedText, saveSearch, type SearchQuery, type SupplyResult, type SurplusTown } from '../../lib/farmmap/supplySearch.ts';
 import { buySteps } from '../../lib/farmmap/steps.ts';
 import { farmerRecordText } from '../../lib/farmmap/seasonMatch.ts';
-import { activeLocale, useLang, useT, type Key } from '../../lib/i18n.ts';
+import { activeLocale, shortDate, useLang, useT, type Key } from '../../lib/i18n.ts';
 import { AqBadge, AqButton } from '../aq/aqPrimitives.tsx';
 import { DetailSection } from './detailParts.tsx';
 import { riskOf, searchByForm, type RiceForm } from './tradeApi.ts';
@@ -24,7 +24,7 @@ const FOOD_BUSINESS = ['processor', 'restaurant', 'cooperative'];
 const produceKey = (p: Produce) => `farmMap.produce.${p}` as Key;
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
-const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(activeLocale(), { day: 'numeric', month: 'short' });
+const day = (iso: string) => shortDate(new Date(`${iso}T00:00:00`));
 
 export const SupplySearch: React.FC<{ place: SearchPlace }> = ({ place }) => {
   const t = useT();

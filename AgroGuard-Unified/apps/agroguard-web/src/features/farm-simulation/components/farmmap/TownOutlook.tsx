@@ -1,7 +1,7 @@
 import React from 'react';
 import { ArrowDownRight, Layers, MapPin, Package, Sprout, Store, TrendingDown } from 'lucide-react';
 import { barWidth, isPrice, outlookTone, viss, type Advice, type Outlook, type OutlookLevel } from '../../lib/farmmap/market.ts';
-import { activeLocale, useT, type Key } from '../../lib/i18n.ts';
+import { activeLocale, shortDate, useLang, useT, type Key } from '../../lib/i18n.ts';
 import { DetailSection } from './detailParts.tsx';
 
 export const LEVEL_KEY: Record<OutlookLevel, Key> = {
@@ -46,7 +46,7 @@ export function useWeight(): (kg: number) => string {
   };
 }
 
-const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(activeLocale(), { day: 'numeric', month: 'short' });
+const day = (iso: string) => shortDate(new Date(`${iso}T00:00:00`));
 
 export const SupplyBars: React.FC<{ supply: number; demand: number; max?: number; early?: boolean }> = ({ supply, demand, max, early = false }) => {
   const t = useT();
@@ -71,6 +71,10 @@ export const SupplyBars: React.FC<{ supply: number; demand: number; max?: number
   );
 };
 
+export const HalfNote: React.FC = () => (
+  <p className="aq-fm-mk-quiet">{useLang() === 'my' ? 'မစစ်ဆေးရသေးသော ဝယ်သူများ၏ အော်ဒါကို တစ်ဝက်သာ ထည့်တွက်သည်။' : 'Orders from buyers who are not verified yet count as half.'}</p>
+);
+
 export const TownOutlook: React.FC<{ outlook: Outlook; produceWord: string; onAdvice?: (advice: Advice) => void }> = ({ outlook, produceWord, onAdvice }) => {
   const t = useT();
   const weight = useWeight();
@@ -91,6 +95,7 @@ export const TownOutlook: React.FC<{ outlook: Outlook; produceWord: string; onAd
       </div>
       {early ? <p className="aq-fm-mk-early">{t('farmMap.market.early', { n: outlook.coverage.listings, b: outlook.coverage.buyers })}</p> : null}
       <SupplyBars supply={outlook.supply_kg} demand={outlook.demand_kg} early={early} />
+      {outlook.demand_kg > 0 ? <HalfNote /> : null}
       <p className="aq-fm-mk-quiet">{t('farmMap.market.window', { from: day(from), to: day(to) })}</p>
       {isPrice(price) ? (
         <div className="aq-fm-mk-price">

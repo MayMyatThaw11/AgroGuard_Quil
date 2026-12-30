@@ -28,20 +28,20 @@ import { latestHealthUpdate } from '../../lib/agroguard.ts';
 import { createProducer, loadActiveProducer, myProducers, saveActiveProducer, type Producer } from '../../lib/farmmap/producers.ts';
 import { loadOutlook as loadKept, saveOutlook, savedAgo } from '../../lib/farmmap/outlookCache.ts';
 import { sellSteps } from '../../lib/farmmap/steps.ts';
-import { activeLocale, useLang, useT, type Key } from '../../lib/i18n.ts';
+import { activeLocale, shortDate, useLang, useT, type Key } from '../../lib/i18n.ts';
 import { MYANMAR_DIVISIONS } from '../../lib/myanmarLocations.ts';
 import { newId, useFieldQueue } from '../../lib/useFieldQueue.ts';
 import { browserStorage } from '../../lib/paddySettingsBoot.ts';
 import { AqTabs } from '../aq/aqLayout.tsx';
 import { AqButton } from '../aq/aqPrimitives.tsx';
 import { DetailSection } from './detailParts.tsx';
-import { FallbackOptions } from './FallbackOptions.tsx';
+import { FallbackOptions, SavedHarvests } from './FallbackOptions.tsx';
 import { HaulShare } from './HaulShare.tsx';
 import { ProducerSetup } from './ProducerSetup.tsx';
 import { MarketCue, SeasonLine } from './MarketCue.tsx';
 import { CancelSale, FarmerSettlement, RejectedGoods } from './SettlementBox.tsx';
 import { tradeOf, type RiceForm } from './tradeApi.ts';
-import { tradeStatus } from './tradeMath.ts';
+import { leftKg, openLots, paidUp, tradeStatus } from './tradeMath.ts';
 import { ProducerSwitch } from './ProducerSwitch.tsx';
 import { SeasonMatchFarmer } from './SeasonMatch.tsx';
 import { TownOutlook, useWeight } from './TownOutlook.tsx';
@@ -58,7 +58,7 @@ const HARVEST_DAY_PRESETS = [
 ] as const;
 const kindKey = (kind: string) => `farmMap.market.kind.${kind}` as Key;
 const produceKey = (p: Produce) => `farmMap.produce.${p}` as Key;
-const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(activeLocale(), { day: 'numeric', month: 'short' });
+const day = (iso: string) => shortDate(new Date(`${iso}T00:00:00`));
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export interface SellingFarm {
@@ -74,7 +74,6 @@ export const MarketPanel: React.FC<{ farm: SellingFarm; onClose?: () => void; on
   const lang = useLang();
   const weight = useWeight();
   const [ask, setAsk] = useState('');
-  const [visible, setVisible] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const choices = farm.produce;
   const [produce, setProduce] = useState<Produce>(choices[0]);
@@ -82,7 +81,7 @@ export const MarketPanel: React.FC<{ farm: SellingFarm; onClose?: () => void; on
   const [amount, setAmount] = useState('');
   const [town, setTown] = useState('');
   const [ready, setReady] = useState(() => new Date(Date.now() + READY_IN_DAYS * 86400000).toISOString().slice(0, 10));
-  const [listing, setListing] = useState<Listing | null>(null);
+  const [lotId, setLotId] = useState('');
   const [channel, setChannel] = useState<Channel>('bulk');
   const [outlook, setOutlook] = useState<Outlook | null>(null);
   const [buyers, setBuyers] = useState<Preorder[] | null>(null);
@@ -100,7 +99,8 @@ export const MarketPanel: React.FC<{ farm: SellingFarm; onClose?: () => void; on
 
   const producer = producers.find(p => p.id === activeId);
   const source = listingSource(producer, town, amount);
-  const harvested = ready <= new Date().toISOString().slice(0, 10);
+  const sellable = openLots(lots, produce, activeId);
+  const listing = sellable.find((lot) => lot.id === lotId) ?? sellable[0] ?? null;
   const canSave = source && ready && (produce !== 'rice' || form) && (!ask || (Number.isFinite(Number(ask)) && Number(ask) > 0));
   const lat = producer?.lat ?? farm.lat;
   const lon = producer?.lon ?? farm.lon;
@@ -156,7 +156,6 @@ export const MarketPanel: React.FC<{ farm: SellingFarm; onClose?: () => void; on
   useEffect(loadLots, [loadLots]);
   useEffect(loadProducers, [loadProducers]);
   useEffect(() => {
-    setListing(null);
     setAmount('');
     setSignals(null);
     setFlash('');
@@ -189,8 +188,9 @@ export const MarketPanel: React.FC<{ farm: SellingFarm; onClose?: () => void; on
     setBusy('save');
     setError('');
     try {
-      const made = await postListing({ ...source, produce, ready_on: ready, ...(ask ? { ask_mmk_kg: Number(ask) } : {}), visible_to_buyers: visible && harvested, ...(produce === 'rice' ? { form } : {}) } as Parameters<typeof postListing>[0]);
-      setListing(made);
+      const made = await postListing({ ...source, produce, ready_on: ready, ...(ask ? { ask_mmk_kg: Number(ask) } : {}), ...(produce === 'rice' ? { form } : {}) } as Parameters<typeof postListing>[0]);
+      setLotId(made.id);
+      setLots((rows) => [made, ...rows.filter((row) => row.id !== made.id)]);
       setFlash(checkText(made.check, source.qty_kg, t, weight) ?? t('farmMap.market.saved'));
       loadOutlook();
       loadLots();
@@ -208,7 +208,7 @@ export const MarketPanel: React.FC<{ farm: SellingFarm; onClose?: () => void; on
     }
     setBusy(order.id);
     try {
-      await applyToPreorder(order.id, listing.id, Math.min(listing.qty_kg, order.qty_kg));
+      await applyToPreorder(order.id, listing.id, Math.min(leftKg(listing), order.qty_kg));
       setFlash(t('farmMap.market.offered'));
       loadOffers();
     } catch (e) {
@@ -286,7 +286,7 @@ export const MarketPanel: React.FC<{ farm: SellingFarm; onClose?: () => void; on
       )}
       <StepsStrip
         title={t('farmMap.steps.sellTitle')}
-        steps={sellSteps({ profile: activeId !== null, listed: listing !== null || offers.length > 0, offered: offers.length > 0, delivered: offers.some((o) => o.status === 'delivered'), paid: offers.some((o) => Boolean(o.paid_on)) })}
+        steps={sellSteps({ profile: activeId !== null, listed: lots.length > 0 || offers.length > 0, offered: offers.length > 0, delivered: offers.some((o) => o.status === 'delivered'), paid: offers.some((o) => paidUp({ paid_on: o.paid_on, settlement: tradeOf(o).settlement })) })}
       />
 
       {activeId ? <MarketCue producerId={activeId} /> : null}
@@ -357,13 +357,10 @@ export const MarketPanel: React.FC<{ farm: SellingFarm; onClose?: () => void; on
             <span>{t('farmMap.market.ask')}</span>
             <input className="aq-fm-input" type="number" min={1} inputMode="numeric" value={ask} onChange={(e) => setAsk(e.target.value)} />
           </label>
-          <label className="aq-fm-ss-check"><input type="checkbox" checked={visible && harvested} disabled={!harvested} onChange={(e) => setVisible(e.target.checked)} /> {t('farmMap.market.visible')}</label>
-          {!harvested ? <p className="aq-fm-mk-quiet">{lang === 'my' ? 'မရိတ်သိမ်းရသေးပါ။ ရိတ်ပြီးမှ ဝယ်သူများကို ပြနိုင်သည်။' : 'Not harvested yet. You can show it to buyers once it is harvested.'}</p> : null}
         </details>
         {signals && readyText(signals.ready_on, t, activeLocale()) ? <p className="aq-fm-mk-quiet">{readyText(signals.ready_on, t, activeLocale())}</p> : null}
         {signals && kgText(signals.expected_kg, t, weight) ? <p className="aq-fm-mk-quiet">{kgText(signals.expected_kg, t, weight)}</p> : null}
         {signals?.grade.advice ? <p className="aq-fm-mk-hint">{lang === 'my' ? 'ရွက်နာလက္ခဏာ တွေ့ရှိထားသည်။ မရောင်းမီ သီးနှံအရည်အသွေးကို စစ်ဆေးပါ။ အဆင့် မသတ်မှတ်ရသေးပါ။' : 'A leaf problem was seen. Have the harvest inspected before you sell. No grade has been set.'}</p> : null}
-        {!listing ? <p className="aq-fm-mk-quiet">{t('farmMap.market.harvestHint')}</p> : null}
         <AqButton variant={listing ? 'secondary' : 'primary'} large disabled={busy === 'save' || !canSave} onClick={() => void save()}>{t('farmMap.market.save')}</AqButton>
         {flash ? <p className="aq-fm-mk-flash" role="status">{flash}</p> : null}
         {error ? (
@@ -374,7 +371,16 @@ export const MarketPanel: React.FC<{ farm: SellingFarm; onClose?: () => void; on
         ) : null}
       </DetailSection>
 
+      <SavedHarvests lots={lots.filter((lot) => (lot.producer_id ?? null) === activeId && leftKg(lot) > 0)} onChanged={() => { loadOutlook(); loadLots(); }} />
+
       <DetailSection>
+        {sellable.length > 1 ? (
+          <label className="aq-fm-pr-field"><span>{lang === 'my' ? 'ကမ်းလှမ်းမည့် သီးနှံ' : 'Harvest to offer'}</span>
+            <select className="aq-fm-select" value={listing?.id} onChange={(e) => setLotId(e.target.value)}>
+              {sellable.map((lot) => <option key={lot.id} value={lot.id}>{weight(leftKg(lot))}, {day(lot.ready_on)}</option>)}
+            </select>
+          </label>
+        ) : null}
         <AqTabs<Channel> value={channel} label={t('farmMap.market.buyersTitle', { produce: t(produceKey(produce)) })} onChange={setChannel} items={[{ value: 'direct', label: t('farmMap.market.direct') }, { value: 'bulk', label: t('farmMap.market.bulk') }]} />
         {buyers === null ? <p className="aq-fm-mk-quiet">…</p> : null}
         {buyers && buyers.length === 0 ? <p className="aq-fm-mk-quiet">{t(channel === 'bulk' ? 'farmMap.market.emptyBulk' : 'farmMap.market.emptyDirect')}</p> : null}
@@ -398,7 +404,7 @@ export const MarketPanel: React.FC<{ farm: SellingFarm; onClose?: () => void; on
         ))}</MoreRows> : null}
       </DetailSection>
 
-      <FallbackOptions listingId={listing?.id ?? offers.map(tradeOf).find((o) => tradeStatus(o.status) === 'closed')?.listing_id ?? lots.find((x) => x.produce === produce && (x.producer_id ?? null) === activeId)?.id ?? null} shown={lots.filter((x) => x.shared)} onShared={() => { loadOutlook(); loadLots(); }} />
+      <FallbackOptions />
 
       {activeId ? <SeasonLine producerId={activeId} /> : null}
 
@@ -417,7 +423,7 @@ export const MarketPanel: React.FC<{ farm: SellingFarm; onClose?: () => void; on
                 <p>{phase === 'closed' ? (lang === 'my' ? `${buyer} နှင့် ရောင်းချမှု ရပ်ဆိုင်းသွားသည်။ ကုန်သည် သင့်ထံ ပြန်ရောက်သည်။` : `The sale to ${buyer} ended. The goods are yours to sell again.`) : row.status === 'delivered' ? t('farmMap.market.deliveredRow', { buyer }) : chosen ? t('farmMap.market.selected', { buyer }) : t('farmMap.market.waiting', { buyer })}</p>
                 <p className="aq-fm-mk-quiet">{weight(row.qty_kg)}, {t('farmMap.market.away', { km: row.buyer_km })}</p>
                 {row.status === 'delivered' ? (
-                  row.paid_on ? <p className="aq-fm-mk-quiet">{t('farmMap.season.paidOn', { date: day(row.paid_on) })}</p> : <AqButton onClick={() => void markPaid(row.id).then(loadOffers, (e) => setError(message(e)))}>{t('farmMap.season.paid')}</AqButton>
+                  row.paid_on ? <p className="aq-fm-mk-quiet">{t('farmMap.season.paidOn', { date: day(row.paid_on) })}</p> : (trade.settlement?.outstanding_mmk ?? 0) > 0 ? null : <AqButton onClick={() => void markPaid(row.id).then(loadOffers, (e) => setError(message(e)))}>{t('farmMap.season.paid')}</AqButton>
                 ) : null}
                 {trade.cancel_reason ? <p className="aq-fm-mk-quiet">{trade.cancel_reason}</p> : null}
                 {trade.settlement ? <FarmerSettlement offerId={row.id} value={trade.settlement} onChanged={loadOffers} /> : null}

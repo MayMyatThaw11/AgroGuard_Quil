@@ -6,6 +6,7 @@ import { ApiError } from '../../lib/apiError.ts';
 import type { RouteStop } from '../../lib/farmmap/engine/engineTypes.ts';
 import {
   getOutlook,
+  goodsPrice,
   kgStep,
   outlookTone,
   myPreorders,
@@ -18,9 +19,10 @@ import {
   type MyPreorder,
   type Outlook,
   type Produce,
+  viss,
 } from '../../lib/farmmap/market.ts';
 import { farmerRecordText } from '../../lib/farmmap/seasonMatch.ts';
-import { activeLocale, useLang, useT, type Key } from '../../lib/i18n.ts';
+import { activeLocale, shortDate, useLang, useT, type Key } from '../../lib/i18n.ts';
 import { AqButton } from '../aq/aqPrimitives.tsx';
 import { CandidateTransport } from './CandidateTransport.tsx';
 import { CoopFarmers } from './CoopFarmers.tsx';
@@ -29,7 +31,7 @@ import { SeasonOrdersBuyer } from './SeasonMatch.tsx';
 import { tradeOf, type RiceForm } from './tradeApi.ts';
 import { tradeStatus } from './tradeMath.ts';
 import { MoreRows } from './uxParts.tsx';
-import { LEVEL_KEY, SupplyBars, TownOutlook, useWeight } from './TownOutlook.tsx';
+import { HalfNote, LEVEL_KEY, SupplyBars, TownOutlook, useWeight } from './TownOutlook.tsx';
 
 export interface BuyerPlace {
   town: string;
@@ -39,7 +41,7 @@ export interface BuyerPlace {
 
 const produceKey = (p: Produce) => `farmMap.produce.${p}` as Key;
 const kindKey = (kind: string) => `farmMap.market.kind.${kind}` as Key;
-const day = (iso: string | null) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString(activeLocale(), { day: 'numeric', month: 'short' }) : '');
+const day = (iso: string | null) => (iso ? shortDate(new Date(`${iso}T00:00:00`)) : '');
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 
@@ -54,6 +56,27 @@ function unmet(row: Candidate, my: boolean): string | null {
   const open = (tradeOf(row).checks ?? []).filter((c) => c.result !== 'pass' && (c.required !== null || c.actual !== null));
   if (!open.length) return null;
   return open.map((c) => `${CRITERIA[c.criterion][my ? 1 : 0]}: ${c.result === 'unknown' ? (my ? 'စစ်ဆေးချက် မရှိသေးပါ' : 'needs an inspection') : (my ? 'မကိုက်ညီပါ' : 'does not match')}`).join(', ');
+}
+
+function stageOf(row: Candidate): { tone: 'ok' | 'watch' | 'info'; en: string; my: string } {
+  if (tradeStatus(row.status) === 'closed') return { tone: 'info', en: 'Ended', my: 'ရပ်ဆိုင်းပြီး' };
+  if (row.status === 'candidate') return row.selectable === false
+    ? { tone: 'watch', en: 'Not available', my: 'မရနိုင်ပါ' }
+    : { tone: 'watch', en: 'Your choice', my: 'သင် ရွေးရန်' };
+  if (row.status === 'selected') return { tone: 'info', en: 'Waiting for delivery', my: 'ကုန်ရောက်ရန် စောင့်နေသည်' };
+  const owed = tradeOf(row).settlement?.outstanding_mmk ?? null;
+  if (owed === null) return { tone: 'info', en: 'Arrived', my: 'ရောက်ရှိပြီး' };
+  return owed > 0 ? { tone: 'watch', en: 'Payment due', my: 'ငွေပေးရန် ကျန်သည်' } : { tone: 'ok', en: 'Complete', my: 'ပြီးစီး' };
+}
+
+function commitment(row: Candidate, my: boolean): string {
+  const price = goodsPrice(row);
+  if (price === null) return my ? 'ဈေး မသတ်မှတ်ရသေးပါ။ မရွေးမီ လယ်သမားနှင့် ဈေးညှိပါ။' : 'No price is set. Agree on a price with the farmer before you select.';
+  const total = (price * row.qty_kg).toLocaleString(activeLocale());
+  const kg = row.qty_kg.toLocaleString(activeLocale());
+  return my
+    ? `ရွေးချယ်လျှင် ${kg} kg အတွက် ${total} MMK နှင့် သယ်ယူခ ပေးရန် သဘောတူသည်။ လက်ခံသော kg အတွက်သာ ပေးရမည်။`
+    : `If you select this farm, you agree to pay ${total} MMK for ${kg} kg, plus transport. You pay the farmer only for the kg you accept.`;
 }
 
 const Candidates: React.FC<{ order: MyPreorder; place?: BuyerPlace; onDirections: (from: RouteStop, to: RouteStop) => void }> = ({ order, place, onDirections }) => {
@@ -86,7 +109,7 @@ const Candidates: React.FC<{ order: MyPreorder; place?: BuyerPlace; onDirections
   if (rows === null) return <p className="aq-fm-mk-quiet">…</p>;
   if (!rows.length && !error) return <p className="aq-fm-mk-quiet">{t('farmMap.buyer.noOffers')}</p>;
   return (
-    <div className="aq-fm-mk-candidates" role="table" aria-label={t('farmMap.buyer.candidates')}>
+    <div className="aq-fm-mk-candidates" role="group" aria-label={t('farmMap.buyer.candidates')}>
       {conflict ? (
         <p className="aq-fm-mk-error" role="alert">
           {my
@@ -95,51 +118,61 @@ const Candidates: React.FC<{ order: MyPreorder; place?: BuyerPlace; onDirections
         </p>
       ) : null}
       {error ? <p className="aq-fm-mk-error" role="alert">{t('farmMap.market.error', { error })}</p> : null}
-      {sortByLanded(rows).map((row) => (
-        <div key={row.id} className="aq-fm-mk-cand">
-          <div role="row" className={`aq-fm-mk-candidate ${row.status !== 'candidate' ? 'is-selected' : ''}`}>
-            <span role="cell" className="aq-fm-mk-buyer-kind">{row.farmer_name ?? t('farmMap.buyer.farm')}</span>
-            <span role="cell">{weight(row.qty_kg)}</span>
-            <span role="cell" className="aq-fm-mk-quiet">{t('farmMap.buyer.ready', { date: day(row.ready_on) })}, {t('farmMap.market.away', { km: row.km })}</span>
-            {row.reliability ? <span role="cell" className="aq-fm-mk-quiet">{farmerRecordText(row.reliability, t)}</span> : null}
-            <span role="cell">
-              {tradeStatus(row.status) === 'closed' ? <span className="aq-fm-mk-quiet">{my ? 'ဤရောင်းချမှု ရပ်ဆိုင်းပြီး' : 'This sale ended'}</span> : row.status !== 'candidate' ? (
+      {sortByLanded(rows).map((row) => {
+        const name = [row.farmer_name ?? t('farmMap.buyer.farm'), row.farm_town].filter(Boolean).join(', ');
+        const stage = stageOf(row);
+        return (
+          <article key={row.id} className="aq-fm-mk-candidate" aria-label={name}>
+            <div className="aq-fm-cand-top">
+              <strong>{name}</strong>
+              <span className={`aq-fm-mk-level is-${stage.tone}`}><i aria-hidden="true" />{my ? stage.my : stage.en}</span>
+            </div>
+            {row.status === 'delivered' ? null : (
+              <dl className="aq-fm-facts">
+                <div><dt>{my ? 'ပမာဏ' : 'Amount'}</dt><dd>{row.qty_kg.toLocaleString(activeLocale())} kg{my ? <small>{t('farmMap.market.viss', { n: viss(row.qty_kg).toLocaleString(activeLocale()) })}</small> : null}</dd></div>
+                {row.ready_on ? <div><dt>{my ? 'အဆင်သင့်ဖြစ်မည့်ရက်' : 'Ready'}</dt><dd>{day(row.ready_on)}</dd></div> : null}
+                <div><dt>{my ? 'အကွာအဝေး' : 'Distance'}</dt><dd>{row.km} km</dd></div>
+              </dl>
+            )}
+            {row.reliability ? <p className="aq-fm-mk-quiet">{farmerRecordText(row.reliability, t)}</p> : null}
+            <CandidateTransport row={row} onChanged={load} action={
+              tradeStatus(row.status) === 'closed' ? null : row.status !== 'candidate' ? (
                 row.status === 'selected' && place && row.farm_lat !== undefined && row.farm_lon !== undefined ? (
-                  <AqButton variant="primary" onClick={() => onDirections({ id: 'buyer', label: place.town, lat: place.lat, lon: place.lon }, { id: row.id, label: row.farmer_name ?? row.farm_town ?? '', lat: row.farm_lat as number, lon: row.farm_lon as number })}>
-                    <Navigation size={14} aria-hidden="true" />{t('farmMap.market.directions')}
+                  <AqButton onClick={() => onDirections({ id: 'buyer', label: place.town, lat: place.lat, lon: place.lon }, { id: row.id, label: name, lat: row.farm_lat as number, lon: row.farm_lon as number })}>
+                    <Navigation size={16} aria-hidden="true" />{t('farmMap.market.directions')}
                   </AqButton>
                 ) : null
               ) : row.selectable === false ? (
-                <span className="flex flex-wrap items-center gap-2">
-                  <AqButton disabled>
-                    <CheckCircle2 size={14} aria-hidden="true" />{t('farmMap.buyer.select')}
-                  </AqButton>
-                  <span className="aq-fm-mk-quiet">
-                    {unmet(row, my) ?? (my ? 'ပမာဏအပြည့် မရနိုင်ပါ' : 'Full amount unavailable')}
-                  </span>
-                  <AqButton onClick={() => { setConflict(false); setError(''); load(); }}>{my ? 'ပြန်စစ်ရန်' : 'Refresh'}</AqButton>
-                </span>
+                <>
+                  <p className="aq-fm-mk-hint">{unmet(row, my) ?? (my ? 'ပမာဏအပြည့် မရနိုင်ပါ' : 'Full amount unavailable')}</p>
+                  <div className="aq-fm-mk-offer-actions">
+                    <AqButton disabled><CheckCircle2 size={16} aria-hidden="true" />{t('farmMap.buyer.select')}</AqButton>
+                    <AqButton onClick={() => { setConflict(false); setError(''); load(); }}>{my ? 'ပြန်စစ်ရန်' : 'Refresh'}</AqButton>
+                  </div>
+                </>
               ) : (
-                <AqButton disabled={selecting} onClick={() => {
-                  setError('');
-                  setConflict(false);
-                  setSelecting(true);
-                  void selectOffer(order.id, row.id).then(load, (e) => {
-                    if (e instanceof ApiError && e.status === 409) {
-                      setConflict(true);
-                      setRows(current => current?.map(offer => offer.id === row.id ? { ...offer, selectable: false } : offer) ?? null);
-                      load();
-                    } else setError(message(e));
-                  }).finally(() => setSelecting(false));
-                }}>
-                  <CheckCircle2 size={14} aria-hidden="true" />{t('farmMap.buyer.select')}
-                </AqButton>
-              )}
-            </span>
-          </div>
-          <CandidateTransport row={row} onChanged={load} />
-        </div>
-      ))}
+                <>
+                  <p className="aq-fm-mk-hint">{commitment(row, my)}</p>
+                  <AqButton variant="primary" disabled={selecting} onClick={() => {
+                    setError('');
+                    setConflict(false);
+                    setSelecting(true);
+                    void selectOffer(order.id, row.id).then(load, (e) => {
+                      if (e instanceof ApiError && e.status === 409) {
+                        setConflict(true);
+                        setRows(current => current?.map(offer => offer.id === row.id ? { ...offer, selectable: false } : offer) ?? null);
+                        load();
+                      } else setError(message(e));
+                    }).finally(() => setSelecting(false));
+                  }}>
+                    <CheckCircle2 size={16} aria-hidden="true" />{t('farmMap.buyer.select')}
+                  </AqButton>
+                </>
+              )
+            } />
+          </article>
+        );
+      })}
     </div>
   );
 };
@@ -169,6 +202,7 @@ const SupplyChart: React.FC<{ town: string; on: string; onPick: (p: Produce) => 
         <span className="is-demand">{t('farmMap.market.chart.demand')}</span>
         <span className="is-early">{t('farmMap.market.chart.early')}</span>
       </p>
+      {rows?.some((o) => o.demand_kg > 0) ? <HalfNote /> : null}
       {rows === null ? <p className="aq-fm-mk-quiet">…</p> : null}
       {rows && !rows.length ? <p className="aq-fm-mk-quiet">{t('farmMap.buyer.supplyEmpty', { town })}</p> : null}
       {rows?.map((o) => (
@@ -347,9 +381,10 @@ export const BuyerBoard: React.FC<{
             <MoreRows rows={orders}>{(shown) => shown.map((order) => (
               <div key={order.id} className="aq-fm-mk-offer">
                 <button type="button" className="aq-fm-mk-order-head" aria-expanded={expanded === order.id} onClick={() => setExpanded(expanded === order.id ? null : order.id)}>
-                  <span>
-                    <strong>{t(produceKey(order.produce))}</strong>, {t('farmMap.market.needs', { w: weight(order.qty_kg), date: day(order.needed_by) })}
-                    <span className="aq-fm-mk-quiet"> {t('farmMap.buyer.offers', { n: order.offers })}</span>
+                  <span className="aq-fm-order-name">
+                    <strong>{order.form ? (order.form === 'paddy' ? (my ? 'စပါး' : 'Paddy rice') : (my ? 'ဆန်' : 'Milled rice')) : t(produceKey(order.produce))}</strong>
+                    <span>{t('farmMap.market.needs', { w: weight(order.qty_kg), date: day(order.needed_by) })}</span>
+                    <span className="aq-fm-mk-quiet">{t('farmMap.buyer.offers', { n: order.offers })}</span>
                   </span>
                   {expanded === order.id ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
                 </button>

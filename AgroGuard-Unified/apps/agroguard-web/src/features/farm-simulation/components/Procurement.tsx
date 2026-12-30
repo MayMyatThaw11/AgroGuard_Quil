@@ -42,7 +42,7 @@ export default function Procurement() {
   ) => setDirections([from, to].map((stop) => stop.label + ' (' + stop.lat + ', ' + stop.lon + ')').join(' → '));
 
   return (
-    <main className="aq-proc max-w-xl mx-auto p-4">
+    <main className="aq-proc aq-root max-w-xl mx-auto p-4">
       <header className="flex flex-wrap justify-between items-center gap-2">
         <LanguagePicker />
         <SignOutButton className="ops-btn" />

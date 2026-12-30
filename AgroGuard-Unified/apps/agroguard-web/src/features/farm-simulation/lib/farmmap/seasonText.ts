@@ -1,5 +1,5 @@
 import type { FarmSeasons, SeasonKey, SeasonRun } from '../api.ts';
-import { activeLocale, getLang, tr } from '../i18n.ts';
+import { activeLocale, getLang, shortMonth, tr } from '../i18n.ts';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -9,7 +9,7 @@ export const seasonName = (key: SeasonKey): string => tr(`farmMap.season.${key}`
 
 export function monthName(m: number): string {
   const index = (m - 1 + 12) % 12;
-  return getLang() === 'en' ? MONTHS[index] : new Date(Date.UTC(2000, index, 1)).toLocaleDateString(activeLocale(), { month: 'short', timeZone: 'UTC' });
+  return getLang() === 'en' ? MONTHS[index] : shortMonth(index + 1);
 }
 
 export const span = (run: Pick<SeasonRun, 'from' | 'to'>) => (run.from === run.to ? monthName(run.from) : `${monthName(run.from)}–${monthName(run.to)}`);

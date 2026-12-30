@@ -48,7 +48,7 @@ test('reliability lines: a new buyer has no record, never a zero score', () => {
   assert.equal(buyerRecordText(base, t), 'Completed 7 of 8 season orders. Usually pays in 3 days.');
   assert.match(buyerRecordText({ ...base, median_days_to_pay: null }, t), /No payment record yet/);
   assert.equal(farmerRecordText({ delivered: 0, on_time: 0 }, t), 'No deliveries yet.');
-  assert.equal(farmerRecordText({ delivered: 4, on_time: 3 }, t), 'Delivered 4 orders, 3 on time.');
+  assert.equal(farmerRecordText({ delivered: 4, on_time: 3 }, t), 'Orders delivered: 4. On time: 3.');
 });
 
 test('progress is a percent of the target, capped, and zero without a target', () => {

@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronUp, PackageCheck } from 'lucide-react';
-import type { Candidate } from '../../lib/farmmap/market.ts';
+import { goodsPrice, type Candidate } from '../../lib/farmmap/market.ts';
 import { activeLocale, useLang, useT, type Key } from '../../lib/i18n.ts';
 import { AqButton } from '../aq/aqPrimitives.tsx';
-import { SettlementLines } from './SettlementBox.tsx';
+import { CancelSale, SettlementLines } from './SettlementBox.tsx';
 import { confirmArrival, tradeOf } from './tradeApi.ts';
 
 const mmk = (n: number) => n.toLocaleString(activeLocale());
@@ -38,59 +38,75 @@ const DeliveryForm: React.FC<{ row: Candidate; onDone: () => void }> = ({ row, o
   );
 };
 
-export const CandidateTransport: React.FC<{ row: Candidate; onChanged: () => void }> = ({ row, onChanged }) => {
+export const CandidateTransport: React.FC<{ row: Candidate; action: React.ReactNode; onChanged: () => void }> = ({ row, action, onChanged }) => {
   const t = useT();
   const my = useLang() === 'my';
   const trade = tradeOf(row);
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   const best = row.transport[0];
-  if (!best) return null;
+  const price = goodsPrice(row);
+
+  if (row.status === 'delivered') {
+    const agreed = trade.settlement?.agreed_mmk_kg ?? null;
+    return (
+      <>
+        <dl className="aq-fm-facts">
+          <div><dt>{my ? 'ရောက်ရှိ' : 'Arrived'}</dt><dd>{mmk(trade.arrived_kg ?? row.received_kg ?? 0)} kg</dd></div>
+          {row.rejected_kg ? <div><dt>{my ? 'ပယ်ချ' : 'Not accepted'}</dt><dd>{mmk(row.rejected_kg)} kg{trade.reason ? <small>{trade.reason}</small> : null}</dd></div> : null}
+          {trade.accepted_kg !== undefined ? <div><dt>{my ? 'လက်ခံ' : 'Accepted'}</dt><dd>{mmk(trade.accepted_kg)} kg</dd></div> : null}
+          {agreed !== null ? <div><dt>{my ? 'သဘောတူဈေး' : 'Agreed price'}</dt><dd>{mmk(agreed)} MMK / kg</dd></div> : null}
+        </dl>
+        {trade.disputed_kg ? <p className="aq-fm-mk-hint">{my ? 'ပယ်ချထားသော ကုန်ကို လယ်သမား ဆုံးဖြတ်ရန် ကျန်သည်။' : 'The farmer still has to decide what happens to the goods not accepted.'}</p> : null}
+        {trade.settlement ? <SettlementLines value={trade.settlement} /> : null}
+      </>
+    );
+  }
+
   return (
     <div className="aq-fm-mk-transport">
-      {row.landed_low !== null && row.landed_high !== null ? (
+      {best ? (
         <>
-          <p className="aq-fm-mk-landed">{t('farmMap.buyer.landed', { low: mmk(row.landed_low), high: mmk(row.landed_high) })}</p>
-          <p className="aq-fm-mk-quiet">{t(row.landed_basis === 'ask' ? 'farmMap.buyer.landedAsk' : 'farmMap.buyer.landedOffer', { price: mmk(row.landed_low - best.low_per_kg) })}</p>
-        </>
-      ) : (
-        <p className="aq-fm-mk-quiet">{t('farmMap.buyer.landedNone')}</p>
-      )}
-      <p className="aq-fm-mk-quiet">
-        {t('farmMap.buyer.transport', { low: mmk(best.low_mmk), high: mmk(best.high_mmk) })}
-        {best.trips > 1 ? `, ${t('farmMap.buyer.trips', { n: best.trips })}` : ''}
-      </p>
-      {row.pool && row.pool.members.length > 1 && row.pool.vehicle ? (
-        <p className="aq-fm-mk-quiet">{t('farmMap.buyer.pooled', { n: row.pool.members.length, vehicle: t(vehicleKey(row.pool.vehicle)), total: mmk(row.pool.fare_total) })}</p>
-      ) : null}
-      <button type="button" className="aq-fm-mk-link" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {t('farmMap.buyer.transportOptions')}
-        {open ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
-      </button>
-      {open ? (
-        <ul className="aq-fm-mk-options">
-          {row.transport.map((o) => (
-            <li key={o.vehicle} className={o.fits ? '' : 'is-off'}>
-              <span>{t('farmMap.buyer.transportRow', { vehicle: t(vehicleKey(o.vehicle)), low: mmk(o.low_mmk), high: mmk(o.high_mmk), lowKg: mmk(o.low_per_kg), highKg: mmk(o.high_per_kg) })}{o.trips > 1 ? `, ${t('farmMap.buyer.trips', { n: o.trips })}` : ''}</span>
-              <span className="aq-fm-mk-quiet">{o.reasons.map((r) => t(`farmMap.buyer.reason.${r}` as Key)).join(', ')}</span>
-            </li>
-          ))}
-          <li className="aq-fm-mk-quiet">{t('farmMap.buyer.transportNote')}</li>
-        </ul>
-      ) : null}
-      {row.status === 'delivered' ? (
-        <>
+          {price !== null && row.landed_low !== null && row.landed_high !== null ? (
+            <>
+              <p className="aq-fm-mk-landed">{t('farmMap.buyer.landed', { low: mmk(row.landed_low), high: mmk(row.landed_high) })}</p>
+              <p className="aq-fm-mk-quiet">{t(row.landed_basis === 'ask' ? 'farmMap.buyer.landedAsk' : 'farmMap.buyer.landedOffer', { price: mmk(price) })}</p>
+            </>
+          ) : (
+            <p className="aq-fm-mk-quiet">{t('farmMap.buyer.landedNone')}</p>
+          )}
           <p className="aq-fm-mk-quiet">
-            {trade.arrived_kg !== undefined ? `${my ? 'ရောက်ရှိ' : 'Arrived'} ${mmk(trade.arrived_kg)} kg · ${my ? 'လက်ခံ' : 'accepted'} ${mmk(trade.accepted_kg ?? 0)} kg · ${my ? 'ပယ်ချ' : 'not accepted'} ${mmk(row.rejected_kg ?? 0)} kg` : t('farmMap.buyer.deliveredLine', { got: row.received_kg ?? 0, bad: row.rejected_kg ?? 0 })}
-            {trade.reason ? ` · ${trade.reason}` : ''}
+            {t('farmMap.buyer.transport', { low: mmk(best.low_mmk), high: mmk(best.high_mmk) })}
+            {best.trips > 1 ? `, ${t('farmMap.buyer.trips', { n: best.trips })}` : ''}
           </p>
-          {trade.disputed_kg ? <p className="aq-fm-mk-hint">{my ? 'ပယ်ချထားသော ကုန်ကို လယ်သမား ဆုံးဖြတ်ရန် ကျန်သည်။' : 'The farmer still has to decide what happens to the goods not accepted.'}</p> : null}
-          {trade.settlement ? <SettlementLines value={trade.settlement} /> : null}
+          {row.pool && row.pool.members.length > 1 && row.pool.vehicle ? (
+            <p className="aq-fm-mk-quiet">{t('farmMap.buyer.pooled', { n: row.pool.members.length, vehicle: t(vehicleKey(row.pool.vehicle)), total: mmk(row.pool.fare_total) })}</p>
+          ) : null}
+          <button type="button" className="aq-fm-mk-link" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {t('farmMap.buyer.transportOptions')}
+            {open ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+          </button>
+          {open ? (
+            <ul className="aq-fm-mk-options">
+              {row.transport.map((o) => (
+                <li key={o.vehicle} className={o.fits ? '' : 'is-off'}>
+                  <span>{t('farmMap.buyer.transportRow', { vehicle: t(vehicleKey(o.vehicle)), low: mmk(o.low_mmk), high: mmk(o.high_mmk), lowKg: mmk(o.low_per_kg), highKg: mmk(o.high_per_kg) })}{o.trips > 1 ? `, ${t('farmMap.buyer.trips', { n: o.trips })}` : ''}</span>
+                  <span className="aq-fm-mk-quiet">{o.reasons.map((r) => t(`farmMap.buyer.reason.${r}` as Key)).join(', ')}</span>
+                </li>
+              ))}
+              <li className="aq-fm-mk-quiet">{t('farmMap.buyer.transportNote')}</li>
+            </ul>
+          ) : null}
         </>
-      ) : row.status === 'selected' ? (
-        closing ? <DeliveryForm row={row} onDone={() => { setClosing(false); onChanged(); }} /> : (
-          <AqButton onClick={() => setClosing(true)}><PackageCheck size={14} aria-hidden="true" />{t('farmMap.buyer.confirm')}</AqButton>
-        )
+      ) : null}
+      {action}
+      {row.status === 'selected' ? (
+        <>
+          {closing ? <DeliveryForm row={row} onDone={() => { setClosing(false); onChanged(); }} /> : (
+            <AqButton variant="primary" onClick={() => setClosing(true)}><PackageCheck size={16} aria-hidden="true" />{t('farmMap.buyer.confirm')}</AqButton>
+          )}
+          <CancelSale offerId={row.id} onChanged={onChanged} />
+        </>
       ) : null}
     </div>
   );

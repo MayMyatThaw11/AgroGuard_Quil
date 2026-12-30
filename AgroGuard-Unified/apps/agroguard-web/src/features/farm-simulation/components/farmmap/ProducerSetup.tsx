@@ -16,7 +16,7 @@ import {
   type ProducerDraft,
   type ProducerKind,
 } from '../../lib/farmmap/producers.ts';
-import { activeLocale, useT, type Key } from '../../lib/i18n.ts';
+import { shortMonth, useT, type Key } from '../../lib/i18n.ts';
 import { AqButton } from '../aq/aqPrimitives.tsx';
 import { DetailSection } from './detailParts.tsx';
 
@@ -42,7 +42,6 @@ const KINDS: { kind: ProducerKind; icon: typeof User }[] = [
   { kind: 'group', icon: Users },
 ];
 const produceKey = (p: Produce) => `farmMap.produce.${p}` as Key;
-const monthName = (m: number) => new Date(2026, m - 1, 1).toLocaleDateString(activeLocale(), { month: 'short' });
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export const ProducerSetup: React.FC<Props> = ({ assisted, point, by, onFinish, onQueue, onJoined, onCancel }) => {
@@ -183,7 +182,7 @@ export const ProducerSetup: React.FC<Props> = ({ assisted, point, by, onFinish, 
                   <button key={p} type="button" aria-pressed={!!crop} className={`${crop ? 'is-on' : ''} ${active === p ? 'is-active' : ''}`} onClick={() => (crop ? setActive(p) : toggle(p))}>
                     <CropArt crop={p} />
                     {t(produceKey(p))}
-                    {crop?.harvest_month ? <small>{monthName(crop.harvest_month)}</small> : null}
+                    {crop?.harvest_month ? <small>{shortMonth(crop.harvest_month)}</small> : null}
                   </button>
                 );
               })}
@@ -193,7 +192,7 @@ export const ProducerSetup: React.FC<Props> = ({ assisted, point, by, onFinish, 
                 <p className="aq-fm-mk-subhead">{t('farmMap.producer.harvestMonth', { crop: t(produceKey(active)) })}</p>
                 <div className="aq-fm-pr-months">
                   {MONTHS.map((m) => (
-                    <button key={m} type="button" aria-pressed={draft.crops.find((c) => c.produce === active)?.harvest_month === m} onClick={() => setMonth(m)}>{monthName(m)}</button>
+                    <button key={m} type="button" aria-pressed={draft.crops.find((c) => c.produce === active)?.harvest_month === m} onClick={() => setMonth(m)}>{shortMonth(m)}</button>
                   ))}
                 </div>
                 <AqButton variant="ghost" onClick={() => toggle(active)}>{t('farmMap.producer.dropCrop')}</AqButton>

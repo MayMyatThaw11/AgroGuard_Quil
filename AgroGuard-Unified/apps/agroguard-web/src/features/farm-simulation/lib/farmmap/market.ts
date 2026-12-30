@@ -54,6 +54,7 @@ export interface Preorder {
   qty_kg: number;
   needed_by: string;
   town: string;
+  form?: 'paddy' | 'milled' | null;
   price_offer_mmk_kg: number | null;
   km?: number;
   demo?: boolean;
@@ -99,6 +100,8 @@ export interface Listing {
   check?: { expected_kg: number } | null;
   producer_id?: string | null;
   shared?: boolean;
+  left_kg?: number;
+  consent?: { radius_km: number | null; expires_at: string } | null;
 }
 
 const CROP_PRODUCE: Record<CropId, Produce[]> = {
@@ -161,7 +164,7 @@ export function listingSource(
   return { producer_id: id, lat, lon, town, qty_kg: kg };
 }
 
-export const postListing = (body: { produce: Produce; qty_kg: number; ready_on: string; town: string; lat: number; lon: number; area_ha?: number; producer_id?: string; ask_mmk_kg?: number; visible_to_buyers?: boolean }) =>
+export const postListing = (body: { produce: Produce; qty_kg: number; ready_on: string; town: string; lat: number; lon: number; area_ha?: number; producer_id?: string; ask_mmk_kg?: number }) =>
   request<Listing>(`${BASE}/listings`, json(body));
 export const applyToPreorder = (preorderId: string, listingId: string, qtyKg: number) =>
   request<Offer>(`${BASE}/preorders/${encodeURIComponent(preorderId)}/offers`, json({ listing_id: listingId, qty_kg: qtyKg }));
@@ -228,6 +231,9 @@ export interface Candidate {
 
 export const sortByLanded = <T extends { landed_low: number | null; km: number }>(rows: readonly T[]): T[] =>
   [...rows].sort((a, b) => (a.landed_low ?? Infinity) - (b.landed_low ?? Infinity) || a.km - b.km);
+
+export const goodsPrice = (row: Pick<Candidate, 'landed_low' | 'transport'>): number | null =>
+  row.landed_low === null || !row.transport.length ? null : row.landed_low - row.transport[0].low_per_kg;
 
 export const confirmDelivery = (offerId: string, body: { received_kg: number; rejected_kg: number; reason?: string }) =>
   request<Candidate>(`${BASE}/offers/${encodeURIComponent(offerId)}/delivery`, json(body));

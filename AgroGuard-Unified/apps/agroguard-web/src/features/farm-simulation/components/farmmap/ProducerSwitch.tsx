@@ -8,7 +8,7 @@ import {
   type ActivityEntry,
   type Producer,
 } from '../../lib/farmmap/producers.ts';
-import { useT, type Key } from '../../lib/i18n.ts';
+import { shortDate, useLang, useT, type Key } from '../../lib/i18n.ts';
 import { AqButton } from '../aq/aqPrimitives.tsx';
 import { DetailSection } from './detailParts.tsx';
 
@@ -21,7 +21,7 @@ interface Props {
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
-const when = (iso?: string) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '');
+const when = (iso?: string) => (iso ? shortDate(new Date(iso)) : '');
 
 export const ClaimForm: React.FC<{ onClaimed: (p: Producer) => void }> = ({ onClaimed }) => {
   const t = useT();
@@ -51,6 +51,8 @@ export const ProducerSwitch: React.FC<Props> = ({ producers, activeId, onPick, o
   const [asking, setAsking] = useState<Producer | null>(null);
   const [pin, setPin] = useState('');
   const [log, setLog] = useState<ActivityEntry[] | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const my = useLang() === 'my';
   const [error, setError] = useState('');
   const active = producers.find((p) => p.id === activeId) ?? null;
 
@@ -81,7 +83,7 @@ export const ProducerSwitch: React.FC<Props> = ({ producers, activeId, onPick, o
   const removeCoop = () => {
     if (!active) return;
     setError('');
-    revokeManager(active.id).then(onChanged, (e) => setError(message(e)));
+    revokeManager(active.id).then(() => { setRemoving(false); onChanged(); }, (e) => setError(message(e)));
   };
 
   if (!active && !producers.length) {
@@ -116,7 +118,16 @@ export const ProducerSwitch: React.FC<Props> = ({ producers, activeId, onPick, o
           ) : null}
           <AqButton onClick={onSetup}><UserPlus size={14} aria-hidden="true" />{t('farmMap.producer.setup')}</AqButton>
           {active ? <AqButton variant="ghost" onClick={showLog}>{t('farmMap.producer.activity')}</AqButton> : null}
-          {active && active.owner !== null && active.manager !== null && !active.manager_revoked ? <AqButton variant="ghost" onClick={removeCoop}>{t('farmMap.producer.removeCoop')}</AqButton> : null}
+          {active && active.owner !== null && active.manager !== null && !active.manager_revoked ? <AqButton variant="ghost" aria-expanded={removing} onClick={() => setRemoving(!removing)}>{t('farmMap.producer.removeCoop')}</AqButton> : null}
+          {removing ? (
+            <div role="alert">
+              <p>{my ? 'သမဝါယမသည် သင့်အတွက် ရောင်းခွင့် မရှိတော့ပါ။ ဤနေရာတွင် ပြန်ထည့်၍ မရပါ။ ဤဖုန်း ပျောက်လျှင် သို့မဟုတ် ထွက်လိုက်လျှင် သမဝါယမက ကူညီ၍ မရတော့ပါ။' : 'The cooperative can no longer sell for you. You cannot add it back here. If you lose this phone or sign out, the cooperative cannot help you sell again.'}</p>
+              <div className="aq-fm-mk-offer-actions">
+                <AqButton variant="primary" onClick={() => setRemoving(false)}>{my ? 'ဆက်ထားမည်' : 'Keep the cooperative'}</AqButton>
+                <AqButton variant="danger" onClick={removeCoop}>{my ? 'ဖယ်ရှားမည်' : 'Remove'}</AqButton>
+              </div>
+            </div>
+          ) : null}
           {active && active.owner === null ? <ClaimForm onClaimed={() => onChanged()} /> : null}
         </div>
       ) : null}

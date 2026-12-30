@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { activeLocale, useLang, useT, type Key } from '../../lib/i18n.ts';
+import { activeLocale, shortDate, useLang, useT, type Key } from '../../lib/i18n.ts';
 import type { Listing } from '../../lib/farmmap/market.ts';
 import { AqButton } from '../aq/aqPrimitives.tsx';
 import { DetailSection } from './detailParts.tsx';
 import { setConsent } from './tradeApi.ts';
-import { breakEven, netResult, type SaleOption } from './tradeMath.ts';
+import { breakEven, leftKg, netResult, type SaleOption } from './tradeMath.ts';
+import { MoreRows } from './uxParts.tsx';
 
 type Draft = { kg: string; price: string; transport: string; other: string };
 const OPTIONS = [
@@ -30,29 +31,14 @@ const MISSING: Record<string, [string, string]> = {
 };
 const number = (raw: string) => (raw === '' ? null : Number(raw));
 const money = (n: number) => `${n.toLocaleString(activeLocale())} MMK`;
+const day = (iso: string) => shortDate(new Date(iso.length === 10 ? `${iso}T00:00:00` : iso));
 const optionOf = (d: Draft): SaleOption => ({ acceptedKg: number(d.kg), price: number(d.price), costs: { transport: number(d.transport), other: number(d.other) } });
 
-export const FallbackOptions: React.FC<{ listingId: string | null; shown: Listing[]; onShared: () => void }> = ({ listingId, shown, onShared }) => {
-  const t = useT();
+export const FallbackOptions: React.FC = () => {
   const my = useLang() === 'my';
   const [cost, setCost] = useState('');
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
-  const [radius, setRadius] = useState<number>(RADII[1]);
-  const [agreed, setAgreed] = useState(false);
-  const [state, setState] = useState<{ busy: boolean; text: string; error: boolean }>({ busy: false, text: '', error: false });
   const spent = number(cost);
-
-  const share = async (id: string, next: boolean) => {
-    setState({ busy: true, text: '', error: false });
-    try {
-      await setConsent(id, next ? { share: true, radius_km: radius, days: DAYS } : { share: false });
-      setState({ busy: false, error: false, text: next ? (my ? `${radius} km အတွင်းမှ ရှာသော ဝယ်သူများကို ${DAYS} ရက် ပြပါမည်။` : `Shown for ${DAYS} days to buyers who search from within ${radius} km.`) : (my ? 'ဝယ်သူများကို မပြတော့ပါ။' : 'No longer shown to buyers.') });
-      setAgreed(false);
-      onShared();
-    } catch (e) {
-      setState({ busy: false, error: true, text: e instanceof Error ? e.message : String(e) });
-    }
-  };
 
   return (
     <DetailSection>
@@ -83,33 +69,75 @@ export const FallbackOptions: React.FC<{ listingId: string | null; shown: Listin
           );
         })}
       </details>
-      {listingId ? (
-        <details className="aq-fm-group">
-          <summary>{my ? 'ဝယ်သူပိုမိုရှာရန် ခွင့်ပြုချက်' : 'Let more buyers see this lot'}</summary>
-          <label className="aq-fm-pr-field"><span>{my ? 'အကွာအဝေး' : 'How far'}</span>
-            <select className="aq-fm-select" value={radius} onChange={(e) => { setRadius(Number(e.target.value)); setAgreed(false); }}>{RADII.map((km) => <option key={km} value={km}>{km} km</option>)}</select>
-          </label>
-          <label className="aq-fm-ss-check"><input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /> {my ? 'သီးနှံ၊ ပမာဏ၊ မြို့နှင့် ဈေးကို ဝယ်သူများ မြင်ရန် သဘောတူသည်' : 'I agree that buyers can see the crop, kg, town and price'}</label>
-          <p className="aq-fm-mk-quiet">{my ? 'ဝယ်သူ ရေးထည့်သော နေရာကို သုံးသည်။ နေရာမှန် မမှန် စစ်မထားပါ။' : 'Distance uses the place a buyer enters. We do not check that it is true.'}</p>
-          <div className="aq-fm-mk-offer-actions">
-            <AqButton disabled={!agreed || state.busy} onClick={() => void share(listingId, true)}>{my ? 'ဝယ်သူများကို ပြရန်' : 'Show to buyers'}</AqButton>
+    </DetailSection>
+  );
+};
+
+export const SavedHarvests: React.FC<{ lots: Listing[]; onChanged: () => void }> = ({ lots, onChanged }) => {
+  const t = useT();
+  const my = useLang() === 'my';
+  const [asking, setAsking] = useState('');
+  const [radius, setRadius] = useState<number>(RADII[1]);
+  const [agreed, setAgreed] = useState(false);
+  const [state, setState] = useState<{ busy: boolean; text: string; error: boolean }>({ busy: false, text: '', error: false });
+  const today = new Date().toISOString().slice(0, 10);
+
+  const share = async (id: string, next: boolean) => {
+    setState({ busy: true, text: '', error: false });
+    try {
+      await setConsent(id, next ? { share: true, radius_km: radius, days: DAYS } : { share: false });
+      setState({ busy: false, error: false, text: next ? (my ? 'ဝယ်သူများ မြင်နိုင်ပါပြီ။' : 'Buyers can see it now.') : (my ? 'ဝယ်သူများကို မပြတော့ပါ။' : 'No longer shown to buyers.') });
+      setAsking('');
+      setAgreed(false);
+      onChanged();
+    } catch (e) {
+      setState({ busy: false, error: true, text: t('farmMap.market.error', { error: e instanceof Error ? e.message : String(e) }) });
+    }
+  };
+  const seenBy = (lot: Listing) => {
+    if (!lot.shared) return my ? 'ဝယ်သူများ မမြင်ရပါ' : 'Hidden from buyers';
+    if (!lot.consent) return my ? 'ဝယ်သူများ မြင်နိုင်သည်' : 'Buyers can see it';
+    const until = day(lot.consent.expires_at);
+    const km = lot.consent.radius_km;
+    if (my) return `${km ? `${km} km အတွင်းမှ ရှာသော ` : ''}ဝယ်သူများ ${until} အထိ မြင်နိုင်သည်`;
+    return `Buyers${km ? ` searching within ${km} km` : ''} can see it until ${until}`;
+  };
+
+  if (!lots.length) return null;
+  return (
+    <DetailSection>
+      <p className="aq-fm-mk-subhead">{my ? 'သင် သိမ်းထားသော သီးနှံ' : 'Your saved harvest'}</p>
+      <MoreRows rows={lots}>{(rows) => rows.map((lot) => {
+        const name = `${t(`farmMap.produce.${lot.produce}` as Key)}, ${leftKg(lot).toLocaleString(activeLocale())} kg`;
+        const early = lot.ready_on > today;
+        return (
+          <div key={lot.id} className="aq-fm-group" data-lot={lot.id}>
+            <p><strong>{name}</strong></p>
+            <p className="aq-fm-mk-quiet">{lot.town}, {my ? `${day(lot.ready_on)} တွင် အဆင်သင့်` : `ready ${day(lot.ready_on)}`}</p>
+            <p>{seenBy(lot)}</p>
+            {asking === lot.id ? (
+              <>
+                <label className="aq-fm-pr-field"><span>{my ? 'အကွာအဝေး' : 'How far'}</span>
+                  <select className="aq-fm-select" value={radius} onChange={(e) => { setRadius(Number(e.target.value)); setAgreed(false); }}>{RADII.map((km) => <option key={km} value={km}>{km} km</option>)}</select>
+                </label>
+                <label className="aq-fm-ss-check"><input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /> {my ? `သီးနှံ၊ ပမာဏ၊ မြို့နှင့် ဈေးကို ဝယ်သူများ ${DAYS} ရက် မြင်ရန် သဘောတူသည်` : `I agree that buyers can see the crop, kg, town and price for ${DAYS} days`}</label>
+                <p className="aq-fm-mk-quiet">{my ? 'ဝယ်သူ ရေးထည့်သော နေရာကို သုံးသည်။ နေရာမှန် မမှန် စစ်မထားပါ။' : 'Distance uses the place a buyer enters. We do not check that it is true.'}</p>
+              </>
+            ) : null}
+            {!lot.shared && early ? <p className="aq-fm-mk-quiet">{my ? 'ရိတ်ပြီးမှ ဝယ်သူများကို ပြနိုင်သည်။' : 'You can show it to buyers once it is harvested.'}</p> : null}
+            <div className="aq-fm-mk-offer-actions">
+              {lot.shared ? <AqButton variant="ghost" disabled={state.busy} aria-label={my ? `မပြတော့ရန် ${name}` : `Stop showing ${name}`} onClick={() => void share(lot.id, false)}>{my ? 'မပြတော့ရန်' : 'Stop showing'}</AqButton> : null}
+              {!lot.shared && !early && asking !== lot.id ? <AqButton onClick={() => { setAsking(lot.id); setAgreed(false); }}>{my ? 'ဝယ်သူများကို ပြရန်…' : 'Show to buyers…'}</AqButton> : null}
+              {asking === lot.id ? (
+                <>
+                  <AqButton variant="primary" disabled={!agreed || state.busy} onClick={() => void share(lot.id, true)}>{my ? 'ဝယ်သူများကို ပြရန်' : 'Show to buyers'}</AqButton>
+                  <AqButton variant="ghost" onClick={() => setAsking('')}>{my ? 'မလုပ်တော့ပါ' : 'Cancel'}</AqButton>
+                </>
+              ) : null}
+            </div>
           </div>
-        </details>
-      ) : null}
-      {shown.length ? (
-        <>
-          <p className="aq-fm-mk-subhead">{my ? 'ဝယ်သူများ ယခု မြင်နိုင်သော ကုန်သည်များ' : 'Lots buyers can see now'}</p>
-          {shown.map((lot) => {
-            const name = `${t(`farmMap.produce.${lot.produce}` as Key)}, ${lot.qty_kg.toLocaleString(activeLocale())} kg, ${lot.town}`;
-            return (
-              <div key={lot.id} className="aq-fm-mk-offer-actions">
-                <span>{name}</span>
-                <AqButton variant="ghost" disabled={state.busy} aria-label={my ? `မပြတော့ရန် ${name}` : `Stop showing ${name}`} onClick={() => void share(lot.id, false)}>{my ? 'မပြတော့ရန်' : 'Stop showing'}</AqButton>
-              </div>
-            );
-          })}
-        </>
-      ) : null}
+        );
+      })}</MoreRows>
       {state.text ? <p className={state.error ? 'aq-fm-mk-error' : 'aq-fm-mk-flash'} role={state.error ? 'alert' : 'status'}>{state.text}</p> : null}
     </DetailSection>
   );

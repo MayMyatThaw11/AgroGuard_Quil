@@ -23,6 +23,15 @@ async function shot(page, name) {
   await capture(page, name);
 }
 
+async function widths(page, name) {
+  const size = page.viewportSize();
+  for (const [width, height] of [[320, 640], [768, 1024], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await shot(page, `${name}-${width}`);
+  }
+  await page.setViewportSize(size);
+}
+
 try {
   const buyerApi = (await browser.newContext({ extraHTTPHeaders: { 'X-AgriQuill-Write-Token': 'fixture-buyer' } })).request;
   const needed = new Date(Date.now() + 21 * 86400000).toISOString().slice(0, 10);
@@ -35,12 +44,12 @@ try {
 
   const seller = await open();
   await seller.getByText('Sell with a farmer card').click();
-  await seller.getByLabel('Profile number').fill('pro-000000000000');
-  await seller.getByLabel('Code', { exact: true }).fill('AAAAAA');
+  await seller.getByLabel('Card number').fill('pro-000000000000');
+  await seller.getByLabel('Card code').fill('AAAAAA');
   await seller.getByLabel('Choose a 4-digit PIN').fill('2468');
   await seller.locator('.si-seller').scrollIntoViewIfNeeded();
   await shot(seller, 'seller-card');
-  await seller.getByRole('button', { name: 'Take control of a profile' }).click();
+  await seller.getByRole('button', { name: 'Use my farmer card' }).click();
   await seller.getByRole('heading', { name: 'Sell your harvest' }).waitFor();
   await seller.getByText('Synthetic card holder, Pathein').waitFor();
   assert.equal(await seller.getByText('Example', { exact: false }).count(), 0);
@@ -48,12 +57,33 @@ try {
   await seller.getByLabel('Paddy or milled rice').selectOption('paddy');
   await seller.getByRole('button', { name: '5 t', exact: true }).click();
   await seller.getByRole('button', { name: 'Today', exact: true }).click();
-  await seller.locator('.aq-fm-mk-form details summary').click();
-  await seller.locator('.aq-fm-mk-form details input[type=checkbox]').check();
   await shot(seller, 'seller-listing');
   const saved = seller.waitForResponse(r => r.url().endsWith('/market/listings') && r.request().method() === 'POST');
   await seller.getByRole('button', { name: 'Save harvest' }).click();
   assert.equal((await saved).status(), 201);
+  await seller.getByText('Harvest saved.', { exact: true }).waitFor();
+  await seller.getByText('Hidden from buyers').waitFor();
+  await seller.getByText('Your saved harvest').scrollIntoViewIfNeeded();
+  await shot(seller, 'seller-hidden');
+  const lotId = await seller.locator('[data-lot]').getAttribute('data-lot');
+  const seen = async () => {
+    const found = await buyerApi.get(market + '/supply?produce=rice&form=paddy&lat=16.78&lon=94.73&radius_km=100');
+    assert.equal(found.status(), 200, await found.text());
+    return (await found.text()).includes(lotId);
+  };
+  assert.equal(await seen(), false, 'a saved harvest stays hidden until the farmer shows it');
+  await seller.getByRole('button', { name: 'Show to buyers…' }).click();
+  assert(await seller.getByRole('button', { name: 'Show to buyers', exact: true }).isDisabled());
+  await seller.getByLabel('How far').selectOption('25');
+  await seller.getByLabel(/I agree that buyers can see/).check();
+  await shot(seller, 'seller-share');
+  await seller.getByRole('button', { name: 'Show to buyers', exact: true }).click();
+  await seller.getByText(/^Buyers searching within 25 km can see it until/).waitFor();
+  assert.equal(await seen(), true, 'a shown harvest is found by a buyer inside the distance');
+  await seller.reload();
+  await seller.getByText(/^Buyers searching within 25 km can see it until/).waitFor();
+  await shot(seller, 'seller-shared');
+  await seller.getByText('Orders from buyers who are not verified yet count as half.').first().waitFor();
   const offer = seller.getByRole('button', { name: 'Offer my harvest' });
   if (!(await offer.count())) await seller.getByRole('tab').first().click();
   await offer.first().click();
@@ -63,13 +93,46 @@ try {
   await buyer.locator('#si-name').fill('Bao');
   await buyer.locator('#si-code').fill('fixture-buyer');
   await buyer.locator('.si-submit').click();
+  await buyer.locator('select[name=division]').waitFor();
+  await shot(buyer, 'buyer-location');
+  await buyer.locator('select[name=division]').selectOption('ayeyarwady');
+  await buyer.locator('select[name=township]').selectOption('ayy-pathein');
+  await buyer.getByRole('button', { name: /Confirm location/ }).click();
+  const search = buyer.locator('.aq-fm-mk-form');
+  await search.locator('select').first().selectOption('rice');
+  await search.getByLabel('Paddy or milled rice').selectOption('paddy');
+  await shot(buyer, 'buyer-search');
+  await search.getByRole('button').last().click();
+  await buyer.locator('.aq-fm-supply-row').first().waitFor();
+  await buyer.locator('.aq-fm-supply-row').first().scrollIntoViewIfNeeded();
+  await shot(buyer, 'buyer-found');
+  await buyer.locator('.aq-proc > header select').selectOption('my');
+  await shot(buyer, 'buyer-found-my');
+  await widths(buyer, 'buyer-found-my');
+  await buyer.locator('.aq-proc > header select').selectOption('en');
+  await buyer.getByRole('button', { name: 'Change location' }).click();
   const openOrder = async () => {
     await buyer.getByRole('tab', { name: 'My orders' }).click();
     await buyer.locator('.aq-fm-mk-order-head').first().click();
     await buyer.locator('.aq-fm-mk-candidate').first().waitFor();
   };
   await openOrder();
+  await buyer.getByText('If you select this farm, you agree to pay 5,000,000 MMK for 5,000 kg, plus transport. You pay the farmer only for the kg you accept.').waitFor();
+  await buyer.getByText(/MMK per kg with transport$/).waitFor();
+  await shot(buyer, 'buyer-offer');
+  const language = buyer.locator('.aq-proc > header select');
+  await language.selectOption('my');
+  await buyer.locator('.aq-fm-mk-candidate').getByText(/ပိဿာ/).first().waitFor();
+  await buyer.locator('.aq-fm-mk-candidate').first().scrollIntoViewIfNeeded();
+  await shot(buyer, 'buyer-offer-my');
+  await widths(buyer, 'buyer-offer-my');
+  await language.selectOption('en');
   await buyer.getByRole('button', { name: 'Select' }).first().click();
+  await buyer.getByText('Waiting for delivery').waitFor();
+  await buyer.getByText('Cancel this sale').click();
+  assert(await buyer.getByRole('button', { name: 'Cancel sale' }).isDisabled(), 'a cancellation needs a reason');
+  await shot(buyer, 'buyer-selected');
+  await buyer.getByText('Cancel this sale').click();
   await buyer.getByRole('button', { name: 'Confirm delivery' }).click();
   await buyer.getByLabel('Not accepted (kg)').fill('250');
   assert(await buyer.getByRole('button', { name: 'Save delivery' }).isDisabled());
@@ -93,6 +156,7 @@ try {
   };
   await pay();
   await pay();
+  assert.equal(await seller.getByRole('button', { name: 'Mark as fully paid' }).count(), 0, 'money is still owed');
   assert.equal(await seller.getByText(/^KBZ-1/).count(), 1);
   await seller.getByLabel('What you checked').fill('Dried again and checked');
   await shot(seller, 'seller-payment');
@@ -103,6 +167,7 @@ try {
   await openOrder();
   await buyer.getByText('Still owed: 1,750,000 MMK').waitFor();
   await shot(buyer, 'buyer-balance');
+  await widths(buyer, 'buyer-balance');
   const rows = await (await buyerApi.get(`${market}/preorders/${orderId}/offers`)).json();
   assert.equal(rows[0].settlement.outstanding_mmk, 1750000);
   assert.equal(rows[0].accepted_kg, 4750);

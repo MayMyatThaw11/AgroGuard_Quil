@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DICTIONARIES, LANGS, translate, type Key } from '../../src/features/farm-simulation/lib/i18n.ts';
+import { DICTIONARIES, LANGS, shortDate, shortMonth, translate, type Key } from '../../src/features/farm-simulation/lib/i18n.ts';
 import { EN } from '../../src/features/farm-simulation/lib/i18n/en.ts';
 
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
@@ -34,4 +34,11 @@ test('Translate fills placeholders and leaves unknown ones visible', () => {
   assert.equal(translate('en', 'net.waiting', { n: 3 }), '3 waiting');
   assert.equal(translate('vi', 'prop.decidedBy', { name: 'U Aung' }), 'U Aung đã quyết định');
   assert.equal(translate('en', 'reh.water'), 'Water to bring in: about {m3} m³.');
+});
+
+test('Burmese dates use Burmese month names because browsers fall back to English', () => {
+  const date = new Date(2026, 11, 30);
+  assert.equal(shortDate(date, 'my-MM'), 'ဒီဇင်ဘာ 30');
+  assert.equal(shortDate(date, 'en-GB'), '30 Dec');
+  assert.equal(shortMonth(1, 'my-MM'), 'ဇန်နဝါရီ');
 });
