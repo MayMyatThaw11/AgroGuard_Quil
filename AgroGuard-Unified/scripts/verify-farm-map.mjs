@@ -7,7 +7,7 @@ const root = join(import.meta.dirname, '..')
 const api = join(root, 'backend', 'agriquill')
 const web = join(root, 'apps', 'agroguard-web')
 const venv = join(api, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
-const python = existsSync(venv) ? venv : 'python'
+const python = process.env.AGRIQUILL_PYTHON || (existsSync(venv) ? venv : 'python')
 
 const steps = [
   ['hook self-test', 'node', ['.claude/hooks/block-dangerous-command.mjs', '--self-test'], root],
