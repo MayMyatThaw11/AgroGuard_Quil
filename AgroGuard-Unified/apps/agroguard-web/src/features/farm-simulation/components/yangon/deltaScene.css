@@ -120,6 +120,8 @@
 [data-phase='sunset'] .aq-land { filter: brightness(0.72) sepia(0.3); }
 [data-phase='night'] .aq-land { filter: brightness(0.5) saturate(0.8); }
 .aq-palm { transform-box: fill-box; transform-origin: 50% 100%; }
+.aq-rower { transform-box: fill-box; transform-origin: 50% 100%; }
+.aq-oar { transform-box: fill-box; transform-origin: 0 0; }
 .aq-delta-signal { fill: var(--yangon-signal-ok); }
 .aq-delta-wave { stroke: var(--yangon-signal-ok); }
 .aq-delta[data-alert='true'] .aq-delta-signal { fill: var(--yangon-signal-alert); }
@@ -132,6 +134,8 @@
   .aq-cloud { animation: aq-drift linear infinite; }
   .aq-palm { animation: aq-sway 3.6s ease-in-out infinite alternate; }
   .aq-boat { animation: aq-bob 3.2s ease-in-out infinite alternate; }
+  .aq-rower { animation: aq-lean var(--stroke, 1.8s) ease-in-out infinite alternate; }
+  .aq-oar { animation: aq-row var(--stroke, 1.8s) ease-in-out infinite alternate; }
   .aq-birds { animation: aq-glide 14s ease-in-out infinite alternate; }
   .aq-fog { animation: aq-roll 24s ease-in-out infinite alternate; }
   .aq-fog.is-back { animation-direction: alternate-reverse; }
@@ -143,6 +147,8 @@
 @keyframes aq-drift { from { transform: translateX(-35%); } to { transform: translateX(105%); } }
 @keyframes aq-sway { from { transform: rotate(calc(var(--sway) * -0.4)); } to { transform: rotate(var(--sway)); } }
 @keyframes aq-bob { from { transform: translateY(-1px) rotate(-0.8deg); } to { transform: translateY(1.5px) rotate(0.8deg); } }
+@keyframes aq-lean { from { transform: rotate(-5deg); } to { transform: rotate(6deg); } }
+@keyframes aq-row { from { transform: rotate(26deg); } to { transform: rotate(-24deg); } }
 @keyframes aq-glide { from { transform: translate(-14px, 3px); } to { transform: translate(14px, -3px); } }
 @keyframes aq-roll { from { transform: translateX(-8%); } to { transform: translateX(8%); } }
 @keyframes aq-fall { to { transform: translateY(var(--fall, 64px)); } }

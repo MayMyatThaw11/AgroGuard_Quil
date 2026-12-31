@@ -16,7 +16,7 @@ The project owner asked for these spirals to be built together, before Spiral 1 
 
 - Rows ending in C need the full set of screens, languages and conditions. Rows ending in D need a second person to repeat the work. No C or D row passes here.
 - A name such as `settlement` is the file `test_agriquill_settlement.py` in the backend tests or `settlement.test.ts` in the web tests. "Browser" is a `.smoke.mjs` file run in Chrome against a temporary server.
-- The 25 new operations are covered in the [role register](role-checks.csv). The [role scope results](evidence/role-scope.csv) list 183 operations for five sessions. Four newer operations, AUTH-184 to AUTH-187, have refusal checks only and stay in progress.
+- The 25 new operations are covered in the [role register](role-checks.csv). The [role scope results](evidence/role-scope.csv) list 183 operations for five sessions. Five newer operations, AUTH-184 to AUTH-188, have refusal checks only and stay in progress.
 
 Eleven rows moved to Pass on 1 January 2027. Their named tests were written on 30 and 31 December and were run again before the change.
 

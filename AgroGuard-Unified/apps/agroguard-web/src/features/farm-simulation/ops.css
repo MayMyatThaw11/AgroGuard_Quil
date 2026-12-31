@@ -180,10 +180,11 @@
 .field-header .ops-input { height: 44px; }
 .field-header .aq-delta { inset-block: auto 0; height: 72px; }
 .field-home .ops-eyebrow { font-size: 1rem; }
-.field-home .ops-task { padding: 16px; }
+.field-home .ops-task { padding: 16px; border-width: 2px; border-radius: 24px; }
 .field-home .ops-task h4 { font-size: 1.0625rem; }
 .field-home .ops-task p { font-size: 0.9375rem; }
-.field-home .ops-btn { min-height: 44px; font-size: 0.9375rem; }
+.field-home .ops-btn { min-height: 48px; border-radius: 16px; font-size: 0.9375rem; }
+.field-home .ops-input { border-radius: 16px; }
 .field-home .ops-btn.is-primary:enabled { background: var(--yangon-water); color: var(--yangon-white); }
 .field-home .ops-btn.is-primary:enabled:hover { background: color-mix(in oklab, var(--yangon-water), var(--yangon-ink) 25%); }
 .field-home .field-step .field-step-title { font-size: 1.25rem; font-weight: 700; color: var(--ops-ink); }

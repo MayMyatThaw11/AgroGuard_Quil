@@ -609,6 +609,9 @@ AUTH-186-S,PUT /api/v1/agriquill/contracts/{farm_id}/flood-ready,S,401,401,code|
 AUTH-187-F,GET /api/v1/agriquill/admin/floods,F,403,403,code|detail|message|request_id|status|timestamp,True,True
 AUTH-187-B,GET /api/v1/agriquill/admin/floods,B,403,403,code|detail|message|request_id|status|timestamp,True,True
 AUTH-187-S,GET /api/v1/agriquill/admin/floods,S,401,401,code|detail|message|request_id|status|timestamp,True,True
+AUTH-188-F,GET /api/v1/agriquill/contracts/{farm_id}/weather,F,403,403,code|detail|message|request_id|status|timestamp,True,True
+AUTH-188-B,GET /api/v1/agriquill/contracts/{farm_id}/weather,B,403,403,code|detail|message|request_id|status|timestamp,True,True
+AUTH-188-S,GET /api/v1/agriquill/contracts/{farm_id}/weather,S,401,401,code|detail|message|request_id|status|timestamp,True,True
 AUTH-001-R,GET /api/v1/agriquill/health,R,200,200,status,True,True
 AUTH-001-R,GET /api/v1/agriquill/health,switch,200,200,status,True,True
 AUTH-002-R,GET /api/v1/agriquill/auth/me,R,200,200,account|assignment_revision|farms|name|roles|sign_in_required|workspace,True,True
@@ -983,3 +986,5 @@ AUTH-186-R,PUT /api/v1/agriquill/contracts/{farm_id}/flood-ready,R,403,403,code|
 AUTH-186-R,PUT /api/v1/agriquill/contracts/{farm_id}/flood-ready,switch,403,403,code|detail|message|request_id|status|timestamp,True,True
 AUTH-187-R,GET /api/v1/agriquill/admin/floods,R,403,403,code|detail|message|request_id|status|timestamp,True,True
 AUTH-187-R,GET /api/v1/agriquill/admin/floods,switch,403,403,code|detail|message|request_id|status|timestamp,True,True
+AUTH-188-R,GET /api/v1/agriquill/contracts/{farm_id}/weather,R,403,403,code|detail|message|request_id|status|timestamp,True,True
+AUTH-188-R,GET /api/v1/agriquill/contracts/{farm_id}/weather,switch,403,403,code|detail|message|request_id|status|timestamp,True,True

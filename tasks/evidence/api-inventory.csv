@@ -186,3 +186,4 @@
 "GET","/api/v1/agriquill/rivers/myanmar","Reference publisher","Regional reference","403","403","Unresolved","401","403","403","guard-checks.csv"
 "PUT","/api/v1/agriquill/contracts/{farm_id}/flood-ready","Farm","Farm change","403","403","403","401","403","403","guard-checks.csv"
 "GET","/api/v1/agriquill/admin/floods","Service","IT oversight","403","403","Unresolved","401","403","403","guard-checks.csv"
+"GET","/api/v1/agriquill/contracts/{farm_id}/weather","Farm","Farm context","403","403","Unresolved","401","403","403","guard-checks.csv"

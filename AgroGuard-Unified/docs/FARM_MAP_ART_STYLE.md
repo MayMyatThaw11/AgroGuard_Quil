@@ -9,6 +9,7 @@ One small painted scene from Myanmar, doing one useful job, on a quiet screen.
 - **Burmese:** draw from the delta: river, long boat, rower in a hat, stilt house, toddy palm, pagoda, rice fields and the acheik wave pattern. Use flat shapes and the existing colours. Only the opening map's drawings have a thin ink outline. The sky is the only gradient. Do not add gloss, 3D effects or emoji.
 - **Minimal:** each card has one picture, one headline and one main action. If a line of text repeats what the picture shows, remove it.
 - **Low profile:** art is a slim strip. It never pushes the day's work off a phone screen. Everything around it stays white, plain and still.
+- **Round and friendly:** cards have 24 px corners and a 2 px border, pictures 18 px, buttons 16 px. Use solid bright colour and one clear action per card. Take that clarity from apps like Duolingo, never their branding or characters.
 - **Useful:** the picture carries real information, or it sets the place at the top of a screen. In the flood card the water height is the forecast. In the header the sky follows Yangon's weather.
 
 ## Where it is already used
@@ -33,7 +34,7 @@ Reuse `Palm`, `Pagoda`, `StiltHouse` and `Rower` from `DeltaScene.tsx` before dr
 5. **Colour is never the only signal.** Put the words "Watch" and "Flood" beside the lines.
 6. **Red and amber mean danger and caution.** Use them on a border, a line or one short phrase, never to fill a whole card.
 7. **Each role keeps its accent:** farmer green, buyer blue, IT graphite. On the farmer's phone, buttons and ticks use the river blue (`--yangon-water`), so they match the flood card. The owner chose this on 1 January 2027. The art is shared.
-8. **Movement answers a touch or shows live weather.** Respect `prefers-reduced-motion`.
+8. **Movement answers a touch or shows live weather.** Live rain, cloud and wind belong to Today only. On any other day the river gets a light breeze and no rain, because nobody measured that day yet. `lib/riverMotion.ts` holds this rule. Respect `prefers-reduced-motion`.
 9. **Burmese needs room.** Allow a line height of about 1.65 in headings and let text wrap. Do not use strike-through, capitals or letter spacing.
 10. **Every control in a picture works by keyboard** and reads its value aloud. Controls are at least 44 px tall.
 

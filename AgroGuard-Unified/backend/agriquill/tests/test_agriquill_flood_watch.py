@@ -113,3 +113,18 @@ def test_only_the_declared_fields_leave_the_server(monkeypatch) -> None:
     [row] = board()["farms"]
     assert set(row) == {"farm_id", "level", "flood_date", "parcels", "missing", "ready"}
     assert set(tick("drains").json()) == {"farm_id", "done", "by", "at"}
+
+
+def test_a_farmer_reads_live_weather_at_their_own_farm_only(monkeypatch) -> None:
+    asked = []
+    monkeypatch.setattr(
+        "agriquill.api.main.fetch_current",
+        lambda lat, lon: asked.append((lat, lon)) or {"current": {"wind_speed_10m": 6.0}},
+    )
+    url = f"{BASE}/contracts/{A}/weather"
+    reply = client.get(url, headers=ANN)
+    assert reply.status_code == 200 and reply.json()["current"]["wind_speed_10m"] == 6.0
+    assert asked == [(16.7, 95.6)]
+    assert client.get(f"{BASE}/contracts/{B}/weather", headers=ANN).status_code == 403
+    assert client.get(url, headers=BEN).status_code == 403
+    assert asked == [(16.7, 95.6)]

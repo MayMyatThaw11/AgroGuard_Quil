@@ -94,4 +94,5 @@ These are additions. A client that ignores them keeps working, except where note
 - `GET /contracts/{farm_id}/risk` now also returns `ready`, the same record or null. A record older than 30 days is not returned.
 - `GET /api/v1/agriquill/admin/floods` is for IT only. `farms` lists each farm with a watch or high warning and its `ready` record. `unknown` lists farms without an outlook. It waits at most 12 seconds, so a slow forecast puts a farm in `unknown` until the next request.
 - Each change is written to the ledger as `flood_ready`. No migration.
+- `GET /api/v1/agriquill/contracts/{farm_id}/weather` returns the live weather at the farm, in the same form as `/weather/now`. A farmer can read it for their own farm only.
 - Harvest, payment and inspection dates are now refused only when they are in the future everywhere the app is used. Before, the server refused today's date in Myanmar between midnight and 06:30.

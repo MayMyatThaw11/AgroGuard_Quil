@@ -2225,6 +2225,16 @@ async def contracts_risk(farm_id: str, caller: Caller | None = _READER) -> dict[
     return {**risk, "ready": await asyncio.to_thread(floods.ready, farm_id)}
 
 
+@router.get("/contracts/{farm_id}/weather")
+def contracts_weather(farm_id: str, caller: Caller | None = _READER) -> dict[str, Any]:
+    _see(caller, farm_id)
+    loaded = live.load(farm_id)
+    location = ((loaded[1]["contract"] if loaded else None) or {}).get("farm", {}).get("location")
+    if not location:
+        raise HTTPException(404, "this farm has no location")
+    return fetch_current(*location)
+
+
 class FloodReady(BaseModel):
     done: list[Literal[floods.STEPS]] = Field(max_length=10)
 
@@ -2877,6 +2887,7 @@ def _workspace_access(request: Request, caller: Caller | None = _READER) -> None
             contracts_watch,
             contracts_risk,
             contracts_flood_ready,
+            contracts_weather,
             contracts_add_herd,
             followups_list,
             followups_report,

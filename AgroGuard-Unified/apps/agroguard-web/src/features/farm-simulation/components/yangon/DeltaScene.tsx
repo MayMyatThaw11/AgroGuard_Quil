@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { cloudCount } from '../../lib/farmview/weatherFx.ts';
+import { cloudCount, type Fx } from '../../lib/farmview/weatherFx.ts';
 import { useYangonSky, type YangonNow } from './useYangon.ts';
 import './deltaScene.css';
 
@@ -52,10 +52,12 @@ export function Rower({ x, y, size }: Place) {
     <g transform={at(x, y, size)}>
       <g className="aq-boat">
         <path d="M-40 -5q40 14 80 0l-9 10h-62z" fill="var(--yangon-boat)" />
-        <path d="M20 -1v-19" stroke="var(--yangon-rower-shirt)" strokeWidth="7" strokeLinecap="round" />
-        <path d="M24 -17l12 22" stroke="var(--yangon-oar)" strokeWidth="2.4" strokeLinecap="round" />
-        <circle cx="20" cy="-27" r="4.4" fill="var(--yangon-rower-skin)" />
-        <path d="M8 -27l12 -9 12 9z" fill="var(--yangon-rower-hat)" />
+        <g className="aq-rower">
+          <path d="M20 -1v-19" stroke="var(--yangon-rower-shirt)" strokeWidth="7" strokeLinecap="round" />
+          <circle cx="20" cy="-27" r="4.4" fill="var(--yangon-rower-skin)" />
+          <path d="M8 -27l12 -9 12 9z" fill="var(--yangon-rower-hat)" />
+        </g>
+        <path className="aq-oar" d="M24 -17l12 22" stroke="var(--yangon-oar)" strokeWidth="2.4" strokeLinecap="round" />
         <path d="M-18 0q9 -9 18 0" fill="var(--yangon-harvest)" />
       </g>
     </g>
@@ -71,7 +73,10 @@ const CLOUDS = [
 ];
 const STARS = [[62, 14], [70, 38], [88, 10], [94, 42], [56, 44], [44, 8], [30, 34], [14, 52], [50, 26], [76, 56], [98, 24], [6, 12]];
 
-export const Skyline = () => <DeltaScene now={useYangonSky()} />;
+export function Skyline({ fx }: { fx?: Fx | null }) {
+  const now = useYangonSky();
+  return <DeltaScene now={fx ? { ...now, fx } : now} />;
+}
 
 export function DeltaScene({ now, alert }: { now: Pick<YangonNow, 'sky' | 'fx'>; alert?: boolean }) {
   const { sky, fx } = now;

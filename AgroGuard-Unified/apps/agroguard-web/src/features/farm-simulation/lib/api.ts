@@ -1375,6 +1375,9 @@ export async function getWeatherNow(lat: number, lon: number): Promise<WeatherNo
   return request<WeatherNowEnvelope>(`/api/v1/agriquill/weather/now?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`, { signal: AbortSignal.timeout(12000) });
 }
 
+export const getFarmWeather = (farmId: string, signal?: AbortSignal) =>
+  request<WeatherNowEnvelope>(`/api/v1/agriquill/contracts/${encodeURIComponent(farmId)}/weather`, { signal });
+
 export interface RiversEnvelope {
   stations: RiverStation[];
   /** How the flood line did against official readings from years it was not set on. */

@@ -1,16 +1,17 @@
 .field-home .field-flood { --tone: var(--ops-line); border-color: var(--tone); }
-.field-home .field-flood:is(.is-watch, .is-high) { border-width: 2px; }
 .field-home .field-flood.is-watch { --tone: var(--ops-amber); }
 .field-home .field-flood.is-high { --tone: var(--ops-red); }
 .field-home .field-flood .field-step-title { font-size: 1.0625rem; font-weight: 700; line-height: 1.65; color: var(--ops-ink); }
 .field-home .field-flood .field-flood-left { margin-top: 4px; font-weight: 600; color: var(--tone); }
 .field-river {
-  display: block;
-  width: 100%;
+  aspect-ratio: 328 / 108;
   margin-top: 12px;
-  border: 1px solid var(--ops-line);
-  border-radius: 10px;
+  overflow: hidden;
+  border-radius: 18px;
+  /* Skips drawing, and with it the loops, while the scene is off screen. */
+  content-visibility: auto;
 }
+.field-river svg { display: block; width: 100%; height: 100%; }
 [data-theme='dark'] .field-river { filter: brightness(0.86); }
 .field-river text {
   font-size: 13px;
@@ -24,12 +25,12 @@
 .field-flood .is-low { --day: var(--yangon-low); --on-day: var(--yangon-white); }
 .field-flood .is-watch { --day: var(--yangon-watch); --on-day: var(--yangon-ink); }
 .field-flood .is-flood { --day: var(--yangon-flood); --on-day: var(--yangon-white); }
-.field-days { position: relative; height: 60px; margin-top: 8px; border-radius: 6px; }
+.field-days { position: relative; height: 60px; margin-top: 8px; border-radius: 14px; }
 .is-low > .field-days { height: 44px; }
 .field-days:has(input:focus-visible) { outline: 3px solid var(--yangon-water); outline-offset: 2px; }
 .field-days > div { display: flex; align-items: flex-end; gap: 2px; height: 100%; padding-top: 14px; }
-.field-days i { position: relative; flex: 1; border-radius: 2px 2px 0 0; background: var(--day); }
-.field-days i[data-on='true'] { z-index: 1; outline: 3px solid var(--ops-ink); border-radius: 3px; }
+.field-days i { position: relative; flex: 1; border-radius: 99px; background: var(--day); }
+.field-days i[data-on='true'] { z-index: 1; outline: 3px solid var(--ops-ink); }
 .field-days i[data-on='true']::before {
   position: absolute;
   inset: -13px auto auto 50%;
@@ -54,7 +55,7 @@
 .field-home .field-flood .field-river-day {
   margin-top: 8px;
   padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: 14px;
   background: var(--day);
   color: var(--on-day);
   font-weight: 600;
@@ -66,6 +67,31 @@
 .field-ready input { flex: none; width: 22px; height: 22px; accent-color: var(--yangon-water); }
 .field-ready span { min-width: 0; overflow-wrap: anywhere; }
 .field-ready input:checked + span { color: var(--ops-ink-3); }
+.field-river .aq-palm, .field-rice { transform-box: fill-box; transform-origin: 50% 100%; }
+.field-boat { transition: transform 700ms cubic-bezier(0.23, 1, 0.32, 1); }
+.field-wave.is-back { translate: 0 -1.5px; }
+.field-cloud { opacity: 0.9; }
+.field-gust { opacity: 0; }
+.field-rain { opacity: 0.6; }
+[data-rain='drizzle'] .field-rain { opacity: 0.35; }
+:is([data-rain='heavy'], [data-rain='storm']) .field-rain { opacity: 0.95; }
+@media (prefers-reduced-motion: no-preference) {
+  .field-wave { animation: field-run var(--wave) linear infinite; }
+  .field-wave.is-back { animation-duration: calc(var(--wave) * 1.7); }
+  .field-rice { animation: aq-sway 2.4s ease-in-out infinite alternate; }
+  .field-cloud { animation: field-drift 16s ease-in-out infinite alternate; }
+  .field-gust { animation: field-gust 4.5s ease-in-out infinite; }
+  .field-rain { animation: aq-fall 0.6s linear infinite; --fall: 32px; }
+  .field-wake { animation: field-wake 450ms ease-out infinite; }
+}
+@keyframes field-run { to { transform: translateX(var(--run)); } }
+@keyframes field-drift { from { transform: translateX(-14px); } to { transform: translateX(18px); } }
+@keyframes field-gust {
+  0% { opacity: 0; transform: translateX(-60px); }
+  35% { opacity: 0.85; }
+  70%, 100% { opacity: 0; transform: translateX(150px); }
+}
+@keyframes field-wake { to { opacity: 0; transform: translateX(-4px); } }
 @media (prefers-reduced-motion: reduce) {
-  .field-water { transition: none; }
+  .field-water, .field-boat { transition: none; }
 }

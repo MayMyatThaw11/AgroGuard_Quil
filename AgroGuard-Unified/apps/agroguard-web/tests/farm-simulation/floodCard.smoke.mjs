@@ -41,6 +41,11 @@ await page.route('**/contracts/farm_a/flood-ready', (route) => {
   ready = { ...route.request().postDataJSON(), by: 'Ann', at: new Date().toISOString() };
   return route.fulfill({ json: ready });
 });
+await page.route('**/contracts/farm_a/weather', (route) => route.fulfill({ json: {
+  provider: 'Synthetic', stale: false, time: '2027-01-01T01:00', missing: [], source: null,
+  current: { weather_code: 95, rain: 12, precipitation: 12, cloud_cover: 100, wind_speed_10m: 12, wind_direction_10m: 90, wind_gusts_10m: 18, is_day: 1, visibility: 9000, temperature_2m: 27, relative_humidity_2m: 95 },
+} }));
+const moving = () => page.locator('.field-river').evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.animationName).length);
 const card = page.locator('.field-flood');
 const show = async (next) => {
   mode = next;
@@ -68,9 +73,33 @@ try {
   assert.equal(await slider.inputValue(), '9');
   await slider.focus();
   assert.match(await card.innerText(), my ? /ကျော်ဖွယ်ရှိသည်/ : /Likely to pass the flood mark/);
+  assert.equal(await card.locator('.field-rain').count(), 0, 'today\'s rain was drawn on another day');
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await card.locator('.field-wake').count(), 1, 'sliding a day did not row the boat');
+  await capture(page, `${surface}-${my ? 'my' : 'en'}-flood-rowing`);
   await page.keyboard.press('Home');
   assert.match(await card.innerText(), my ? /ဖြစ်နိုင်ခြေ နည်းသည်/ : /Unlikely to reach watch mark/);
   await capture(page, `${surface}-${my ? 'my' : 'en'}-flood-today`);
+  assert.match(await card.innerText(), my ? /မိုးကြိုး[\s\S]*12 m\/s/ : /Now: Thunderstorm, wind 12 m\/s · 01:00/);
+  assert.equal(await card.locator('.field-rain').count(), 1);
+  await card.scrollIntoViewIfNeeded();
+  assert(await moving() > 6, 'the scene is still');
+  for (const n of [1, 2, 3]) {
+    await capture(page, `${surface}-${my ? 'my' : 'en'}-flood-storm-${n}`);
+    await page.waitForTimeout(500);
+  }
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+  console.log('frames a second at 6x slower:', await page.evaluate(() => new Promise((done) => {
+    const start = performance.now();
+    let n = 0;
+    const tick = () => (n++, performance.now() - start < 2000 ? requestAnimationFrame(tick) : done(Math.round(n / 2)));
+    requestAnimationFrame(tick);
+  })));
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal(await moving(), 0, 'reduced motion still moves');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await card.getByRole('checkbox').first().check();
   await card.getByText(say('The IT team can see your progress.', 'IT အဖွဲ့က သင့်ပြင်ဆင်မှုကို မြင်ရသည်။')).waitFor();
   await show('high');

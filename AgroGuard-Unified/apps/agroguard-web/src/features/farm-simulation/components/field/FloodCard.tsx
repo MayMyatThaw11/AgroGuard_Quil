@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { getRisk, saveFloodReady, type FarmRisk, type RiverDay } from '../../lib/api.ts';
+import React, { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { getFarmWeather, getRisk, saveFloodReady, type FarmRisk, type RiverDay } from '../../lib/api.ts';
 import { dayText, floodDay, floodNotice, riverDays, stillUseful } from '../../lib/floodNotice.ts';
-import { useLang } from '../../lib/i18n.ts';
+import { effectsFor, toWeatherNow, weatherKey, type Fx } from '../../lib/farmview/weatherFx.ts';
+import { tr, useLang } from '../../lib/i18n.ts';
+import { riverMotion, type RiverMotion } from '../../lib/riverMotion.ts';
 import { FLOOD_OUTLOOK } from '../../lib/session.ts';
 import { Pagoda, Palm, Rower, StiltHouse } from '../yangon/DeltaScene.tsx';
 import './floodCard.css';
@@ -53,6 +55,37 @@ export function useFlood(farmId: string, online: boolean): Outlook | null {
   return loaded?.farmId === farmId ? loaded : null;
 }
 
+export interface FarmWeather {
+  fx: Fx;
+  time: string | undefined;
+}
+
+const WEATHER_EVERY_MS = 15 * 60_000;
+
+/** Live weather at the farm. Null when there is none, so nothing is drawn that was not reported. */
+export function useFarmWeather(farmId: string, online: boolean): FarmWeather | null {
+  const [weather, setWeather] = useState<FarmWeather | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    const read = () =>
+      getFarmWeather(farmId, AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]))
+        .then((envelope) => {
+          const now = envelope.stale ? null : toWeatherNow(envelope);
+          setWeather(now && { fx: effectsFor(now, false), time: envelope.time?.slice(11, 16) });
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setWeather(null);
+        });
+    void read();
+    const timer = window.setInterval(read, WEATHER_EVERY_MS);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+    };
+  }, [farmId, online]);
+  return weather;
+}
+
 export const isFloodWarning = ({ risk }: Outlook) => risk !== 'error' && (risk.level === 'watch' || risk.level === 'high');
 
 const LAND = 62;
@@ -62,56 +95,101 @@ const level = (pct: number) => Math.max(50, Math.min(HEIGHT - 8, LAND + (100 - p
 
 const tone = (day: RiverDay, watchPct: number) => (day.could > 100 ? 'flood' : day.could > watchPct ? 'watch' : 'low');
 
-function RiverScene({ day, watchPct, my }: { day: RiverDay; watchPct: number; my: boolean }) {
+const WAVE = 32;
+const surface = (height: number) => `M${-WAVE} 0${`q8 ${-height} 16 0t16 0`.repeat(13)}V${HEIGHT}H${-WAVE}z`;
+
+function RiverScene({ day, watchPct, motion, along, rowing, my }: { day: RiverDay; watchPct: number; motion: RiverMotion; along: number; rowing: 0 | 1 | -1; my: boolean }) {
   const water = { transform: `translateY(${level(day.could)}px)` };
   const watch = level(watchPct);
+  const wave = surface(motion.waveHeight);
+  const style = {
+    '--wave': `${motion.waveSeconds}s`,
+    '--run': `${motion.direction * WAVE}px`,
+    '--sway': `${motion.direction * motion.sway}deg`,
+    '--stroke': rowing ? '0.45s' : '1.8s',
+  } as CSSProperties;
   return (
-    <svg className="field-river" viewBox={`0 0 328 ${HEIGHT}`} aria-hidden="true">
-      <defs>
-        <linearGradient id="field-sky" x2="0" y2="1">
-          <stop stopColor="var(--yangon-day-top)" />
-          <stop offset="1" stopColor="var(--yangon-day-bottom)" />
-        </linearGradient>
-        <clipPath id="field-above-land"><path d={`M150 0H328V${LAND + 2}H150z`} /></clipPath>
-      </defs>
-      <path d={`M0 0H328V${LAND}H0z`} fill="url(#field-sky)" />
-      <path d={`M0 ${LAND - 10}q60 -8 120 -2t208 -4V${LAND}H0z`} fill="var(--yangon-hills)" />
-      <Pagoda x={14} y={LAND - 1} size={0.42} />
-      <path d={`M0 ${LAND - 2}H200V${HEIGHT}H0z`} fill="var(--yangon-bank-far)" />
-      <path d={`M0 ${LAND - 2}H200v3H0z`} fill="var(--yangon-field-far)" />
-      <path className="field-water" style={water} d={`M0 0H328V${HEIGHT}H0z`} fill="var(--yangon-water)" />
-      <path className="field-water" style={water} d="M0 0H328v2H0z" fill="var(--yangon-water-light)" />
+    <div className="field-river" style={style} data-rain={motion.rain} aria-hidden="true">
+      <svg viewBox={`0 0 328 ${HEIGHT}`}>
+        <defs>
+          <linearGradient id="field-sky" x2="0" y2="1">
+            <stop stopColor={motion.rain === 'none' ? 'var(--yangon-day-top)' : 'var(--yangon-overcast-rain)'} />
+            <stop offset="1" stopColor={motion.rain === 'none' ? 'var(--yangon-day-bottom)' : 'var(--yangon-cloud-rain)'} />
+          </linearGradient>
+          <clipPath id="field-above-land"><path d={`M150 0H328V${LAND + 2}H150z`} /></clipPath>
+          <pattern id="field-rain" width="23" height="32" patternUnits="userSpaceOnUse" patternTransform={`rotate(${motion.direction * -Math.min(24, motion.sway * 3)})`}>
+            <path d="M4 3v9M15 18v9" stroke="var(--yangon-white)" strokeWidth="1.3" strokeLinecap="round" />
+          </pattern>
+        </defs>
+        <path d={`M0 0H328V${LAND}H0z`} fill="url(#field-sky)" />
+        {[34, 150, 252].slice(0, motion.clouds).map((x, i) => (
+          <g key={x} transform={`translate(${x} ${4 + i * 5}) scale(${0.6 - i * 0.08})`}>
+            <path className="field-cloud" d="M14 32a11 11 0 0 1 1 -22a17 17 0 0 1 31 -4a14 14 0 0 1 24 6a10 10 0 0 1 5 20z" fill={motion.rain === 'none' ? 'var(--yangon-white)' : 'var(--yangon-overcast)'} />
+          </g>
+        ))}
+        <path d={`M0 ${LAND - 10}q60 -8 120 -2t208 -4V${LAND}H0z`} fill="var(--yangon-hills)" />
+        <Pagoda x={14} y={LAND - 1} size={0.42} />
+        <path d={`M0 ${LAND - 2}H200V${HEIGHT}H0z`} fill="var(--yangon-bank-far)" />
+        <path d={`M0 ${LAND - 2}H200v3H0z`} fill="var(--yangon-field-far)" />
+        {motion.rain !== 'none' && <path className="field-rain" d={`M-20 -40H348V${HEIGHT}H-20z`} fill="url(#field-rain)" />}
+        <g className="field-water" style={water}>
+          <path className="field-wave is-back" d={wave} fill="var(--yangon-water-light)" />
+          <path className="field-wave" d={wave} fill="var(--yangon-water)" />
+        </g>
 
-      <path d={`M150 ${HEIGHT}L186 ${LAND}H328V${HEIGHT}z`} fill="var(--yangon-earth)" />
-      <path d={`M150 ${HEIGHT}L186 ${LAND}H328v5H188L154 ${HEIGHT}z`} fill="var(--yangon-field-near)" />
-      <path d={[200, 209, 218, 227, 236, 245].map((x) => `M${x} ${LAND}v-9M${x} ${LAND}l-3 -7M${x} ${LAND}l3 -7`).join('')} stroke="var(--yangon-palm-leaf)" strokeWidth="1.6" strokeLinecap="round" />
-      <StiltHouse x={280} y={LAND} size={0.86} />
-      <Palm x={317} y={LAND} size={0.8} />
-      <g clipPath="url(#field-above-land)">
-        <path className="field-water" style={water} d={`M0 0H328V${HEIGHT}H0z`} fill="var(--yangon-water)" opacity="0.8" />
-      </g>
+        <path d={`M150 ${HEIGHT}L186 ${LAND}H328V${HEIGHT}z`} fill="var(--yangon-earth)" />
+        <path d={`M150 ${HEIGHT}L186 ${LAND}H328v5H188L154 ${HEIGHT}z`} fill="var(--yangon-field-near)" />
+        {[200, 209, 218, 227, 236, 245].map((x) => (
+          <path key={x} className="field-rice" d={`M${x} ${LAND}v-9M${x} ${LAND}l-3 -7M${x} ${LAND}l3 -7`} stroke="var(--yangon-palm-leaf)" strokeWidth="1.6" strokeLinecap="round" />
+        ))}
+        <StiltHouse x={280} y={LAND} size={0.86} />
+        <Palm x={317} y={LAND} size={0.8} />
+        <g clipPath="url(#field-above-land)">
+          <g className="field-water" style={water} opacity="0.8"><path className="field-wave" d={wave} fill="var(--yangon-water)" /></g>
+        </g>
+        {motion.gusts && <g transform={motion.direction < 0 ? 'translate(328 0) scale(-1 1)' : undefined}><path className="field-gust" d="M0 14h46q8 0 8 -6t-7 -5M20 24h62q9 0 9 6t-7 5M150 18h40q7 0 7 -5" fill="none" stroke="var(--yangon-white)" strokeWidth="2" strokeLinecap="round" /></g>}
 
-      <path d={`M128 36h8V${LAND}h-8z`} fill="var(--yangon-flood)" />
-      <path d={`M128 ${LAND}h8V${watch}h-8z`} fill="var(--yangon-watch)" />
-      <path d={`M128 ${watch}h8V${HEIGHT}h-8z`} fill="var(--yangon-white)" />
-      <path d={`M128 36h8V${HEIGHT}h-8z`} fill="none" stroke="var(--yangon-ink)" />
-      <path d={`M122 ${LAND}h20M122 ${watch}h20`} stroke="var(--yangon-ink)" strokeWidth="1.5" />
-      <text x="119" y={LAND - 2} textAnchor="end">{my ? 'ရေကြီးမှတ်' : 'Flood'}</text>
-      <text x="119" y={watch + 10} textAnchor="end">{my ? 'သတိမှတ်' : 'Watch'}</text>
-      <g className="field-water" style={water}><Rower x={42} y={-2} size={0.46} /></g>
-    </svg>
+        <g className="field-water" style={water}>
+          <g className="field-boat" style={{ transform: `translateX(${22 + along * 28}px)` }}>
+            {rowing !== 0 && <path className="field-wake" d={rowing > 0 ? 'M-20 2h-9M-18 5h-14' : 'M20 2h9M18 5h14'} stroke="var(--yangon-white)" strokeWidth="1.4" strokeLinecap="round" />}
+            <Rower x={0} y={-1} size={0.46} />
+          </g>
+        </g>
+        <path d={`M128 36h8V${LAND}h-8z`} fill="var(--yangon-flood)" />
+        <path d={`M128 ${LAND}h8V${watch}h-8z`} fill="var(--yangon-watch)" />
+        <path d={`M128 ${watch}h8V${HEIGHT}h-8z`} fill="var(--yangon-white)" />
+        <path d={`M128 36h8V${HEIGHT}h-8z`} fill="none" stroke="var(--yangon-ink)" />
+        <path d={`M122 ${LAND}h20M122 ${watch}h20`} stroke="var(--yangon-ink)" strokeWidth="1.5" />
+        <text x="119" y={LAND - 2} textAnchor="end">{my ? 'ရေကြီးမှတ်' : 'Flood'}</text>
+        <text x="119" y={watch + 10} textAnchor="end">{my ? 'သတိမှတ်' : 'Watch'}</text>
+      </svg>
+    </div>
   );
 }
 
-function RiverStrip({ days, watchPct, start, my }: { days: RiverDay[]; watchPct: number; start: number; my: boolean }) {
+function weatherText(weather: FarmWeather | null, my: boolean): string {
+  const key = weather && weatherKey(weather.fx);
+  if (!weather || !key) return my ? 'လက်ရှိ ရာသီဥတု မရသေးပါ။' : 'Live weather is not available right now.';
+  const wind = weather.fx.windMs === null ? null : `${my ? 'လေ' : 'wind'} ${Math.round(weather.fx.windMs)} m/s`;
+  return [`${my ? 'ယခု လယ်တွင်' : 'Now'}: ${[tr(key), wind].filter(Boolean).join(my ? '၊ ' : ', ')}`, weather.time].filter(Boolean).join(' · ');
+}
+
+function RiverStrip({ days, watchPct, start, weather, my }: { days: RiverDay[]; watchPct: number; start: number; weather: FarmWeather | null; my: boolean }) {
   const [at, setAt] = useState(start);
+  const [rowing, setRowing] = useState<0 | 1 | -1>(0);
+  useEffect(() => {
+    if (!rowing) return;
+    const rest = window.setTimeout(() => setRowing(0), 900);
+    return () => clearTimeout(rest);
+  }, [rowing, at]);
   const today = new Date().toLocaleDateString('en-CA');
   const name = (iso: string) => (iso === today ? (my ? 'ယနေ့' : 'Today') : floodDay(iso, my));
   const day = days[at];
   const text = dayText(day, watchPct, my);
+  const isToday = day.date === today;
   return (
     <>
-      <RiverScene day={day} watchPct={watchPct} my={my} />
+      <RiverScene day={day} watchPct={watchPct} motion={riverMotion(weather?.fx ?? null, isToday)} along={at / Math.max(days.length - 1, 1)} rowing={rowing} my={my} />
       <p className={`field-river-day is-${tone(day, watchPct)}`}><b>{name(day.date)}</b> {text}</p>
       <div className="field-days">
         <div aria-hidden="true">
@@ -124,14 +202,19 @@ function RiverStrip({ days, watchPct, start, my }: { days: RiverDay[]; watchPct:
           min={0}
           max={days.length - 1}
           value={at}
-          onChange={(e) => setAt(Number(e.target.value))}
+          onChange={(e) => {
+            const next = Number(e.target.value);
+            setRowing(next > at ? 1 : -1);
+            setAt(next);
+          }}
           aria-label={my ? 'နေ့ရက်အလိုက် မြစ်ရေ' : 'River by day'}
           aria-valuetext={`${name(day.date)}: ${text}`}
         />
       </div>
       <p className="field-days-ends"><b>{name(days[0].date)}</b><span>{my ? 'ရက်ရွှေ့ကြည့်ပါ' : 'Slide to see each day'}</span><span>{floodDay(days[days.length - 1].date, my)}</span></p>
+      <p className="field-river-hint">{isToday ? weatherText(weather, my) : my ? 'မိုးနှင့်လေကို ယနေ့အတွက်သာ ပြသည်။' : 'Live rain and wind show on Today only.'}</p>
       <p className="field-river-hint">
-        {my ? 'အနီးရှိ မြစ်ရေ အမြင့်ဆုံး ရောက်နိုင်သည့် ပမာဏကို ပြသည်။ သင့်လယ်ရေအနက် မဟုတ်ပါ။' : 'How high the river near you could get. Not the water depth on your field.'}
+        {my ? 'ဖြစ်နိုင်သော မြစ်ရေသာ၊ လယ်ရေအနက် မဟုတ်ပါ။' : 'Possible river level, not field depth.'}
       </p>
     </>
   );
@@ -219,7 +302,7 @@ function ReadyList({ risk, saved, steps, my }: { risk: FarmRisk; saved: boolean;
   );
 }
 
-export const FloodCard: React.FC<{ outlook: Outlook }> = ({ outlook: { risk, savedAt } }) => {
+export const FloodCard: React.FC<{ outlook: Outlook; weather: FarmWeather | null }> = ({ outlook: { risk, savedAt }, weather }) => {
   const my = useLang() === 'my';
   const notice = floodNotice(risk, my);
   const days = risk === 'error' || notice.tone === 'unknown' ? [] : riverDays(risk, new Date());
@@ -236,7 +319,7 @@ export const FloodCard: React.FC<{ outlook: Outlook }> = ({ outlook: { risk, sav
         </p>
       )}
       {risk !== 'error' && days.length > 0 && (
-        <RiverStrip key={days[0].date + peak} days={days} watchPct={risk.river!.watch_pct} start={notice.steps.length ? peak : 0} my={my} />
+        <RiverStrip key={days[0].date + peak} days={days} watchPct={risk.river!.watch_pct} start={notice.steps.length ? peak : 0} weather={weather} my={my} />
       )}
       {notice.steps.length > 0 && risk !== 'error' && <ReadyList key={risk.farm_id} risk={risk} saved={savedAt !== null} steps={notice.steps} my={my} />}
       <p>{notice.body}</p>
