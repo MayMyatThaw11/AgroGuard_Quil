@@ -1,8 +1,9 @@
-import type { FarmReport, IncidentBoard, IncidentCase, RecoveryView } from '../../lib/api.ts';
+import type { FarmReport, FloodBoard, IncidentBoard, IncidentCase, RecoveryView } from '../../lib/api.ts';
+import { floodNotice } from '../../lib/floodNotice.ts';
 import { caseState, countText, farmsOf, minutesText, reasonText } from './adminText.ts';
 
 export type AttentionView = 'farms' | 'recovery' | 'cases';
-export type LoadName = 'recovery' | 'cases' | 'farms';
+export type LoadName = 'recovery' | 'cases' | 'farms' | 'floods';
 
 export interface AttentionRow {
   id: string;
@@ -10,7 +11,8 @@ export interface AttentionRow {
   title: string;
   farms: string[];
   people: string;
-  since: string | null;
+  /** Null when the start is not known. Left out when the title already gives the date. */
+  since?: string | null;
   turn: string;
   next: string;
   action: string;
@@ -21,6 +23,7 @@ interface Sources {
   recovery: RecoveryView | null;
   board: IncidentBoard | null;
   report: FarmReport | null;
+  floods?: FloodBoard | null;
 }
 
 const person = (account: string) => account.replace(/^code:/, '');
@@ -51,15 +54,15 @@ function manyText(n: number, upTo: boolean, my: boolean): string {
 
 const backFrom = (at: string, seconds: number) => new Date(Date.parse(at) - seconds * 1000).toISOString().replace('.000Z', '+00:00');
 
-export function attention({ recovery, board, report }: Sources, my: boolean): AttentionRow[] {
+export function attention({ recovery, board, report, floods }: Sources, my: boolean): AttentionRow[] {
   const rows: AttentionRow[] = [];
   const add = (row: Omit<AttentionRow, 'people' | 'turn' | 'action'> & { people?: string; turn?: string }) =>
     rows.push({
       people: peopleText(row.farms, report, my),
-      turn: my ? 'သင့်အလှည့်' : 'Your turn',
       action:
-        row.view === 'cases' ? (my ? 'လယ်ကွင်း အမှုများ ဖွင့်ရန်' : 'Open Field cases') : my ? 'ပြန်လည်ထူထောင်ရေး ဖွင့်ရန်' : 'Open Recovery',
+        row.view === 'farms' ? (my ? 'လယ်ယာ ကြည့်ရန်' : 'Open Farms') : row.view === 'cases' ? (my ? 'လယ်ကွင်း အမှုများ ဖွင့်ရန်' : 'Open Field cases') : my ? 'ပြန်လည်ထူထောင်ရေး ဖွင့်ရန်' : 'Open Recovery',
       ...row,
+      turn: row.turn ?? (my ? 'သင့်အလှည့်' : 'Your turn'),
     });
   const everyone = report ? manyText(report.totals.users, false, my) : peopleText([], null, my);
 
@@ -90,6 +93,28 @@ export function attention({ recovery, board, report }: Sources, my: boolean): At
             : 'Tell the person who runs the server now. Records not sent yet stay on the phones.',
           view: 'recovery',
         });
+  }
+
+  for (const farm of floods?.farms ?? []) {
+    const notice = floodNotice(farm, my);
+    const left = notice.steps.filter((step) => !farm.ready?.done.includes(step.id));
+    const total = notice.steps.length;
+    const done = total - left.length;
+    add({
+      id: `flood-${farm.farm_id}`,
+      tone: farm.level === 'high' ? 'error' : 'warning',
+      title: notice.title,
+      farms: [farm.farm_id],
+      turn: farm.ready ? (left.length ? (my ? 'လယ်သမားကို စောင့်နေသည်' : 'Waiting for the farmer') : my ? 'ပြင်ဆင်ပြီး' : 'Ready') : undefined,
+      next: !farm.ready
+        ? my ? 'လယ်သမားက သတိပေးချက်ကို မဖွင့်ရသေးပါ။ ဖုန်းဆက်ပါ။' : 'The farmer has not opened the warning. Call them.'
+        : left.length
+          ? my
+            ? `အဆင့် ${total} ခုအနက် ${done} ခု ပြီးသည်။ ကျန်သည်: ${left.map((step) => step.text).join('၊ ')}`
+            : `Seen by ${farm.ready.by}. ${done} of ${total} steps done. Left: ${left.map((step) => step.text).join('; ')}.`
+          : my ? `အဆင့် ${total} ခုလုံး ပြီးသည်။ မြစ်ရေကို ဆက်စောင့်ကြည့်ပါ။` : `All ${total} steps done by ${farm.ready.by}. Keep watching the river.`,
+      view: 'farms',
+    });
   }
 
   for (const signal of board?.signals ?? []) {

@@ -41,6 +41,7 @@ from .. import (
     evidence,
     evidence_pack,
     fleet,
+    floods,
     flows,
     followups,
     fumigation,
@@ -87,7 +88,7 @@ from ..data import (
 from ..data.soil import fetch_soil
 from ..data.weather import fetch_current, fetch_weather, issued_rain
 from ..ledger import Ledger, get_ledger
-from ..store import RecordConflict
+from ..store import RecordConflict, latest_local_date
 from . import admin, benchmarks, comparison, water_replay
 
 
@@ -1769,9 +1770,7 @@ async def farms_review_boundary(
 
     def commit() -> dict[str, Any]:
         with assignments.authorize(caller.account, caller.revision):
-            return onboard.review_boundary(
-                farm_id, parcel_id, req.boundary_sha256, req.reviewed_by
-            )
+            return onboard.review_boundary(farm_id, parcel_id, req.boundary_sha256, req.reviewed_by)
 
     try:
         return await asyncio.to_thread(commit)
@@ -2222,7 +2221,20 @@ async def contracts_satellite(
 @router.get("/contracts/{farm_id}/risk")
 async def contracts_risk(farm_id: str, caller: Caller | None = _READER) -> dict[str, Any]:
     _see(caller, farm_id)
-    return await asyncio.to_thread(_live_call, live.risk, farm_id)
+    risk = await asyncio.to_thread(_live_call, live.risk, farm_id)
+    return {**risk, "ready": await asyncio.to_thread(floods.ready, farm_id)}
+
+
+class FloodReady(BaseModel):
+    done: list[Literal[floods.STEPS]] = Field(max_length=10)
+
+
+@router.put("/contracts/{farm_id}/flood-ready", response_model=floods.Ready)
+def contracts_flood_ready(
+    farm_id: str, req: FloodReady, caller: Caller = _AS_CREW
+) -> dict[str, Any]:
+    _followup_farm(caller, farm_id)
+    return floods.mark(farm_id, req.done, caller.name or "unnamed account")
 
 
 JobKind = Literal["irrigate", "drain", "scout", "spray", "harvest"]
@@ -2412,7 +2424,7 @@ class HarvestReq(BaseModel):
 
     @model_validator(mode="after")
     def _consistent(self) -> HarvestReq:
-        if self.harvested_on > datetime.now(UTC).date():
+        if self.harvested_on > latest_local_date():
             raise ValueError("harvested_on is in the future")
         if self.method == "crop_cut" and self.cut_area_m2 is None:
             raise ValueError("a crop cut needs cut_area_m2, the area that was cut")
@@ -2864,6 +2876,7 @@ def _workspace_access(request: Request, caller: Caller | None = _READER) -> None
             contracts_monitoring,
             contracts_watch,
             contracts_risk,
+            contracts_flood_ready,
             contracts_add_herd,
             followups_list,
             followups_report,

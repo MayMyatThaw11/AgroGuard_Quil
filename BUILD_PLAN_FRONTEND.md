@@ -85,6 +85,8 @@ Tiers and waves match the backend plan:
 
 Source of truth: `docs/agriquill/DESIGN_SYSTEM.md` (derived from one reference screenshot, `docs/agriquill/design/field-twin-reference.jpg`; exact values TO VERIFY against a brand file).
 
+> **Art direction:** Burmese, minimal and low profile. Read [the art style guide](AgroGuard-Unified/docs/FARM_MAP_ART_STYLE.md) first. It decides pictures, tone and layout weight. This section decides tokens and components.
+
 ### 3.1 Token scopes: use the right one, never mix them in one component
 
 | Scope | File | Prefix | Use for |

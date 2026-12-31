@@ -26,6 +26,11 @@ Use `python tasks/verify_spiral.py` for current register counts. The earlier ful
 - Listings are hidden from buyers until the farmer records consent. Older listings have none.
 - AgroGuard refuses its demo reset in production and accepts only configured addresses for the AI provider check.
 
+## Look and flood warnings · 31 December 2026
+
+- **Art style:** Burmese, minimal and low profile. One slim painted scene that carries real information, on a quiet screen. Follow [the art style guide](AgroGuard-Unified/docs/FARM_MAP_ART_STYLE.md) for every farm map screen.
+- **Flood lines:** the river map, the farm page and the farmer's phone share the lines in `agriquill/data/flood.py`. They were tested on past river readings, not on forecasts made in advance, and the weather and hydrology department has not agreed them. [How they were tested](AgroGuard-Unified/docs/FARM_MAP_HANDOFF.md#rivers-and-floods).
+
 ## Next independent work
 
 1. **AUTH-104-I.** Prove an authorized IT review with actor and purpose recorded, or keep the row open. Treat it separately from approval. Run the reviewer switch suite after any assignment change.

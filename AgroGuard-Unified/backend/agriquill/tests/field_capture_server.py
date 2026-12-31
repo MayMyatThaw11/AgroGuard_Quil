@@ -1,7 +1,7 @@
 import argparse
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -10,7 +10,7 @@ from uuid import UUID
 import uvicorn
 from pydantic import SecretStr
 
-from agriquill import live, producers, store, telemetry
+from agriquill import floods, live, producers, store, telemetry
 from agriquill.api.main import app
 from agriquill.config import get_settings
 
@@ -34,6 +34,27 @@ def seed_review(farm: str, name: str) -> str:
     return pid
 
 
+def flood_risk(farm: str) -> dict:
+    """An invented outlook: farm_a floods in five days and farm_b has no forecast."""
+    if farm != "farm_a":
+        return {"farm_id": farm, "level": "unknown", "missing": []}
+    today = date.today()
+    days = []
+    for n in range(30):
+        likely = max(30, 112 - 7 * abs(n - 9))
+        day = (today + timedelta(days=n)).isoformat()
+        days.append({"date": day, "likely": likely, "could": likely + 10})
+    advice = {"action": "protect", "text": "Synthetic advice"}
+    return {
+        "farm_id": farm,
+        "level": "high",
+        "flood_date": (today + timedelta(days=5)).isoformat(),
+        "river": {"watch_pct": 75, "days": days},
+        "parcels": [{"id": "F-01", "advice": advice, "planting": None}],
+        "missing": [],
+    }
+
+
 @contextmanager
 def fixture(
     *,
@@ -41,8 +62,13 @@ def fixture(
     decisions: bool = False,
     map_case: bool = False,
     silent_sensor: bool = False,
+    flood: bool = False,
 ) -> Iterator[None]:
     settings = get_settings()
+    real_risk = live.risk
+    floods.clear()
+    if flood:
+        live.risk = flood_risk
     with TemporaryDirectory(prefix="field-capture-") as tmp:
         settings.data_dir = tmp
         settings.ledger_path = str(Path(tmp) / "ledger.jsonl")
@@ -137,6 +163,7 @@ def fixture(
                     )
             yield
         finally:
+            live.risk = real_risk
             store.close_all()
 
 

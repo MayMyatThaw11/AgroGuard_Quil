@@ -16,7 +16,9 @@ The project owner asked for these spirals to be built together, before Spiral 1 
 
 - Rows ending in C need the full set of screens, languages and conditions. Rows ending in D need a second person to repeat the work. No C or D row passes here.
 - A name such as `settlement` is the file `test_agriquill_settlement.py` in the backend tests or `settlement.test.ts` in the web tests. "Browser" is a `.smoke.mjs` file run in Chrome against a temporary server.
-- The 25 new operations are covered in the [role register](role-checks.csv). The [role scope results](evidence/role-scope.csv) list all 183 operations for five sessions.
+- The 25 new operations are covered in the [role register](role-checks.csv). The [role scope results](evidence/role-scope.csv) list 183 operations for five sessions. Four newer operations, AUTH-184 to AUTH-187, have refusal checks only and stay in progress.
+
+Eleven rows moved to Pass on 1 January 2027. Their named tests were written on 30 and 31 December and were run again before the change.
 
 ## Checks run on 30 December 2026
 
@@ -26,11 +28,11 @@ The project owner asked for these spirals to be built together, before Spiral 1 
 | Farm map web unit tests | 964 passed, 0 failed |
 | Lint and type check | No errors |
 | Role scope, 183 operations as five sessions | 915 of 915 as expected, twice with identical results |
-| Browser journeys | See the [run record](evidence/spiral-2-5/run.json) |
+| Browser journeys | The run record was not kept in the repository. Repeat them before relying on this row. |
 
 ## Spiral 2: Continuity and stock
 
-30 rows: 10 pass, 12 in progress, 8 open.
+30 rows: 13 pass, 9 in progress, 8 open.
 
 | Row | What it covers | State | Proof | What is left |
 |---|---|---|---|---|
@@ -38,7 +40,7 @@ The project owner asked for these spirals to be built together, before Spiral 1 
 | E04-B | Market states and retry | Pass | `market_access` pending, on, off and unavailable are separate market states; `market_access` repeated retries share one request and a later check can recover; browser `spiralTwo` | Nothing for this row |
 | E04-C | Full case | In progress | browser `spiralTwo` | Part of the case ran. The full set of screens, languages and conditions did not. |
 | E05-A | Correct seller | In progress | `trade_api` a listing uses the farm profile point not the posted one; `trade_api` lot moves need the farm owner; browser `saleToPayment` | A listing is tied to the farm profile and owner. It is not yet required to name a released lot. |
-| E05-B | Stale selection | In progress | `market_api` candidate refresh refuses short stock without exposing other orders | No test changes the owner or remaining quantity between opening the form and publishing. |
+| E05-B | Stale selection | Pass | `sale_attacks` a sale opened before the owner or lot changed creates nothing | Nothing for this row |
 | E05-C | Full case | In progress | browser `saleToPayment` | Part of the case ran. The full set of screens, languages and conditions did not. |
 | E06-A | One stock balance | Pass | `field_stock_gate` parallel allocations are bounded on both sides; `settlement` rejected goods stay unavailable until the farmer decides | Nothing for this row |
 | E06-B | Reserve once | Pass | `field_stock_gate` two server processes cannot overbook the same lot; `reservations` a repeated request id returns one offer and refuses changed details; browser `stockConflict` | Nothing for this row |
@@ -52,23 +54,23 @@ The project owner asked for these spirals to be built together, before Spiral 1 
 | E10-B | Draft review and discard | Pass | `comparison_draft` a changed contract asks for review and leaves the saved baseline as it was; `comparison_draft` another account, farm or parcel never sees the draft; `comparison_draft` discard removes one parcel and sign-out removes every draft | Nothing for this row |
 | E10-C | Full case | In progress | browser `spiralTwo` | Part of the case ran. The full set of screens, languages and conditions did not. |
 | SYS-08 | Existing oversold lots | Pass | `field_stock_gate` legacy deficit is quarantined without rewriting history; `reservations` an old store opens with every row and keeps its commitments | Nothing for this row |
-| SYS-09 | Competing holds | In progress | `reservations` expired hold returns the stock and cannot be delivered; `reservations` a cancelled sale frees the stock once and makes the lot private | Expiry and cancellation are tested one at a time, not at the same moment as a new selection. |
+| SYS-09 | Competing holds | Pass | `reservations` a sale ending while two buyers choose never oversells, for a cancelled and an expired sale | Nothing for this row |
 | SYS-10 | Lost reply | Pass | `reservations` a repeated request id returns one offer and refuses changed details; `reservations` selection writes one stock event with the balance; `field_stock_gate` commit failure leaves candidate and balances intact | Nothing for this row |
-| SYS-12 | Cancel old loads | In progress | `entry_graph` the farmer workspace never requests the farm index | `contract_list` the top bar is gone and each role asks for the list at most once. Still to prove: a reply to an old account cannot replace the current one. |
+| SYS-12 | Cancel old loads | Pass | `entry_graph` the farmer workspace never requests the farm index; `contract_list` a list asked for by one account never reaches the next account | Nothing for this row |
 | SYS-13 | Draft and baseline versions | Pass | `comparison_draft` a changed contract asks for review and leaves the saved baseline as it was; `comparison_draft` unreadable or unknown versions are ignored instead of filling the form | Nothing for this row |
 
 Open: E04-D, E05-D, E06-D, E08-D, E09-C, E09-D, E10-D, SYS-11.
 
 ## Spiral 3: Field decisions
 
-35 rows: 11 pass, 12 in progress, 12 open.
+35 rows: 14 pass, 9 in progress, 12 open.
 
 | Row | What it covers | State | Proof | What is left |
 |---|---|---|---|---|
-| E17-A | Boundary source | In progress | `field_provenance` example, generated, file, drawn, map-suggested and reviewed outlines all read differently | The contract has no review state, so no screen can show a reviewed outline yet. |
-| E17-B | Import receipts | In progress | `onboard_api` a broken row gets a receipt and a retry adds nothing; `onboard_api` a retried field is not stored twice; `onboard_api` onboarding again never drops a field or herd added later | Readings and fields are covered. Repeated device rows are not. |
+| E17-A | Boundary source | Pass | `onboard_api` every area names its source and whether the outline was reviewed; `onboard_api` a review ends when the outline changes; `field_provenance` example, generated, file, drawn, map-suggested and reviewed outlines all read differently | Nothing for this row |
+| E17-B | Import receipts | Pass | `onboard_api` a broken row gets a receipt and a retry adds nothing; `onboard_api` a repeated device row stores nothing and the corrected retry stores it once | Nothing for this row |
 | E18-A | Missing is not zero | Pass | `field_provenance` a missing, stale or faulty reading is never shown as current; `next_step` A zero reading is a reading, not a gap | Nothing for this row |
-| E18-B | Restrictions stay on | In progress | `water_replay` no device or invalid replay; `water_replay` water denied before read and stale revision | No single test reruns a blocked action through refresh, cached weather and replay. |
+| E18-B | Restrictions stay on | Pass | `water_safety` a blocked drain stays blocked through refresh cached weather and replay | Nothing for this row |
 | E19-A | Same area and units | Pass | `comparison` rice and fish match the worked case; `scale` farm flows over 500 parcels balance water and scale methane by area | Nothing for this row |
 | E19-B | Missing costs | Pass | `comparison` any missing shared cost keeps both margins unknown; `comparison` transfer and undo; browser `connectedScenario` | Nothing for this row |
 | E19-C | Full case | In progress | browser `connectedScenario` | Part of the case ran. The full set of screens, languages and conditions did not. |
@@ -93,7 +95,7 @@ Open: E17-C, E17-D, E18-C, E18-D, EF1-C, EF1-D, EF2-D, E19-D, E20-C, E20-D, E21-
 
 ## Spiral 4: Harvest to payment
 
-35 rows: 16 pass, 9 in progress, 10 open.
+35 rows: 20 pass, 5 in progress, 10 open.
 
 | Row | What it covers | State | Proof | What is left |
 |---|---|---|---|---|
@@ -114,20 +116,20 @@ Open: E17-C, E17-D, E18-C, E18-D, EF1-C, EF1-D, EF2-D, E19-D, E20-C, E20-D, E21-
 | E16-B | Reversals and credits | Pass | `settlement` both sides see one outstanding amount through every entry; `settlement` the buyer cannot credit or reverse a confirmed receipt | Nothing for this row |
 | E16-C | Full case | In progress | browser `saleToPayment` | Part of the case ran. The full set of screens, languages and conditions did not. |
 | E22-A | Failed section | Pass | `evidence_pack` one failed section marks every format incomplete | Nothing for this row |
-| E22-B | Formats agree | In progress | `evidence_pack` pack states scope and coverage the same in every format; `evidence_pack` example history is labelled and never a verified shipment | CSV and HTML are compared with each other, not with the screen. |
+| E22-B | Formats agree | Pass | `evidence_pack` csv and html carry the same rows as the pack on screen; `evidence_pack` example history is labelled and never a verified shipment | Nothing for this row |
 | SYS-21 | Milling | Pass | `lots` milling moves paddy into milled rice and not back | Nothing for this row |
-| SYS-22 | Expired evidence | In progress | `reservations` unmet or missing evidence blocks selection until an inspection passes | No test lets evidence expire after a lot has qualified. |
-| SYS-23 | Cost after rejection | In progress | `trade_math` missing freight shows a subtotal and never a net amount | No test changes the freight after goods are rejected. |
+| SYS-22 | Expired evidence | Pass | `reservations` an expired inspection stops the sale and keeps the listing | Nothing for this row |
+| SYS-23 | Cost after rejection | Pass | `settlement` a rejection and a new freight price each change the buyer cost once; `trade_math` missing freight shows a subtotal and never a net amount | Nothing for this row |
 | SYS-24 | Consent | In progress | `reservations` consent expires; `reservations` nothing is shown to buyers without recorded consent | The record of who had already seen a withdrawn lot has no test. |
 | SYS-25 | Second delivery notice | Pass | `settlement` receipt shows 4750 accepted with a reason and a duplicate changes nothing; `settlement` rejected goods stay unavailable until the farmer decides | Nothing for this row |
 | SYS-26 | Corrections | Pass | `settlement` both sides see one outstanding amount through every entry | Nothing for this row |
-| SYS-27 | Correction during export | In progress | `evidence_pack` one failed section marks every format incomplete | No test corrects a record while an export is running. |
+| SYS-27 | Correction during export | Pass | `evidence_pack` a correction during the export gives one complete revision; `evidence_pack` records that keep changing make every format say incomplete | Nothing for this row |
 
 Open: E11-C, E11-D, E12-C, E12-D, E13-D, E14-D, E15-D, E16-D, E22-C, E22-D.
 
 ## Spiral 5: IT and national reports
 
-34 rows: 15 pass, 4 in progress, 15 open.
+34 rows: 16 pass, 3 in progress, 15 open.
 
 | Row | What it covers | State | Proof | What is left |
 |---|---|---|---|---|
@@ -143,7 +145,7 @@ Open: E11-C, E11-D, E12-C, E12-D, E13-D, E14-D, E15-D, E16-D, E22-C, E22-D.
 | EN3-B | Value added | Pass | `reports` two farm value added is 18 million; `reports` resale duplicates and other periods cannot inflate value added | Nothing for this row |
 | EN4-A | Shared sensor failure | Pass | `recovery` shared sensor failure is not reported as low water; `recovery` old separate silences are not joined | Nothing for this row |
 | EN4-B | One case owner | Pass | `recovery` case has one reviewer and opening twice keeps one case; `recovery` each farmer sees only their own follow up | Nothing for this row |
-| EN5-A | Release versions | In progress | `release` changed parts name what a regression can come from | The changed part is named. The test group that received it is not recorded. |
+| EN5-A | Release versions | Pass | `release` each release records what changed and who received it; `release` a release without a named test group is refused | Nothing for this row |
 | EN5-B | Language pack rollback | Pass | `release` faulty language pack stops the release and keeps the current one; `release` rollback rehearsal keeps unsent phone readings exactly once | Nothing for this row |
 | SYS-28 | One run per period | Pass | `recovery` two schedulers share one run per period; `recovery` scheduled failures stop after the retry limit | Nothing for this row |
 | SYS-29 | Stalled work | Pass | `recovery` an abandoned run is shown as stalled; `recovery` recovery view separates a healthy api from a stopped service | Nothing for this row |

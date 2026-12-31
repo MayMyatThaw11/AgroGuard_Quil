@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { FarmReport, IncidentBoard, IncidentCase, IncidentSignal, RecoveryView } from '../../src/features/farm-simulation/lib/api.ts';
+import type { FarmReport, FloodBoard, IncidentBoard, IncidentCase, IncidentSignal, RecoveryView } from '../../src/features/farm-simulation/lib/api.ts';
 import { attention, headline, stillClosed, waitingFarms } from '../../src/features/farm-simulation/components/admin/attention.ts';
 
 const NOW = '2026-12-30T09:00:00+00:00';
@@ -183,4 +183,32 @@ test('a closed notice stays closed until something new goes wrong', () => {
   assert.equal(stillClosed([], []), true);
   assert.equal(stillClosed(['a'], ['a', 'c']), false);
   assert.equal(stillClosed(['a'], ['a', 'failed:recovery']), false);
+});
+
+const floodBoard = (ready: { done: string[]; by: string; at: string } | null, level: 'high' | 'watch' = 'high'): FloodBoard => ({
+  farms: [{ farm_id: 'farm_a', level, flood_date: '2027-01-06', missing: [], parcels: [{ id: 'F-01', advice: { action: 'protect', text: '' }, planting: null }], ready }],
+  unknown: [],
+});
+const floodRow = (view: FloodBoard, my = false) => attention({ recovery: recovery(), board: board(), report, floods: view }, my)[0];
+
+test('a flood warning shows IT whether the farmer has seen it and what is left', () => {
+  const unseen = floodRow(floodBoard(null));
+  assert.match(unseen.title, /High flood risk from 6 Jan/);
+  assert.deepEqual([unseen.tone, unseen.farms, unseen.people, unseen.view], ['error', ['farm_a'], '3 people', 'farms']);
+  assert.equal(unseen.turn, 'Your turn');
+  assert.match(unseen.next, /not opened the warning.*Call/);
+
+  const started = floodRow(floodBoard({ done: ['drains'], by: 'Ann', at: NOW }));
+  assert.equal(started.turn, 'Waiting for the farmer');
+  assert.match(started.next, /1 of 2 steps done/);
+  assert.match(started.next, /Left: Keep seed for replanting/);
+
+  const done = floodRow(floodBoard({ done: ['drains', 'seed'], by: 'Ann', at: NOW }, 'watch'));
+  assert.equal(done.tone, 'warning');
+  assert.match(done.next, /All 2 steps done/);
+  assert.match(floodRow(floodBoard(null), true).title, /ဇန်နဝါရီ 6/);
+});
+
+test('a flood check that failed never reads as nothing wrong', () => {
+  assert.doesNotMatch(headline(0, ['floods'], false), /nothing/i);
 });

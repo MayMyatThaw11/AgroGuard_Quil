@@ -8,6 +8,7 @@ The workspace rules in `../AGENTS.md` still apply (commit prefixes, `-` bullet b
 - `backend/agriquill`: the farm map API (FastAPI, SQLite stores, a hash-chained ledger). Port 8010. The code still uses the name AgriQill. In docs and UI, call it the farm map.
 - `gateway`: the single entry on port 4000.
 - Plans: `../BUILD_PLAN_BACKEND.md` and `../BUILD_PLAN_FRONTEND.md`. IDs such as B-TS-2 match between the two files. Current state: `../MEMORY.md`. October build log: `docs/FARM_MAP_HANDOFF.md`.
+- Look: read `docs/FARM_MAP_ART_STYLE.md` before you change a farm map screen. The style is Burmese, minimal and low profile.
 
 ## Commands
 - Everything: `npm run verify:farm-map` from this folder.

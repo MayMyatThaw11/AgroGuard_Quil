@@ -7,11 +7,12 @@ const LOADS: Record<LoadName, [en: string, my: string]> = {
   recovery: ['Service checks', 'ဝန်ဆောင်မှု စစ်ဆေးချက်'],
   cases: ['Field cases', 'လယ်ကွင်း အမှုများ'],
   farms: ['The farm list', 'လယ်ယာစာရင်း'],
+  floods: ['Flood outlooks', 'ရေကြီးနိုင်ခြေ'],
 };
 
 export function AttentionPanel({ onOpen }: { onOpen: (view: AttentionView) => void }) {
   const my = useLang() === 'my';
-  const { rows, waiting, failed, checkedAt, ready, reload } = useAttention(my, true);
+  const { rows, waiting, noOutlook, failed, checkedAt, ready, reload } = useAttention(my, true);
   return (
     <section>
       <div className="aq-admin-head">
@@ -33,7 +34,7 @@ export function AttentionPanel({ onOpen }: { onOpen: (view: AttentionView) => vo
             <div>
               <h3>{row.title}</h3>
               <p className="is-quiet">
-                {[row.farms.join(', '), row.people, row.since ? `${my ? 'စတင်ချိန်' : 'since'} ${timeText(row.since, my)}` : my ? 'စတင်ချိန် မသိရပါ' : 'start time not known']
+                {[row.farms.join(', '), row.people, row.since === undefined ? null : row.since ? `${my ? 'စတင်ချိန်' : 'since'} ${timeText(row.since, my)}` : my ? 'စတင်ချိန် မသိရပါ' : 'start time not known']
                   .filter(Boolean)
                   .join(' · ')}
               </p>
@@ -47,6 +48,11 @@ export function AttentionPanel({ onOpen }: { onOpen: (view: AttentionView) => vo
           </li>
         ))}
       </ul>
+      {noOutlook.length ? (
+        <p className="is-quiet">
+          {my ? `ရေကြီးနိုင်ခြေ မသိရသေးသော လယ်ယာ: ${noOutlook.join('၊ ')}။ အန္တရာယ် မရှိဟု မဆိုလိုပါ။` : `No flood outlook for ${noOutlook.join(', ')}. This does not mean they are safe.`}
+        </p>
+      ) : null}
       {waiting ? (
         <p className="is-quiet">
           {my ? `လယ်ယာ၏ အဖြေကို စောင့်နေသော အမှု ${waiting} ခု ရှိသည်။ ` : waiting === 1 ? '1 case is waiting for a farm to reply. ' : `${waiting} cases are waiting for a farm to reply. `}

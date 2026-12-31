@@ -149,3 +149,16 @@ def test_a_farm_page_warns_at_the_same_lines_as_the_river_map(share, level):
     assert out["advice"]["action"] == ("none" if level == "low" else "protect")
     levels = out["main"]["levels"]
     assert levels["watch"] == pytest.approx(levels["high"] * flood.WATCH_SHARE, rel=0.01)
+
+
+def test_the_farm_outlook_gives_each_day_as_a_share_of_the_flood_line():
+    river = _farm(0.8)["river"]
+    assert river["watch_pct"] == 75
+    assert [d["date"] for d in river["days"]] == ["2026-08-01", "2026-08-02"]
+    assert river["days"][0]["likely"] == river["days"][0]["could"] == 80
+
+
+def test_the_daily_outlook_separates_what_is_likely_from_what_could_happen():
+    members = {f"m{i}": [float(i * 10), None] for i in range(1, 11)}
+    days = flood.daily_share(["2026-08-01", "2026-08-02"], members, 100.0)
+    assert days == [{"date": "2026-08-01", "likely": 50, "could": 90}]

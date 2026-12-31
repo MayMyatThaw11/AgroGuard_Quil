@@ -7,7 +7,7 @@ const at = (x: number, y: number, size: number) => `translate(${x} ${y}) scale($
 
 type Place = { x: number; y: number; size: number };
 
-function Palm({ x, y, size }: Place) {
+export function Palm({ x, y, size }: Place) {
   return (
     <g transform={at(x, y, size)}>
       <g className="aq-palm">
@@ -23,7 +23,7 @@ function Palm({ x, y, size }: Place) {
   );
 }
 
-function Pagoda({ x, y, size }: Place) {
+export function Pagoda({ x, y, size }: Place) {
   return (
     <g transform={at(x, y, size)}>
       <path d="M-32 0h64l-6 -7h-52zM-24 -7h48l-5 -6h-38z" fill="var(--yangon-pagoda-base)" />
@@ -35,7 +35,7 @@ function Pagoda({ x, y, size }: Place) {
   );
 }
 
-function StiltHouse({ x, y, size }: Place) {
+export function StiltHouse({ x, y, size }: Place) {
   return (
     <g transform={at(x, y, size)}>
       <path d="M-22 0v-16M-8 0v-16M8 0v-16M22 0v-16" stroke="var(--yangon-house-post)" strokeWidth="2.6" />
@@ -47,7 +47,7 @@ function StiltHouse({ x, y, size }: Place) {
   );
 }
 
-function Rower({ x, y, size }: Place) {
+export function Rower({ x, y, size }: Place) {
   return (
     <g transform={at(x, y, size)}>
       <g className="aq-boat">

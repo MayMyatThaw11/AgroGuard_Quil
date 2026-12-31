@@ -200,6 +200,8 @@ def cases(suite):
                 yield "adminDesk", False, surface, lang
                 yield "roleHomes", True, surface, lang
                 yield "sensorCase", False, surface, lang
+                yield "floodDesk", False, surface, lang
+                yield "floodCard", False, surface, lang
                 yield "tradeCases", True, surface, lang
         if suite == "access":
             return
@@ -285,6 +287,7 @@ def execute(suite, output, manifest):
                     "sensorCase",
                 ),
                 silent_sensor=name == "sensorCase",
+                flood=name == "floodDesk",
                 map_case=name == "itMap",
             ):
                 with serve(app, build, env, market, output / "preview.log"):

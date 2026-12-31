@@ -572,7 +572,7 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
 
       {role === 'crew' && (
         <>
-          {flood && isFloodWarning(flood) && <FloodCard risk={flood} />}
+          {flood && isFloodWarning(flood) && <FloodCard outlook={flood} />}
           <RequestNotice field={field} onOpen={roles.some(({ id }) => id === 'manager') ? () => setRole('manager') : undefined} />
           {step && <NextStepCard step={step} />}
           <h2 className="ops-eyebrow mb-2">{t('crew.paddies')}</h2>
@@ -608,7 +608,7 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
               </li>
             )}
           </ul>
-          {flood && !isFloodWarning(flood) && <FloodCard risk={flood} />}
+          {flood && !isFloodWarning(flood) && <FloodCard outlook={flood} />}
           {(plan?.herds ?? []).length > 0 && (
             <>
               <h2 className="ops-eyebrow mb-2">{t('crew.animals')}</h2>

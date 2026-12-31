@@ -36,6 +36,7 @@ function validTime(at: number) {
 }
 const FIELD_SESSION = 'agriquill.fieldSession.v1';
 const PLOTS = 'agriquill.capturePlots.v1';
+export const FLOOD_OUTLOOK = 'agriquill.floodOutlook.v1';
 
 export type CapturePlot = { id: string; device_id: string; crop_id?: string; resume?: true };
 
@@ -215,6 +216,7 @@ export function signOut(): void {
   setAssignment();
   try {
     localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(FLOOD_OUTLOOK);
     localStorage.removeItem(PLOTS);
     localStorage.removeItem(FIELD_SESSION);
   } catch {

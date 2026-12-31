@@ -182,4 +182,7 @@
 "POST","/api/v1/agriquill/market/offers/{offer_id}/freight-quote","Trade parties","Delivery","403","Unresolved","403","401","403","403","guard-checks.csv"
 "GET","/api/v1/agriquill/market/offers/{offer_id}/settlement","Trade parties","Payment report","403","Unresolved","403","401","403","403","guard-checks.csv"
 "POST","/api/v1/agriquill/market/offers/{offer_id}/settlement","Trade parties","Payment report","403","Unresolved","403","401","403","403","guard-checks.csv"
-"GET","/api/v1/agriquill/market/listings/mine","Producer","Seller history","Unresolved","Unresolved","Unresolved","Unresolved","Unresolved","Unresolved","guard-checks.csv"
+"GET","/api/v1/agriquill/market/listings/mine","Producer","Seller history","403","403","403","401","403","403","guard-checks.csv"
+"GET","/api/v1/agriquill/rivers/myanmar","Reference publisher","Regional reference","403","403","Unresolved","401","403","403","guard-checks.csv"
+"PUT","/api/v1/agriquill/contracts/{farm_id}/flood-ready","Farm","Farm change","403","403","403","401","403","403","guard-checks.csv"
+"GET","/api/v1/agriquill/admin/floods","Service","IT oversight","403","403","Unresolved","401","403","403","guard-checks.csv"

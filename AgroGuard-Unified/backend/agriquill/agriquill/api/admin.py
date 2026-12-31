@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from .. import incidents, jobs, reports
+from .. import floods, incidents, jobs, reports
 from ..store import RecordConflict
 
 Period = Annotated[str, Query(min_length=4, max_length=15, pattern=r"^\d{4}(-\d{2}/\d{4}-\d{2})?$")]
@@ -160,6 +160,10 @@ def build(
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from exc
         return {k: run.get(k) for k in ("run_id", "job", "status", "retry_of")}
+
+    @router.get("/admin/floods", response_model=floods.Board)
+    def flood_board(caller: Any = it) -> dict[str, Any]:
+        return floods.board()
 
     @router.get("/admin/incidents")
     def incident_list(caller: Any = it) -> dict[str, Any]:

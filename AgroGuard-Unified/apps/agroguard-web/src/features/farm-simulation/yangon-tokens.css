@@ -22,6 +22,13 @@
   --yangon-field-far: #8ccb93;
   --yangon-river: #c9eaea;
   --yangon-field-near: #4fa869;
+  --yangon-water: #1a73c9;
+  --yangon-water-light: #a8d8f0;
+  --yangon-low: var(--yangon-water);
+  --yangon-watch: #ff8a00;
+  --yangon-flood: #dc1717;
+  --yangon-earth: #8a5a34;
+  --yangon-bank-far: #b98a5e;
   --yangon-mast: #33454d;
   --yangon-solar-panel: #2f5f86;
   --yangon-ink: #1d2a30;

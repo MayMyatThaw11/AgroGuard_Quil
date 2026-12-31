@@ -85,4 +85,13 @@ These are additions. A client that ignores them keeps working, except where note
 - `GET /api/v1/agriquill/rivers/myanmar` returns `stations`, `check`, `replay`, `missing`, `unknown`, `level` and `read_at`. Each station has `level` (`unknown`, `low`, `watch` or `high`), `chance`, `first_date`, `now_pct`, `danger_cm` and `gauge_2015_cm`. `unknown` means no forecast and must not be shown as safe.
 - IT and manager accounts can read it. Farmer and buyer sessions get 403, as for the other map reference routes.
 - `GET /contracts/{farm_id}/risk` is now open to a farmer for their assigned farm only. River cells return `levels` as `watch`, `high` and `q5`, and `forecast` as `watch` and `high`. These replace `q2`, `q5` and `q10`. Watch is 75% of the 2-year flood flow and high is the full 2-year flow.
+- The same response also has `river`: `watch_pct` and `days`. Each day has `date`, `likely` (middle forecast) and `could` (90th percentile), as a percentage of the high line. `river` is absent when there is no forecast.
 - No migration. The figures come from `agriquill/data/mm_rivers.json`.
+
+## 2027-01-01 Claude: flood readiness between farmer and IT
+
+- `PUT /api/v1/agriquill/contracts/{farm_id}/flood-ready` takes `{"done": [...]}` with any of `harvest`, `drains` and `seed`. An empty list means the farmer opened the warning. Only an account that works on that farm can send it. The answer has `farm_id`, `done`, `by` and `at`.
+- `GET /contracts/{farm_id}/risk` now also returns `ready`, the same record or null. A record older than 30 days is not returned.
+- `GET /api/v1/agriquill/admin/floods` is for IT only. `farms` lists each farm with a watch or high warning and its `ready` record. `unknown` lists farms without an outlook. It waits at most 12 seconds, so a slow forecast puts a farm in `unknown` until the next request.
+- Each change is written to the ledger as `flood_ready`. No migration.
+- Harvest, payment and inspection dates are now refused only when they are in the future everywhere the app is used. Before, the server refused today's date in Myanmar between midnight and 06:30.

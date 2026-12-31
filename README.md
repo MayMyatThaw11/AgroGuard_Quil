@@ -66,6 +66,7 @@ Each document has one job. When two disagree, executable code and matching evide
 | [Six spirals](tasks/spirals.md) and [delivery checklist](tasks/todo.md) | Order of work and the acceptance line of each card |
 | [Spiral 1 status](tasks/spiral-1-decisions.md) | Latest evidence and open rows |
 | [Spirals 2 to 5 results](tasks/spiral-2-5-results.md) | Proof for each row and what is left |
+| [Art style](AgroGuard-Unified/docs/FARM_MAP_ART_STYLE.md) | How every farm map screen should look |
 | [Setup and running](AgroGuard-Unified/README.md) and [team guide](AgroGuard-Unified/docs/TEAM-GUIDE.md) | How to install, start and use each feature |
 | [Farm map API](AgroGuard-Unified/backend/agriquill/README.md), [AgroGuard API](AgroGuard-Unified/backend/agroguard/README.md) and [gateway](AgroGuard-Unified/gateway/README.md) | How each service runs |
 | [Investor brief](INVESTOR_BRIEF.md) | What we claim, what we do not, and why |

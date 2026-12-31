@@ -93,6 +93,20 @@ def exceedance(
     }
 
 
+def daily_share(
+    times: list[str], members: dict[str, list[float | None]], line: float
+) -> list[dict[str, Any]]:
+    """Each day's middle and 90th-percentile flow as a percentage of the flood line."""
+    out = []
+    for i, day in enumerate(times):
+        flows = sorted(v for series in members.values() if (v := series[i]) is not None)
+        if flows:
+            likely, could = (flows[math.ceil(q * len(flows)) - 1] for q in (0.5, 0.9))
+            share = {"likely": round(100 * likely / line), "could": round(100 * could / line)}
+            out.append({"date": day, **share})
+    return out
+
+
 def risk_level(chance_watch: float | None, chance_high: float | None) -> str:
     if chance_watch is None or chance_high is None:
         return "unknown"
@@ -309,6 +323,7 @@ def site_risk(
                 over = exceedance(ahead["daily"]["time"], members, q2)
                 entry["forecast"] = {"watch": near, "high": over}
                 entry["level"] = risk_level(near["chance"], over["chance"])
+                entry["days"] = daily_share(ahead["daily"]["time"], members, q2)
             else:
                 entry["level"] = "unknown"
                 entry["reason"] = (
@@ -331,6 +346,7 @@ def site_risk(
                 "main": main,
                 "level": worst["level"],
                 "flood_date": flood_date,
+                "river": {"watch_pct": round(100 * WATCH_SHARE), "days": worst.get("days", [])},
                 "advice": advice(worst["level"], flood_date, planted, season_days, today),
                 "planting": planting_window(main["peak_months"], season_days),
                 "source": source_ref(

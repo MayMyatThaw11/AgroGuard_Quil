@@ -47,6 +47,21 @@ try {
 
 The last two commands use providers. Use the public fixtures only. Preserve a failed or unavailable provider check separately from the local results. The standalone unit command excludes Acceptance Test 4 because the network command runs it explicitly.
 
+## Check a screen's look
+
+Compare the screen with [the art style guide](AgroGuard-Unified/docs/FARM_MAP_ART_STYLE.md), then complete its checklist. Render the real page in Burmese and English at 360 px and 1440 px, and look at the images. For example, with the API and web servers from the quick run listening:
+
+```powershell
+Push-Location $web
+try {
+  $env:AQ_URL = 'http://127.0.0.1:15180/farmsim/'
+  $env:AQ_SURFACE = 'P'
+  $env:AQ_LANGUAGE = 'my'
+  node tests/farm-simulation/floodCard.smoke.mjs
+  node scripts/check-tokens.mjs
+} finally { Pop-Location }
+```
+
 ## Inspect the evidence
 
 - Read `run.json` first. Match the Git revision, source changes, UTC interval, shell fingerprint and completed cases to the claim. Review stderr in the failing case's log. Run a new directory after a correction. A failure stops the runner, so later cases are unverified until repeated.

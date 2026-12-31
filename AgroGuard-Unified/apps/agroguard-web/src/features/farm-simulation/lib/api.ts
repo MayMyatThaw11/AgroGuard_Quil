@@ -527,18 +527,42 @@ export interface RiverCell {
   reason?: string;
 }
 
+export interface RiverDay {
+  date: string;
+  likely: number;
+  could: number;
+}
+
 export interface FarmRisk {
   farm_id: string;
   level: FloodLevel;
   provider?: string;
   flood_date?: string | null;
   elevation?: { mean_m: number | null; min_m: number | null; max_m: number | null; within_dem_error: boolean | null; accuracy?: string };
+  /** Forecast flow by day, as a percentage of the flood line. */
+  river?: { watch_pct: number; days: RiverDay[] };
   nearest?: RiverCell;
   main?: RiverCell;
   parcels?: { id: string; advice: { action: 'none' | 'protect' | 'harvest_early'; text: string }; planting: { text: string } | null }[];
   assumptions?: Record<string, string>;
   missing: { field: string; reason: string }[];
+  ready?: FloodReady | null;
 }
+
+/** What the farmer has ticked. An empty list means the warning was opened. */
+export interface FloodReady {
+  done: string[];
+  by: string;
+  at: string;
+}
+
+export interface FloodBoard {
+  farms: (Pick<FarmRisk, 'farm_id' | 'level' | 'flood_date' | 'parcels' | 'missing'> & { ready: FloodReady | null })[];
+  unknown: string[];
+}
+
+export const saveFloodReady = (farmId: string, done: string[]) =>
+  request<FloodReady>(`/api/v1/agriquill/contracts/${encodeURIComponent(farmId)}/flood-ready`, { method: 'PUT', body: JSON.stringify({ done }) });
 
 export async function getRisk(farmId: string, signal?: AbortSignal) {
   return request<FarmRisk>(`/api/v1/agriquill/contracts/${encodeURIComponent(farmId)}/risk`, { signal });
@@ -1631,6 +1655,10 @@ export interface IncidentBoard {
   cases: IncidentCase[];
   reviewers: string[];
   me: string;
+}
+
+export function getFloods(signal?: AbortSignal) {
+  return request<FloodBoard>(`${ADMIN}/floods`, { signal });
 }
 
 export function getIncidents(signal?: AbortSignal) {
