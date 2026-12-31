@@ -8,7 +8,7 @@ from typing import Any
 
 from . import haul, market, producers
 from .data import prices
-from .store import RecordCache, RecordTransaction, now_iso
+from .store import RecordCache, RecordTransaction, latest_local_date, now_iso
 
 _STORE = RecordCache("contracts.sqlite")
 ORDER, RESERVE = "season_order", "season_reserve"
@@ -352,7 +352,7 @@ def mark_paid(actor: str, offer_id: str, paid_on: Any = None) -> dict[str, Any]:
     day = _day(paid_on or now_iso())
     if day < _delivered_on(offer):
         raise ValueError("paid_on cannot be before the delivery")
-    if day > _day(now_iso()):
+    if day > latest_local_date():
         raise ValueError("paid_on cannot be in the future")
     record, _ = _STORE.update(
         market.OFFER, offer_id, lambda old: {**old, "paid_on": day.isoformat()}, market.URL

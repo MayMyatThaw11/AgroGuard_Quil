@@ -8,7 +8,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -54,6 +54,12 @@ def sha256(data: bytes) -> str:
 
 def now_iso() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def latest_local_date() -> date:
+    """The furthest "today" among the countries served, for refusing dates in the future."""
+    # People type their own local date. Yangon is 6.5 hours ahead of UTC and eastern Indonesia 9.
+    return (datetime.now(UTC) + timedelta(hours=9)).date()
 
 
 def data_path(name: str) -> Path:

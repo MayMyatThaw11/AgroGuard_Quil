@@ -12,7 +12,7 @@ from typing import Any
 from . import baseline
 from .config import get_settings
 from .data import prices
-from .store import RecordCache, RecordTransaction, connect, now_iso
+from .store import RecordCache, RecordTransaction, connect, latest_local_date, now_iso
 
 _STORE = RecordCache("contracts.sqlite")
 URL = "agriquill://market"
@@ -309,7 +309,7 @@ def record_inspection(actor: str, listing_id: str, body: dict[str, Any]) -> dict
     if not evidence:
         raise ValueError("name the slip, photo or sample that supports this inspection")
     on = _day(body.get("inspected_on"), "inspected_on")
-    if on > date.today():
+    if on > latest_local_date():
         raise ValueError("inspected_on is in the future")
     days = int(_number(body.get("valid_days", 14), "valid_days", 1, 90))
     moisture = body.get("moisture_pct")
