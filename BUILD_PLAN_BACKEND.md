@@ -1,6 +1,32 @@
 # AgriQill Backend Build Plan
 
-> **For the backend team.** This file should be all you need: what exists, what to build, in what order, how to prove each upgrade beats the old code, and the facts and limits behind it. **Nothing in sections 4-11 is built yet.** Values marked TO VERIFY must be checked with DAR Yezin, the DOA, a certifier or a lab before they go live, and each is logged in `docs/agriquill/OPEN_QUESTIONS.md`. Every benefit is a **design target**, never a promise. The frontend team has the companion `BUILD_PLAN_FRONTEND.md`. IDs like B-TS-2 match between the two files.
+> **For the backend team.** This file should be all you need: what exists, what to build, in what order, how to prove each upgrade beats the old code, and the facts and limits behind it. The plan was written on 22 October 2026 and much of it has since been built: see [build status](#build-status--30-december-2026). Values marked TO VERIFY must be checked with DAR Yezin, the DOA, a certifier or a lab before they go live, and each is logged in `OPEN_QUESTIONS.md`. Every benefit is a **design target**, never a promise. The frontend team has the companion `BUILD_PLAN_FRONTEND.md`. IDs like B-TS-2 match between the two files.
+
+> Paths in this plan come from the original AgriQill repository. In this workspace, read `backend/` as `AgroGuard-Unified/backend/agriquill/` and `AGRIQILL/source/frontend/agriquill-ide/src/` as `AgroGuard-Unified/apps/agroguard-web/src/features/farm-simulation/`. `OPEN_QUESTIONS.md`, `AI_EVALUATION.md`, `DATA_SOURCES.md` and `reports/` stayed in that repository and are not here.
+
+## Build status · 30 December 2026
+
+Read from the code and its tests. Built means the code and a test for it exist. None of it has been measured on a real farm.
+
+| Status | Items |
+|---|---|
+| Built | B-W0-2, B-W0-3, B-W0-4, B-W0-5, B-W0-6, B-TS-1, B-TS-4, B-TS-11, B-AG-2, B-AG-3, B-AG-9, B-AG-10, B-AG-12, B-AG-13, B-AG-15, B-AG-16, B-GIS-1, B-GIS-2, B-OP-1, B-OP-2, B-OP-4, B-TR-5, B-TR-6 |
+| Running in shadow, not used for advice | B-TS-2, B-TS-3, B-TS-5, B-TS-6, B-GIS-3 |
+| Partly built | See the next table |
+| Waiting for a licence, value, photos or approval | B-TS-7, B-TS-10, B-OP-3, B-AG-4, B-AG-5, B-AG-6, B-AG-14, B-ML-2, B-ML-3, B-TR-1, B-TR-2. `GET /api/v1/agriquill/roadmap` names what each one needs. |
+| Waiting for a season of field data | B-TS-8, B-TS-9, B-OP-5, B-ML-4 to B-ML-7, B-GIS-6, B-TR-3 |
+| Not built | B-AG-11, B-GIS-4, B-GIS-5, B-TR-4 |
+
+| Partly built | What is missing |
+|---|---|
+| B-W0-7 | mypy is a development dependency. The repository has no CI workflow that runs it. |
+| B-AG-1 | The ASOA, EU and NOP lists exist. There are no GB/T 19630 rows, and the ASOA text was never fetched. |
+| B-AG-7 | A wetness model runs in shadow. The published model is not chosen. |
+| B-AG-8 | The leaf blight inspection rule exists. There is no stem borer rule. |
+| B-OP-6 | The drying calculation exists. No route or screen calls it. |
+| B-ML-1 | The app says the training data is synthetic. The held-out accuracy is empty. Antigravity owns this item. |
+
+**B-W0-1 needs the owner.** No environment or key file is tracked today. Keys that were ever committed stay in the history until each provider replaces them.
 
 ## 1. How we work
 

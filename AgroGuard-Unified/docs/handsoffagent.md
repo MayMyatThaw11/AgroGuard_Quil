@@ -1,5 +1,8 @@
 # Farm view hand-off for the next agent
 
+> **History, October 2026 farm view.** For the current state read [project memory](../../MEMORY.md). The [documentation map](../../README.md#documentation-map) shows how this fits.
+
+
 Scope: the upgraded farm map (world map, then a single-farm 3D view with a real neighbourhood). Branch `farm-simulation`. Read this first, then `docs/FARM_MAP_HANDOFF.md` (older work), `AGENTS.md` and `CLAUDE.md`. The approved plan is outside the repo at `C:\Users\ASUS\.claude\plans\what-i-mean-farm-fluttering-creek.md`; its requirements are copied below so nothing depends on that file.
 
 Update this file at every later commit that changes status.

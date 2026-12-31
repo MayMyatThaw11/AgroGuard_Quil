@@ -1,6 +1,6 @@
 # AgriQill Investor Brief: Why It Is Not Another Crop-AI Copy
 
-> Every benefit figure in this brief is a **design target**. AgriQill has not yet run a field pilot. Items marked TO VERIFY are listed in `OPEN_QUESTIONS.md`. Market scan: English-language web search, October 2026.
+> Every benefit figure in this brief is a **design target**. AgriQill has not yet run a field pilot. Items marked TO VERIFY still need a local source. Status checked against the code on 29 December 2026. Market scan: English-language web search, October 2026.
 
 ## 1. In one line
 
@@ -102,19 +102,19 @@ Every single piece of AgriQill exists somewhere. We do not hide that.
 | AI part | What we measure | Design target | Status today |
 |---|---|---|---|
 | Water forecast (`forecast.py`) | Hold-out MAE vs the no-change baseline | Beat the baseline on every farm with 10 or more scored pairs | Built and backtested automatically; no field farm yet |
-| Kalman depth (`fusion.py`) | Share of readings inside the P10-P90 band | 70-90 % | Calibration metric not yet added to the report |
+| Kalman depth (`fusion.py`) | Share of readings inside the P10-P90 band | 70-90 % | Measured in a backtest: 36 of 70 readings (51 %) fell inside the band. This misses the target, so the screen shows the count |
 | Rehearsal score (`rehearse.py`) | Error of the "act" branch vs the measured reading | Inside the band about 80 % of the time over a pilot season | Scoring built; TO VERIFY in the field |
 | Scheduler (`schedule.py`) | Same input, same plan; zero gate breaches | 100 % | Covered by tests |
 | Safety gates (`gates.py`, `safety.py`) | Property tests over a wind grid | Zero exceptions | Fixed grid passes; random weather tests next |
 | Proposals and chat | Every number traces to its evidence | 100 % proposals, 95 % chat | 50-question chat set not yet built |
-| Crop classifier (RandomForest) | Field accuracy | 95-98 % (TO VERIFY) | Scored only on synthetic data (1.0); not a field result |
+| Crop suggestions | Field accuracy | None set until real outcomes exist | Trained on generated data. Shown as a relative ranking, never as an accuracy |
 
-Full framework: `AI_EVALUATION.md`.
+Evidence and limits per model: [model readiness](AgroGuard-Unified/backend/agriquill/research/SPIRAL1_MODEL_READINESS.md).
 
 ## 7. What investors should know
 
 - **No field pilot yet.** The next milestone is one paid pilot with a named payer (an AWD developer, drone cooperative or exporter).
-- **Some parts are placeholders.** The growth curve in `sim.py` and the crop simulator are scripted; the disease model has no weights file; AquaCrop is a stub; the 3D NDVI and satellite layers are generated textures.
+- **Some parts are not field evidence.** The growth curve in `sim.py` is scripted. AquaCrop and WOFOST run, but have not been checked against Myanmar harvests. Leaf photo models load and run, but have no measured accuracy on Myanmar farm photos. Sentinel-2 plant and water maps are real; textures in the 3D view are illustrations.
 - **A hash chain proves a record was not changed. It does not prove the record was true.** We pair it with source provenance, named approvers and cross-checks against independent weather data.
 - **The free Open-Meteo tier is non-commercial.** A paid weather licence belongs in the pilot budget.
 - **The 3D digital twin is outside Beta scope.** It stays a demo until the pilot is done.
@@ -132,7 +132,7 @@ Full framework: `AI_EVALUATION.md`.
 | Automatic model choice by hold-out MAE, with skill vs no-change | `backend/agriquill/forecast.py` | Rare. **Differentiator** |
 | Masking of irrigation and drainage events | `backend/agriquill/forecast.py` | Rare |
 | Damped-trend forecast | `backend/agriquill/forecast.py` | Standard |
-| 1D Kalman filter with 3σ event flags | `backend/agriquill/fusion.py` | Research, rare in apps. **Differentiator** |
+| 1D Kalman filter with a robust update and event flags | `backend/agriquill/fusion.py` | Research, rare in apps. **Differentiator** |
 | Hold / act / dry what-if rehearsal, scored later against a real reading | `backend/agriquill/rehearse.py` | No public equivalent found. **Differentiator** |
 | SPI-3 drought index and rain percentile | `backend/agriquill/data/chirps.py` | Standard (WMO) |
 | Growing degree days, stage, Kc by GDD, seepage band | `frontend/.../livetwin/twinModels.ts` | Standard |
@@ -167,7 +167,7 @@ Full framework: `AI_EVALUATION.md`.
 | RandomForest crop classifier | `backend/app/ml/training/train_model.py` | Very common |
 | Nearest-neighbour suitability score | `backend/app/ml/crop_predictor.py` | Common |
 | Heuristic plant scoring | `backend/app/ml/plant_recommender.py` | Common |
-| ResNet18 leaf disease (weights missing) | `backend/app/ml/disease_detection.py` | Very common |
+| ResNet18 leaf disease (no field accuracy measured) | `backend/app/ml/disease_detection.py` | Very common |
 | NDVI vs rainfall correlation | `backend/app/services/agriculture_data.py` | Common |
 | Full-text knowledge search (SQLite FTS) | `backend/agriquill/knowledge.py` | Standard |
 
@@ -201,14 +201,14 @@ Full framework: `AI_EVALUATION.md`.
 | Retry with backoff and jitter; circuit breaker | `backend/agriquill/resilience.py` | Standard |
 | Seeded PRNGs (Mulberry32, Park-Miller) | `frontend/.../farmmap/farmMapRandom.ts`, `backend/agriquill/fleet.py` | Standard |
 
-`frontend/...` means `AGRIQILL/source/frontend/agriquill-ide/src/lib/` (or `src/` for components).
+`frontend/...` means `AgroGuard-Unified/apps/agroguard-web/src/features/farm-simulation/lib/` (or `components/`). `backend/agriquill/` means `AgroGuard-Unified/backend/agriquill/agriquill/`, and `backend/app/` means `AgroGuard-Unified/backend/agroguard/app/`.
 
 ## 9. Next steps (post-pilot)
 
-1. Ensemble Kalman filter that learns each paddy's percolation and Kc online.
-2. Conformal prediction for P10-P90 bands with a coverage guarantee.
+1. Prove or drop the filter that learns each paddy's percolation and Kc. It runs in shadow today.
+2. Prove or drop conformal bands. They run in shadow today, and their coverage must be measured on farm readings.
 3. Bund-aware fill-and-spill water flow, with live Kalman depth and its uncertainty shown in 3D.
-4. Real elevation (Copernicus GLO-30) and Sentinel-2 NDVI in place of generated textures (TO VERIFY).
+4. Finer real elevation (Copernicus GLO-30, access TO VERIFY).
 
 ## Sources
 
@@ -220,5 +220,4 @@ Full framework: `AI_EVALUATION.md`.
 - AI advice: [Digital Green FarmerChat](https://digitalgreen.org/about), [Bayer E.L.Y.](https://www.futurefarming.com/smart-farming/bayer-pilots-generative-ai-tool-for-agriculture/), [Syngenta Cropwise AI (AWS)](https://aws.amazon.com/blogs/machine-learning/syngenta-develops-a-generative-ai-assistant-to-support-sales-representatives-using-amazon-bedrock-agents)
 - Mapping and machines: [Google Agricultural Understanding API](https://developers.google.com/agricultural-understanding), [Google AI models expand to Vietnam](https://vov5.vov.gov.vn/digital-life/google-expands-india-tested-ai-agriculture-models-to-vietnam-to-strengthen-food-resilience-2260463.vov5), [John Deere See & Scout](https://www.croplife.com/management/croplife-retail-week-john-deeres-2027-tech-reveal-with-see-scout-ai-cameras-and-the-road-to-autonomy/), [CropX digital twins](https://venturebeat.com/business/cropx-acquires-dacom-to-boost-digital-twins-for-agriculture)
 - Why agtech fails: [AgTechNavigator on the UNL study](https://www.agtechnavigator.com/Article/2026/01/28/why-agtech-start-ups-failed-last-year-and-a-playbook-for-2026), [UNL white paper](https://digitalcommons.unl.edu/biosysengpres/83), [BharatAgri shutdown](https://entrackr.com/exclusive/exclusive-bharatagri-shuts-down-operations-amid-funding-crunch-10646984), [60 Decibels / Gates study](https://agfundernews.com/smallholder-farmer-adoption-of-agtech-high-but-inconsistent-says-new-study-from-60-decibels-w-gates-foundation)
-- Regional competitors: `reports/AI Youth Festa agri AI rivals.md`
-- Evaluation framework: `docs/agriquill/AI_EVALUATION.md`
+- Regional competitors: [competitive analysis](AgroGuard-Unified/docs/FARM_MAP_COMPETITIVE.md) and [technical edge](AgroGuard-Unified/docs/FARM_MAP_TECH_EDGE.md)

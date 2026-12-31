@@ -33,7 +33,7 @@ Review the original 34 work cards and the [offline acceptance checks](todo.md#of
 - Trace a reading from local save through sync, retries, server confirmation and reporting. Specify what the farmer sees during an outage and after a partial failure.
 - Trace competing orders against one lot. Identify who can commit stock and how to recover if the cache, worker or database fails.
 - Plan for bursts of device data and country reports. Record the assumptions behind capacity estimates and the tests that would prove them.
-- Track [136 engineering steps](engineering.csv), [40 systems tasks](systems.csv), [790 role checks](role-checks.csv) and [1,152 journey cases](journey-cases.csv) separately. See the [current evidence and remaining work](spiral-1-decisions.md) for the 2,118 rows.
+- Track [136 engineering steps](engineering.csv), [40 systems tasks](systems.csv), [915 role checks](role-checks.csv) and [1,152 journey cases](journey-cases.csv) separately. The four files hold 2,243 rows. See the evidence and remaining work for [Spiral 1](spiral-1-decisions.md) and [Spirals 2 to 5](spiral-2-5-results.md).
 
 ## Three people, one chain of evidence
 

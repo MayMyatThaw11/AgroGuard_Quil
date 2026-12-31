@@ -1,6 +1,6 @@
 # Farm map delivery checklist
 
-Spiral 1 is underway. [Verified work and remaining risks](spiral-1-decisions.md) · [Plan](plan.md) · [Review and replay instructions](review.md) · [Calculation cases](impact.md)
+Spiral 1 stays open for rows that need people, real devices or fresh evidence, and the user has asked for Spirals 2 to 5 to begin. A tick means the card's own proof passed, not that its spiral is closed. [Verified work and remaining risks](spiral-1-decisions.md) · [Plan](plan.md) · [Review and replay instructions](review.md) · [Calculation cases](impact.md)
 
 Use the [spiral sequence](spirals.md) to order the work. Filter [engineering tasks](engineering.csv), [systems work](systems.csv), [role checks](role-checks.csv) and [journey cases](journey-cases.csv) by parent. All begin open.
 

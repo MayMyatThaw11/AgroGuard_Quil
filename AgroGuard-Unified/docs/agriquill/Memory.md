@@ -1,5 +1,8 @@
 # AgriQill handoff · regional Harvest and offline research
 
+> **History, 19 December 2026.** For the current state read [project memory](../../../MEMORY.md). The [documentation map](../../../README.md#documentation-map) shows how this fits.
+
+
 **Next work** — Read the [engineering handoff](plan/HANDOFF.md), [full plan](plan/README.md) and [local data guide](plan/04-data-guide.md). The plan is a documentation snapshot against merged code `5223466`. The checkpoint below records the preceding work. Its branch names and publication steps are historical.
 
 ## Current checkpoint

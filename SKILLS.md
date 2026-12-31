@@ -21,6 +21,7 @@ The quick run checks role fixtures, builds the web app, compares the running API
 | Market repeat | `& $python tasks/run_spiral1.py --suite market` | Session continuity, hidden supply, buyer order and stock race. |
 | Browser regression | `& $python tasks/run_spiral1.py --suite full` | Reviewer switch, matrix, interruptions, restart, offline clock jump, budget, startup, assignment, capture, navigation, procurement, stock and connected simulation. |
 | Register integrity | `& $python tasks/verify_spiral.py` | References, dimensions, actor coverage and recorded guard outcomes. |
+| Role scope | `& $python tasks/check_role_scope.py --output <new folder>` | Replays all 183 operations as an assigned farmer, IT, a revoked farmer, the next farmer on the same phone and revoked IT. Uses a disposable store with outside network blocked. |
 | Open work gate | `& $python tasks/verify_spiral.py --require-spiral-1` | Exits nonzero for missing required IDs or any incomplete Spiral 1 row. Physical evidence and reviewer sign-off are separate. |
 
 ## Regression commands

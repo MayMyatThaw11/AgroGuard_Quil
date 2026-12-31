@@ -179,3 +179,11 @@ AUTH-015-I, 056-I, 077-I and 104-I now require named IT for unrestricted product
 ## 2026-12-29T13:24:31 Map and restoration integration
 
 IT-only May opened the unlocated duplicate farm by ID, navigated Hinthada and switched to Ann on the same browser. The reopened private audit contained directory, sites and scoped proposal reads. All four fixture proposals remained pending. Access tests passed 28/28 after adding a nonempty site and field checks. Running the integrated harness next.
+
+## 2026-12-29T13:26:10 Revocation recheck AUTH-015-R, 056-R and 077-R
+
+Codex owns the response middleware and regression test. Same client should discard a private IT response after revocation, then deny the replacement identity direct access to each old view. Check cache headers and stored audit count. The full browser process has already loaded the first implementation.
+
+## Shared phone and unknown risk checkpoint
+
+All three direct reads after IT revocation and farmer replacement denied access without new audit rows. The original responses lacked cache instructions. The private no-store regression now passes with the full 31-test access file. UX-05-2 exposed an unsupported zero risk count for three unknown farms. The 23 rollup tests now cover unknown, mixed and known cases. End-to-end repeat pending.

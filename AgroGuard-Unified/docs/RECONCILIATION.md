@@ -1,5 +1,8 @@
 # Reconciliation report
 
+> **History, October 2026 merge.** For the current state read [project memory](../../MEMORY.md). The [documentation map](../../README.md#documentation-map) shows how this fits.
+
+
 How `AgroGuard-Unified` was assembled from the two original repositories
 (`AgriBackend/Agriculture` and `agroquill/Agriqill`, both kept untouched as
 recovery sources) and the standalone `platform-gateway`. Written during the

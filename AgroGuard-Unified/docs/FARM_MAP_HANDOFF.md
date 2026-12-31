@@ -1,4 +1,7 @@
-# Farm map handoff
+# Farm map build log · October 2026
+
+> **History, October 2026 build log.** For the current state read [project memory](../../MEMORY.md). The [documentation map](../../README.md#documentation-map) shows how this fits.
+
 
 The farm map feature (code name AgriQill) runs on branch `farm-simulation`. The full plan is in BUILD_PLAN_BACKEND.md and BUILD_PLAN_FRONTEND.md at the workspace root. Agent rules are in `AGENTS.md` and `CLAUDE.md`. The phase gate is `npm run verify:farm-map`, together with the `verify` skill.
 

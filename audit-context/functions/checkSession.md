@@ -1,3 +1,7 @@
+# Trace: checking the browser session
+
+[Back to the startup trace](../DOSSIER.md)
+
 ## `checkSession` in AgroGuard-Unified/apps/agroguard-web/src/features/farm-simulation/lib/sessionGate.ts (L10-L17)
 
 Paths below use the farm feature root for `main.tsx`, `components/` and `lib/`. Web paths start at `AgroGuard-Unified/apps/agroguard-web/`. Backend paths start at `AgroGuard-Unified/backend/agriquill/agriquill/`.

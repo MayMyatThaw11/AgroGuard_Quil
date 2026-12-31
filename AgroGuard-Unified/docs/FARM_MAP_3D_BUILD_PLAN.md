@@ -1,5 +1,8 @@
 # Farm map 3D build plan
 
+> The 3D view is outside the pilot scope. The current order of work is in [the six spirals](../../tasks/spirals.md). [Documentation map](../../README.md#documentation-map).
+
+
 Owner request (23 Oct): take the farm map to a detailed 3D view that holds thousands of real fields, using Three.js, React Three Fiber, Blender MCP and Spline MCP.
 
 ## Status on 24 Oct: single-farm 3D view (branch farm-simulation)

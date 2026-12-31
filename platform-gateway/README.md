@@ -1,5 +1,8 @@
 # Agriculture Platform gateway
 
+> **History, replaced by the [workspace gateway](../AgroGuard-Unified/gateway/README.md).** For the current state read [project memory](../MEMORY.md). The [documentation map](../README.md#documentation-map) shows how this fits.
+
+
 `localhost:4000` forwards, in a single hop, straight to AgroGuard's own landing
 page. That page is the one true entry point. AgroGuard's dashboard sidebar
 (after signing in) carries an **Open AgriQill IDE** action, below the nav

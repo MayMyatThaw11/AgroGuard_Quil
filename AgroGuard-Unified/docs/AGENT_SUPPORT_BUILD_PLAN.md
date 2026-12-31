@@ -1,5 +1,8 @@
 # Agent support build plan
 
+> Covers the agent vault and council only. The current order of work is in [the six spirals](../../tasks/spirals.md). [Documentation map](../../README.md#documentation-map).
+
+
 Source: `agentsupport.md` (owner, 23 Oct). Owner decision on 23 Oct: build all 5 phases. torch, onnxruntime and google-cloud-bigquery are approved. BigQuery needs a GCP project from the owner.
 
 ## Status on 23 Oct

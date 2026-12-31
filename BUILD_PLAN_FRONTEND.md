@@ -1,6 +1,35 @@
 # AgriQill Frontend Build Plan
 
-> **For the frontend team.** This file should be all you need: the app you're working in, the design rules that keep it from looking vibe-coded, every screen to build or change, how to prove each one beats the current screen, and the facts and limits behind it. **Nothing in sections 5-12 is built yet.** Values marked TO VERIFY are not final and are logged in `docs/agriquill/OPEN_QUESTIONS.md`. Every benefit is a **design target**. The backend team has the companion `BUILD_PLAN_BACKEND.md`. IDs like B-TS-2 there match F-TS-1 here.
+> **For the frontend team.** This file should be all you need: the app you're working in, the design rules that keep it from looking vibe-coded, every screen to build or change, how to prove each one beats the current screen, and the facts and limits behind it. The plan was written on 22 October 2026 and much of it has since been built: see [build status](#build-status--30-december-2026). Values marked TO VERIFY are not final and are logged in `OPEN_QUESTIONS.md`. Every benefit is a **design target**. The backend team has the companion `BUILD_PLAN_BACKEND.md`. IDs like B-TS-2 there match F-TS-1 here.
+
+> Paths in this plan come from the original AgriQill repository. In this workspace, read `backend/` as `AgroGuard-Unified/backend/agriquill/` and `AGRIQILL/source/frontend/agriquill-ide/src/` as `AgroGuard-Unified/apps/agroguard-web/src/features/farm-simulation/`. `OPEN_QUESTIONS.md`, `AI_EVALUATION.md`, `DATA_SOURCES.md` and `reports/` stayed in that repository and are not here.
+
+## Build status · 30 December 2026
+
+Read from the code and its tests. The [backend plan](BUILD_PLAN_BACKEND.md#build-status--30-december-2026) lists what each screen can rely on. No "beats old when" test has been run with cooperative staff.
+
+| Status | Items |
+|---|---|
+| Built | F-W0-1, F-W0-2, F-W0-3, F-TS-1, F-TS-2, F-AG-1, F-AG-2, F-AG-3, F-AG-6, F-ML-5, F-GIS-1, F-TR-5, F-CW-4 |
+| Running in shadow, behind the experimental flag | F-GIS-3 |
+| Partly built | See the next table |
+| Waiting for its backend item | F-TS-5, F-AG-4, F-AG-5, F-OP-4, F-ML-1 to F-ML-4, F-TR-1, F-TR-3 |
+| Not built | F-TS-3, F-TS-4, F-AG-7, F-OP-2, F-GIS-4, F-3D-1, F-3D-2, F-3D-3, F-3D-4, F-3D-6, F-DS-1 |
+| Needs approval for a new dependency | F-CW-0 |
+
+| Partly built | What is missing |
+|---|---|
+| F-DS-2 | The colour check runs in `scripts/verify-farm-map.mjs`. The repository has no CI workflow. 417 older raw colours are allowed until they are replaced. |
+| F-OP-1 | Travel time is a line on the task card, not a block on the timeline. |
+| F-OP-3 | Crew tasks show whether their numbers were checked. Field proposals do not. |
+| F-AG-8 | Certificate, fumigation and lot forms work online only. There is no seed-lot or cadmium form. |
+| F-GIS-2 | Cloudy dates are greyed in the farm panel. There is no map layer. |
+| F-3D-5 | Plants grow by day. There is no wind movement. |
+| F-TR-2 | Lots show their certifier. There is no lab result or "untested" label. |
+| F-TR-4 | The record chain is shown. There is no "record verified" check with an anchor date. |
+| F-CW-1 | New text is in English and Burmese. No native speaker has reviewed it. |
+| F-CW-2 | Readings, photos, decisions and blocked jobs wait offline. Record forms do not. |
+| F-CW-3 | Views load on demand. The 3 second budget has not been measured on a phone. |
 
 ## 1. How we work
 

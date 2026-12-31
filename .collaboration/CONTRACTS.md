@@ -32,3 +32,50 @@ No new response fields. A buyer-only outlook, nearby comparison, town balance an
 ## 2026-12-29T12:57+06:30 Spiral 1 access and restore
 
 GET /contracts, /ledger, /sites and /proposals require named IT for unrestricted production review. Preserve scoped projections and public demo filtering. Sites have no scope filter and require IT in production. A successful IT read records the authenticated account, fixed purpose, farm filter or null and row count in private access-audit.jsonl. Fail closed with 503 if it cannot be recorded. No proposal patch text for IT or farmers. No added trade or decision grants. GET /contracts/{farm_id}/capture keeps its existing fields by default. Assigned field users can request ?include_crop=true to receive the contract crop_id per plot when declared, with no new location or identity fields. Old cached plots without crop information cannot auto-reopen.
+
+## Credentialed reads on a shared phone
+
+Farm API responses to requests bearing a farm code, producer token or Authorization header carry Cache-Control private, no-store, including handled denials. Offline field state remains in the assignment-scoped store. No request or payload migration.
+
+## 2026-12-29 Claude: IT audit, simulation results and AgroGuard guards
+
+- Every authenticated IT request except health, session and market status is written to the private access audit as `it_access` with the account, method and route, farm and device before it runs. If it cannot be recorded the API answers 503. The four review routes keep their existing `it_review` entry.
+- `GET /sim/status/{task_id}` answers 404 unless the caller's account started that run. Clients must poll with the session that started it.
+- AgroGuard: `/demo/reset` and `/demo-scenarios/{id}/reset` answer 404 in production. `/council/ping` and `/council/chat` answer 422 for an `endpoint` that is not a built-in or configured provider address.
+
+## 2026-12-30 Claude: selling, settlement, IT desk and blocked jobs
+
+All paths start with `/api/v1/agriquill`. The [inventory](../tasks/evidence/api-inventory.csv) lists all 183 operations.
+
+**Sign-in**
+
+- `GET /auth/me` can now answer `workspace: "seller"`. This is a phone that claimed a farmer card. It can use `/market/*` only. Everything else answers 403 "selling access only".
+- A phone that has both an access code and a farmer card acts as the access code. A card code works once.
+
+**Changes that existing clients will notice**
+
+- A listing stays hidden from buyers until the farmer records consent. Consent lasts 30 days unless the farmer picks another period, up to 180 days. Listings made before this change have no consent, so buyers stop seeing them until the farmer agrees. Demo listings are not affected.
+- `POST /farms/{farm_id}/onboard` answers 422 for a file it cannot use. Repeating an import keeps fields and animals that were added later.
+- Comparison results carry `yield_basis`, which says where the yield came from.
+
+**New operations**
+
+| Who | Operation |
+|---|---|
+| Seller | `POST /market/listings/{listing_id}/consent`, `POST /market/listings/{listing_id}/inspection`, `POST /market/lots/derive`, `POST /market/offers/{offer_id}/rejected` |
+| Both parties to a sale | `POST /market/offers/{offer_id}/cancel`, `POST /market/offers/{offer_id}/freight-quote`, `GET` and `POST /market/offers/{offer_id}/settlement` |
+| Farm team | `GET` and `POST /contracts/{farm_id}/followups`. A manager closes one with evidence through `POST /contracts/{farm_id}/followups/{followup_id}/resolve`. |
+| IT only | `/admin/report`, `/admin/report/export`, `/admin/report/farms/{farm_id}`, `/admin/report/farms/{farm_id}/region`, `/admin/national-accounts`, `/admin/national-accounts/releases`, `/admin/harvest-outlook`, `/admin/recovery`, `/admin/recovery/jobs/{run_id}/retry`, `/admin/incidents`, `/admin/incidents/{case_id}/reviewer`, `/admin/incidents/{case_id}/resolve` |
+
+Repeating a request with the same ID returns the first result. Reusing the ID with different details answers 409.
+
+## 2026-12-31 Claude: plan checks, sale details and farm names
+
+These are additions. A client that ignores them keeps working, except where noted.
+
+- `GET /contracts/{farm_id}/capture` also returns `name`, the farm's display name.
+- The approval request accepts optional `task_title` and `paddy_id`. With `farm_id`, the server rechecks the current plan before it accepts an approval. It refuses with `REJECTED_TASK_BLOCKED` and the reason when the task is blocked, `REJECTED_PLAN_CHANGED` when the named task is no longer in the plan, and `REJECTED_PLAN_NOT_READY` when the plan failed or has no current weather. The recheck runs whenever the request carries `farm_id`, even without the two new fields. A request without `farm_id` gets no plan check.
+- `GET /market/preorders/mine` also returns `sales`, the buyer's own offers for each order. `offers` is still the count.
+- `GET /market/listings/mine` also returns `left_kg`, the kg not yet committed. Sales carry `goods_price_mmk_kg`, the agreed price per kg.
+- An account with buying access can use the four sale operations in the table above: cancel, freight quote, statement and settlement. Each one still checks that the caller is a party to that sale.
+- `POST /farms/{farm_id}/parcels/{parcel_id}/boundary-review` records a review of an imported field boundary.

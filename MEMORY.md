@@ -2,9 +2,9 @@
 
 This is shared repository context. Refresh it from Git, the four registers and the latest run manifests before relying on it. Keep personal notes and credentials out of this file.
 
-## Resume here · 29 December 2026
+## Resume here · 30 December 2026
 
-**Spiral 1 is open.** The user assigned implementation and independent testing to Codex. Read [current ownership](.collaboration/TASKS.md) before claiming a file. The current branch is `codex/agriqill-workflows`. No push, deployment or transition to Spiral 2 is implied.
+**Spiral 1 is open.** Its remaining rows need a reviewed Burmese speaker, a real phone in airplane mode, 72 elapsed hours, or fresh evidence for access cases. Spirals 2 to 5 are coded. [Their results](tasks/spiral-2-5-results.md) name the proof for each row and what is left. No spiral has been accepted. Read [current ownership](.collaboration/TASKS.md) before claiming a file. Work is on `codex/farm-sim`, which starts from `codex/agriqill-workflows`. No deployment is implied.
 
 | Source checkpoint | What changed | Reproduction |
 |---|---|---|
@@ -16,7 +16,15 @@ This is shared repository context. Refresh it from Git, the four registers and t
 
 The separate [reviewer-switch proof](tasks/evidence/spiral-1-decisions/switch/run.json) at ed01cb6 and its clean repeat held the old assignment draft without sending it.
 
-The latest register snapshot is 474 passed, 452 in progress, 131 open and 8 blocked. Use `python tasks/verify_spiral.py --require-spiral-1` for current counts. The earlier full-run register log predates this evidence reconciliation. Passing tests and passing cases have different denominators.
+Use `python tasks/verify_spiral.py` for current register counts. The earlier full-run register log predates this evidence reconciliation. Passing tests and passing cases have different denominators.
+
+## Recent behaviour changes · 29 and 30 December 2026
+
+- Every IT request is recorded before it runs, and refused if it cannot be recorded. A simulation result is returned only to the account that ran it. See [contracts](.collaboration/CONTRACTS.md).
+- `tasks/check_role_scope.py` replays all 183 operations as five sessions on a disposable store. [Its results](tasks/evidence/role-scope.csv) are saved per operation.
+- A farmer card opens selling only. Its phone cannot read farm records. A card code works once, so signing out of a card phone loses access until the cooperative helps.
+- Listings are hidden from buyers until the farmer records consent. Older listings have none.
+- AgroGuard refuses its demo reset in production and accepts only configured addresses for the AI provider check.
 
 ## Next independent work
 

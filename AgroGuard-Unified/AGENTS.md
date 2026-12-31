@@ -7,7 +7,7 @@ The workspace rules in `../AGENTS.md` still apply (commit prefixes, `-` bullet b
 - `backend/agroguard`: the AgroGuard API (FastAPI, PostgreSQL, MongoDB for health updates). Port 8000.
 - `backend/agriquill`: the farm map API (FastAPI, SQLite stores, a hash-chained ledger). Port 8010. The code still uses the name AgriQill. In docs and UI, call it the farm map.
 - `gateway`: the single entry on port 4000.
-- Plans: `../BUILD_PLAN_BACKEND.md` and `../BUILD_PLAN_FRONTEND.md`. IDs such as B-TS-2 match between the two files. Handoff: `docs/FARM_MAP_HANDOFF.md`.
+- Plans: `../BUILD_PLAN_BACKEND.md` and `../BUILD_PLAN_FRONTEND.md`. IDs such as B-TS-2 match between the two files. Current state: `../MEMORY.md`. October build log: `docs/FARM_MAP_HANDOFF.md`.
 
 ## Commands
 - Everything: `npm run verify:farm-map` from this folder.

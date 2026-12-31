@@ -1,4 +1,7 @@
-# Farm map future plan
+# Farm map: later ideas
+
+> Ideas written on 25 October 2026. The current order of work is in [the six spirals](../../tasks/spirals.md). [Documentation map](../../README.md#documentation-map).
+
 
 Written 25 Oct on branch `farm-simulation`, after commits 50c850f, 4057436 and 840e343. Each item says why it is next (with the evidence that exists today), what to build, which files it touches, how to know it is done, and what can go wrong. Paths are under `apps/agroguard-web/src/features/farm-simulation/` unless they start with `backend/`, `docs/` or `scripts/`.
 

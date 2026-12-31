@@ -1,3 +1,7 @@
+# Trace: loading farms onto the map
+
+[Back to the startup trace](../DOSSIER.md)
+
 ## `useOwnFarms` in AgroGuard-Unified/apps/agroguard-web/src/features/farm-simulation/components/farmmap/useOwnFarms.ts (L110–197)
 
 **Purpose** — Supply the map with contract-backed farms and their latest available observations. Map geometry, the list of farms, and a restored farm selection all consume these results (L185–196, sibling `FarmMapView.tsx` L211–218, L336–356, L526–542).

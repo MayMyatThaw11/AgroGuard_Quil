@@ -1,8 +1,26 @@
-# AgriQill Farm Sim | Teamwork prompt
+# Farm map | Current assignment
 
 [Project memory](../MEMORY.md) · [Runbook](../SKILLS.md) · [Latest verification](../tasks/spiral-1-decisions.md) · [Field review](../tasks/myanmar-field-review.md)
 
-## Current assignment
+Spirals 2 to 5 are coded and tested on synthetic data. Continue from [what is left in each row](../tasks/spiral-2-5-results.md).
+
+## Current assignment · 31 December 2026
+
+Each contributor writes only in its own files.
+
+| Who | Work | May edit |
+|---|---|---|
+| Claude | Web app, farm map APIs, their tests, registers, commits and the push | `apps/agroguard-web/`, `backend/agriquill/` except the model files, `tasks/`, documents |
+| Antigravity | The model and data items in [the handoff](CLAUDE_HANDOFF.md) | The files listed there as theirs, and [their log](ANTIGRAVITY.md) |
+| Independent reviewer, not assigned yet | Review of Claude's uncommitted work and repeats of the open D rows, in a separate clone | `.collaboration/REVIEW.md` only |
+
+Codex no longer works on this project. [Its log](CODEX.md) stays as history. The reviewer reports a problem with the file, line and steps to repeat it. Claude fixes it. Do not deploy, trade, dispatch, move funds or promote a model. Only Claude pushes, to `codex/farm-sim`, once the checks pass.
+
+## Earlier assignment · 29 December 2026
+
+The user asked Claude to finish the Spiral 1 work that software can finish, then to work through Spirals 2 to 5. Antigravity owns machine learning models and data pipelines. Do not deploy, trade, dispatch, move funds or promote a model. A spiral closes only under the [closure rules](../tasks/spirals.md#closure-rules), so later work can start while an earlier spiral still waits for people or hardware.
+
+## Earlier assignment · 28 December 2026
 
 The user reassigned Spiral 1 to Codex on 28 December 2026. Codex owns frontend, backend, security, simulation, contracts, tests, evidence and registers. Antigravity, pause edits and report any uncommitted work in your log. Stay in Spiral 1. Do not start Spiral 2, deploy, trade, dispatch, move funds or promote a model.
 

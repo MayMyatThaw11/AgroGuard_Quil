@@ -182,3 +182,4 @@
 "POST","/api/v1/agriquill/market/offers/{offer_id}/freight-quote","Trade parties","Delivery","403","Unresolved","403","401","403","403","guard-checks.csv"
 "GET","/api/v1/agriquill/market/offers/{offer_id}/settlement","Trade parties","Payment report","403","Unresolved","403","401","403","403","guard-checks.csv"
 "POST","/api/v1/agriquill/market/offers/{offer_id}/settlement","Trade parties","Payment report","403","Unresolved","403","401","403","403","guard-checks.csv"
+"GET","/api/v1/agriquill/market/listings/mine","Producer","Seller history","Unresolved","Unresolved","Unresolved","Unresolved","Unresolved","Unresolved","guard-checks.csv"

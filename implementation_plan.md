@@ -1,5 +1,8 @@
 # Plan: Farm Simulation subscription (demo)
 
+> Covers only the free farm limit and demo checkout. The current order of work is in [the six spirals](tasks/spirals.md). [Documentation map](README.md#documentation-map).
+
+
 Goal: every user can try **3 different farms** in the Farm Simulation for free. After that, a **mock card checkout** unlocks **Pro** (unlimited farms). Demo only, so no real payment provider.
 
 ## Decisions made

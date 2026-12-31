@@ -1,6 +1,9 @@
-# AgriQill handoff for the next engineering session
+# AgriQill workflow release handoff · December 2026
 
-**Current handoff** · The implementation branch is `codex/agriqill-workflows`, based on `399c0b7`. Read [implementation and demo](IMPLEMENTATION.md) and [verification and open checks](VERIFICATION.md) first. The original planning checklist below describes the starting point. Do not repeat it or use historical publication instructions.
+> **History, 19 to 21 December 2026.** For the current state read [project memory](../../../../MEMORY.md). The [documentation map](../../../../README.md#documentation-map) shows how this fits.
+
+
+The implementation branch is `codex/agriqill-workflows`, based on `399c0b7`. Read [implementation and demo](IMPLEMENTATION.md) and [verification and open checks](VERIFICATION.md) first. The original planning checklist below describes the starting point. Do not repeat it or use historical publication instructions.
 
 ## Product goal
 

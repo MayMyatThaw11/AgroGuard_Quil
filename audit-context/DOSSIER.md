@@ -1,5 +1,8 @@
 # Farm map startup and farm selection
 
+> **History, 28 December 2026.** For the current state read [project memory](../MEMORY.md). The [documentation map](../README.md#documentation-map) shows how this fits.
+
+
 Source snapshot `028b3796cb1b1f3abcb3ffa4075dcea05ed9bdad`. The three records below cover the default route from the browser session check through the visible farm list. This is a source trace. Timings, map tile performance, writes and the accuracy of simulation results are outside its scope.
 
 Paths below start in `AgroGuard-Unified/apps/agroguard-web/src/features/farm-simulation` for the browser and `AgroGuard-Unified/backend/agriquill/agriquill` for Python.

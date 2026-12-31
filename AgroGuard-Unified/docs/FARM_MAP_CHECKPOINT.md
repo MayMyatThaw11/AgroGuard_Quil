@@ -1,4 +1,7 @@
-# Farm map handoff · 13 December 2026
+# Farm map checkpoint · 13 December 2026
+
+> **History, 13 December 2026.** For the current state read [project memory](../../MEMORY.md). The [documentation map](../../README.md#documentation-map) shows how this fits.
+
 
 **Paused by the user.** Local checkpoint on `codex/asean-field`, based on `feature/unified-workspace` at `a6a6bf5`. No push, PR, merge or scheduled job. When the user returns and resumes, finish the implementation, run an independent final review, fix findings and push the reviewed work to the feature branch on the authorized remote. Do not force push or overwrite the shared branch.
 

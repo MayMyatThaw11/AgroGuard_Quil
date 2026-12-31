@@ -1,3 +1,7 @@
+# Trace: listing visible farms
+
+[Back to the startup trace](../DOSSIER.md)
+
 ## `contracts_list` in AgroGuard-Unified/backend/agriquill/agriquill/api/main.py (L1200–L1210)
 
 **Purpose.** Give the map and scenario chooser a list of visible farm summaries with a separate indication of scenario access. The route is GET `/api/v1/agriquill/contracts` (api/main.py L289, L1200–L1210, L2279–L2285). Backend paths below start at the Python package. Web paths start at `apps/agroguard-web/src/features/farm-simulation` under AgroGuard-Unified.

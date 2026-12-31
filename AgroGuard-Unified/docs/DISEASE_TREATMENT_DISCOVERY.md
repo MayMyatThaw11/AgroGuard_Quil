@@ -1,5 +1,8 @@
 # Disease detection: fertilizer and spray advice, discovery
 
+> AgroGuard leaf advice, separate from the farm map. The current order of work is in [the six spirals](../../tasks/spirals.md). [Documentation map](../../README.md#documentation-map).
+
+
 Status: research notes before building. Nothing here is built yet. Items marked **VERIFY** need a
 Myanmar agronomist or the Plant Protection Division (PPD) before the app says them to a farmer.
 
