@@ -43,6 +43,12 @@ test('The rehearsal reads as three options, the water and an honest model note',
   assert.match(lines[3].text, /about 3600 m³/);
 });
 
+test('A field without a recorded area says the water volume is not known', () => {
+  const line = rehearsalLines({ ...REHEARSAL, water_m3: null }, null, null, en, day).find((l) => l.id === 'water');
+  assert.equal(line?.text, 'Water to bring in: not known, because this field has no recorded area.');
+  assert.doesNotMatch(line?.text ?? '', /\d/);
+});
+
 test('A dry season leads with the no-rain case and names its source', () => {
   const season = { town: 'Maubin, Ayeyarwady', spi_class: 'moderately dry', stress_weight: 'likely' as const };
   const lines = rehearsalLines(REHEARSAL, season, null, en, day);

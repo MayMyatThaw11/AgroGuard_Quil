@@ -6,7 +6,7 @@
  * shape and throws a plain Error with the server's detail on a non-2xx.
  */
 
-import type { ActuationVerdict, CropCatalog, FarmCheck, LivePlan, OpsPlan, Proposal } from '../data/ops/types';
+import type { ActuationVerdict, BoundaryState, CropCatalog, FarmCheck, LivePlan, OpsPlan, Proposal } from '../data/ops/types';
 import { ApiError, BusyError } from './apiError.ts';
 import type { ContractSpec } from './contractFarm.ts';
 import { parseRetryAfter } from './http.ts';
@@ -181,8 +181,8 @@ export interface OpsPlanRequest {
     id: string;
     crop_id: string;
     stage: string;
-    days_since_planting: number;
-    area_ha: number;
+    days_since_planting: number | null;
+    area_ha: number | null;
     water_depth_cm: number[];
     ndvi: number[];
   }[];
@@ -237,6 +237,8 @@ export interface ActuationRequest {
   approval_pin?: string;
   challenge_token?: string;
   farm_id?: string;
+  task_title?: string;
+  paddy_id?: string | null;
 }
 
 export async function evaluateActuation(body: ActuationRequest) {
@@ -270,8 +272,15 @@ export async function lintAgri(scriptContent: string, signal?: AbortSignal) {
 }
 
 export async function getContract(farmId: string, signal?: AbortSignal) {
-  return request<{ farm_id: string; is_valid: boolean; contract: ContractSpec | null; sha256: string }>(
+  return request<{ farm_id: string; is_valid: boolean; contract: ContractSpec | null; sha256: string; boundaries?: Record<string, BoundaryState> }>(
     `/api/v1/agriquill/contracts/${encodeURIComponent(farmId)}`, { signal }
+  );
+}
+
+export async function reviewBoundary(farmId: string, parcelId: string, sha256: string, reviewer: string) {
+  return request<BoundaryState>(
+    `/api/v1/agriquill/farms/${encodeURIComponent(farmId)}/parcels/${encodeURIComponent(parcelId)}/boundary-review`,
+    { method: 'POST', body: JSON.stringify({ boundary_sha256: sha256, reviewed_by: reviewer }) }
   );
 }
 
@@ -280,7 +289,7 @@ export interface ContractListing {
   name: string | null;
   location: [number, number] | null;
   parcels: number;
-  area_ha: number;
+  area_ha: number | null;
   herds: number;
   valid: boolean;
   seed: boolean;
@@ -396,7 +405,7 @@ export interface ReadingRequest {
 export interface FarmSummary {
   farm_id: string;
   name: string | null;
-  contract: { valid: boolean; sha256: string; standard: string | null; parcels: number; area_ha: number; to_verify: number };
+  contract: { valid: boolean; sha256: string; standard: string | null; parcels: number; area_ha: number | null; to_verify: number };
   monitoring: { sensor_ok: number; scout_72h: number; model: number; unknown: number; paddies: number } | null;
   weather: { provider: string; sha256: string; retrieved_at: string } | null;
   work: { tasks: number; scheduled: number; blocked: { title: string; reason: string }[] };
@@ -1383,6 +1392,8 @@ export interface FarmReport {
 
 export interface ReportFarmDetail extends Omit<ReportFarm, 'users'> {
   users: { account: string; name: string }[];
+  location: [number, number] | null;
+  parcel_list: { id: string; area_ha: number | null; crop_id: string | null }[];
   harvests: {
     id: string;
     parcel: string;
@@ -1432,13 +1443,37 @@ export interface NationalAccounts {
     reason: string | null;
     complete_farms: number;
     enrolled_farms: number;
+    excluded: { farm_id: string; reason: string }[];
   };
   share_pct: number | null;
   share_reason: string | null;
 }
 
-export function getNationalAccounts(period: string, signal?: AbortSignal) {
-  return request<NationalAccounts>(`${ADMIN}/national-accounts?period=${encodeURIComponent(period)}`, { signal });
+export interface AccountsQuery {
+  period: string;
+  price_basis: string;
+  series?: string;
+}
+
+export function getNationalAccounts(query: AccountsQuery, signal?: AbortSignal) {
+  return request<NationalAccounts>(`${ADMIN}/national-accounts?${new URLSearchParams({ ...query })}`, { signal });
+}
+
+export function importOfficialRelease(release: OfficialRelease) {
+  return adminSend<OfficialRelease>('POST', '/national-accounts/releases', { ...release, country: 'MM' });
+}
+
+export interface FarmReturn {
+  farm_id: string;
+  period: string;
+  price_basis: string;
+  output_mmk: number | null;
+  intermediate_mmk: number | null;
+  source: string;
+}
+
+export function recordFarmReturn(row: FarmReturn) {
+  return adminSend<{ revision: number }>('POST', '/national-accounts/returns', { ...row, kind: 'farm' });
 }
 
 export interface OutlookFigures {
@@ -1482,8 +1517,49 @@ interface RecoverySection<Row> {
   rows: Row[];
 }
 
+export type UploadPath = 'records' | 'photos';
+
+export interface UploadOutage {
+  path: UploadPath;
+  started: string;
+  ended: string | null;
+  cause: 'no_check' | 'check_failed';
+  verified: boolean;
+  repair_due: string;
+  repair_late: boolean;
+}
+
+export interface PhotoWaiting {
+  reference: string;
+  farm_id: string | null;
+  device: string;
+  since: string;
+  deadline: string;
+  adjusted_deadline: string;
+  waited_s: number;
+  counted_s: number;
+  late: boolean;
+}
+
+export interface ReleaseEvent {
+  event: string;
+  at: string;
+  actor: string;
+  release: string;
+  left: string | null;
+  reason: string | null;
+  problems: string[] | null;
+  changed: string[] | null;
+  test_group: string | null;
+}
+
 export interface RecoveryView {
   checked_at: string;
+  uploads: RecoverySection<{ path: UploadPath; state: 'working' | 'down' | 'not_checked'; checked_at: string | null }> & {
+    outages: UploadOutage[];
+    photos_waiting: PhotoWaiting[];
+  };
+  releases: RecoverySection<ReleaseEvent> & { current: string | null; paused: boolean };
   market: RecoverySection<never>;
   services: { name: string; affects: string; state: string; failures: number }[];
   feeds: RecoverySection<{ farm_id: string; device: string; state: string; last_seen: string | null }>;

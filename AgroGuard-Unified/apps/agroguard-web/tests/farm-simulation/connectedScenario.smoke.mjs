@@ -12,7 +12,11 @@ const errors = [],
   writes = [];
 page.setDefaultTimeout(12000);
 const button = (name) => page.getByRole('button', { name, exact: true });
-const nav = (name) => page.locator('button[aria-label="' + name + '"]').click();
+const nav = async (name) => {
+  const tab = page.getByRole('tab', { name: new RegExp('^' + name) });
+  if (!(await tab.isVisible())) await page.locator('[aria-controls=aq-rail-more]').click();
+  await tab.click();
+};
 const shot = (name) => page.screenshot({ path: join(process.env.AQ_EVIDENCE || tmpdir(), 'aq-connected-' + name + '.png') });
 page.on('pageerror', (err) => errors.push(err.message));
 page.on('request', (r) => {
@@ -31,7 +35,7 @@ try {
   assert.equal((await account.locator('strong').innerText()).toLowerCase(),process.env.AQ_USER.trim().toLowerCase());
   await page.keyboard.press('Escape');
   await account.waitFor({state:'hidden'});
-  await nav('Agents');
+  await nav('Alerts');
   await button('Try Maubin paddy').click();
   await button('Inspect sensor').click();
   await button('Restore with a new reading').click();
@@ -109,7 +113,7 @@ try {
   assert.equal(JSON.parse(decodeURIComponent(exported.slice(exported.indexOf(',')+1))).yield_basis.source,'entered');
   assert.match(result, /40 kg/);
   assert.match(result, /—/);
-  await nav('Tests');
+  await nav('Checks');
   await button('Replay evidence').click();
   await page.getByText(/Next day · Preset reading/).waitFor();
   const cdp = await page.context().newCDPSession(page);
@@ -119,7 +123,7 @@ try {
   };
   for (const width of [1440, 876, 375]) {
     await page.setViewportSize({ width, height: width === 375 ? 812 : 768 });
-    for (const dest of ['Agronomy', 'Explorer', 'Agents', 'Tests', 'Knowledge', 'Workflows']) {
+    for (const dest of ['Crop tools', 'Drafts', 'Alerts', 'Checks', 'Records', 'Work plans']) {
       await nav(dest);
       await page.locator('.aq-case summary').filter({ hasText: 'AQ-MM-0001-F01' }).waitFor();
       assert(
@@ -140,7 +144,7 @@ try {
     const times = [];
     for (let i = 0; i < 40; i++) {
       const start = performance.now();
-      await nav(i % 2 ? 'Workflows' : 'Agents');
+      await nav(i % 2 ? 'Work plans' : 'Alerts');
       await page
         .locator(i % 2 ? '.aq-hybrid:visible' : '.aq-case-body .wb-proposal:visible')
         .first()
@@ -163,12 +167,12 @@ try {
     });
   }
   await page.emulateMedia({reducedMotion:'reduce'});
-  const workflows = page.getByRole('tab', { name: 'Workflows' });
+  const workflows = page.getByRole('tab', { name: /^Work plans/ });
   await workflows.focus();
   await page.keyboard.press('ArrowDown');
-  assert.equal(await page.locator(':focus').getAttribute('aria-label'),'Agents');
+  assert.equal((await page.locator(':focus').textContent()).trim(), 'Checks');
   await page.keyboard.press('ArrowUp');
-  assert.equal(await page.locator(':focus').getAttribute('aria-label'),'Workflows');
+  assert.equal((await page.locator(':focus').textContent()).trim(), 'Work plans');
   const sources = button('Data sources');
   await sources.focus();
   await page.keyboard.press('Enter');
@@ -196,7 +200,7 @@ try {
   await button('Play timeline').click();
   const run = await started;
   const cancelled = page.waitForEvent('requestfailed', req=>req===run);
-  await nav('Agents');
+  await nav('Alerts');
   await page.getByText(/Next day · Preset reading/).waitFor();
   await page.locator('.aq-case summary').click();
   page.once('dialog', (dialog) => dialog.accept());
@@ -207,7 +211,7 @@ try {
   await page.unroute(runUrl);
   assert(run.failure(), 'Field switch should abort the old playback request');
   assert.equal(await page.getByText(/Next day · Preset reading/).count(), 0);
-  await nav('Workflows');
+  await nav('Work plans');
   assert.equal(await form.getByLabel('Aggregate paddy').inputValue(), '');
   assert.equal(await form.getByText(/Preview assumption/).count(), 0);
   await button('Fleet').click();
@@ -223,7 +227,7 @@ try {
   await page.getByRole('button',{name:/Drone 3 ·/,pressed:true}).waitFor();
   await page.getByText(/User-assumed transfer per move.*12 seconds/).waitFor();
   await shot('three');
-  await nav('Agents');
+  await nav('Alerts');
   await page.locator('.aq-case summary').click();
   let denied = false;
   await page.route('**/agriquill/contracts', (r) =>
@@ -261,7 +265,7 @@ try {
   await button('smoke / second').click();
   await button('Field evidence').waitFor();
   denied = true;
-  await nav('Workflows');
+  await nav('Work plans');
   await page.locator('.aq-case [role=alert]').waitFor();
   assert.equal(await form.count(), 0);
   assert.equal(await page.locator('.aq-case summary').innerText(), 'Choose a field');
@@ -281,13 +285,13 @@ try {
   const loading=page.waitForRequest('**/agriquill/contracts/smoke');
   await button('smoke / second').click();
   await loading;
-  await nav('Agents');
+  await nav('Alerts');
   await page.locator('.aq-case summary').click();
   await button('Try Shwebo · Field 2').click();
   release();
   await button('Inspect sensor').waitFor();
   await page.route('**/agriquill/weather/now?*',route=>route.fulfill({status:503,json:{detail:'offline'}}));
-  await nav('Agronomy');
+  await nav('Crop tools');
   await page.getByLabel(/Manual scenario temperature/).fill('29');
   await button('Remove').click();
   await page.getByLabel(/Simulated area/).fill('1');
@@ -299,7 +303,7 @@ try {
   await page.getByLabel(/Rise/).fill('-6');
   await page.getByText('0 cm',{exact:true}).waitFor();
   assert.match(await page.locator('.aq-case summary').innerText(),/AQ-MM-0062-F02/);
-  await nav('Explorer');
+  await nav('Drafts');
   const source=page.getByLabel('Edit agricultural scenario source');
   const original=await source.inputValue();
   page.once('dialog',dialog=>dialog.dismiss());
@@ -314,7 +318,7 @@ try {
   await page.locator('.aq-case > button').first().click();
   await form.waitFor();
   await page.getByRole('button', { name: 'ထွက်ရန်', exact: true }).waitFor();
-  assert(await page.locator('.fv-global').evaluate((el) => el.scrollWidth <= el.clientWidth));
+  assert(await page.locator('.aq-rail').evaluate((el) => el.scrollWidth <= el.clientWidth));
   await shot('burmese');
   await nav('ဒေသနှင့် မှတ်တမ်းများ');
   const burmeseYield = page.locator('.aq-yield:visible').first();

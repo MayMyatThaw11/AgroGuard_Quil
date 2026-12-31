@@ -20,17 +20,27 @@ export interface OpsRect {
   d: number;
 }
 
+export interface BoundaryState {
+  area_source: 'boundary' | 'stated' | null;
+  state: 'reviewed' | 'not_reviewed' | 'no_boundary';
+  boundary_sha256: string | null;
+  origin: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+}
+
 export interface OpsPaddy {
   id: string;
   cropId: string;
   cropName: string;
   stage: OpsStage;
-  daysSincePlanting: number;
-  areaHa: number;
+  daysSincePlanting: number | null;
+  areaHa: number | null;
   rect: OpsRect;
   ripeness: number;
   ring?: [number, number][];
   osm?: string;
+  boundary?: BoundaryState;
 }
 
 export interface OpsWeatherDay {
@@ -274,7 +284,7 @@ export interface Rehearsal {
   target_cm: number;
   floor_cm: number;
   lift_cm: number;
-  water_m3: number;
+  water_m3: number | null;
   branches: { hold: RehearsalBranch; act: RehearsalBranch; dry: RehearsalBranch };
   forecast_rain_mm: number;
   status: string;

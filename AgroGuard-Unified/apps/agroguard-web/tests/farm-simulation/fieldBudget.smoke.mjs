@@ -28,7 +28,7 @@ try {
     await page.locator('.si-submit').tap();
     const auth = await (await verified).json();
     assert.deepEqual(auth.farms, ['farm_a']);
-    await page.getByRole('heading', { name: 'farm_a', exact: true }).waitFor();
+    await page.locator('.field-header').getByText('farm_a', { exact: true }).waitFor();
     const plot = page.locator('main li').getByRole('button', { name: /F-01/ });
     await plot.waitFor();
     assert(await plot.isEnabled());

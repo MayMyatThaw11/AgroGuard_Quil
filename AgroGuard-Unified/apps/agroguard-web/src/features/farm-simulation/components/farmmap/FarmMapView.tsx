@@ -72,7 +72,7 @@ import { type BuyerPlace } from './BuyerBoard.tsx';
 import { BuyerMapShell } from './BuyerMapShell.tsx';
 import type { Farm } from '../../lib/farmmap/farmMapTypes.ts';
 import { marketAccess } from '../../lib/farmmap/marketAccess.ts';
-import type { FarmPlace } from '../../lib/farmIdentity.ts';
+import { markFarm, type FarmBookmark, type FarmPlace } from '../../lib/farmIdentity.ts';
 import { useMarketAccess } from './useMarketAccess.ts';
 import { MarketAccessNote } from './MarketAccessNote.tsx';
 import { useToasts } from './useToasts.ts';
@@ -80,14 +80,13 @@ import { useViewCounts } from './useViewCounts.ts';
 
 const HarvestWatch = React.lazy(() => import('./HarvestWatch.tsx'));
 
-export type FarmBookmark = Pick<FarmTarget, 'id' | 'kind' | 'contract'> & { field: string };
-
 interface FarmMapViewProps {
   bookmark?: React.RefObject<FarmBookmark | null>;
   onOpenFleet: () => void;
   onOpenOps: (farmId: string) => void;
   focus?: { lat: number; lon: number } | null;
   onPlace?: (place: FarmPlace | null) => void;
+  notice?: React.ReactNode;
 }
 
 const RIGHT_WIDTH = 360;
@@ -103,7 +102,7 @@ interface Spot {
 
 const spotAt = (lat: number, lon: number): Spot => ({ lat: Number(lat.toFixed(SPOT_DECIMALS)), lon: Number(lon.toFixed(SPOT_DECIMALS)) });
 
-export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps, focus = null, bookmark, onPlace }) => {
+export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps, focus = null, bookmark, onPlace, notice }) => {
   const restore = useRef(bookmark?.current);
   const t = useT();
   const my = useLang() === 'my';
@@ -263,19 +262,16 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
       }
       setMini(false);
       setSeason(s=>s && target.kind==='own' && s.farmId===target.id && s.parcelId===mainField(target)?.id ? s : null);
-      const field = mainField(target)?.id;
       restore.current = null;
-      if (bookmark) bookmark.current = field ? { kind: target.kind, id: target.id, contract: target.contract, field } : null;
       setFarmView(target);
     },
-    [engine, push, t, mini, bookmark],
+    [engine, push, t, mini],
   );
   const capture = useCallback(
     (centre: { lat: number; lon: number }) => (engine ? captureOmt(engine.map(), centre) : Promise.resolve({ features: [], partial: true })),
     [engine],
   );
   const closeView = useCallback(() => {
-    if (bookmark) bookmark.current = null;
     setFarmView(null);
     setMini(false);
     requestAnimationFrame(()=> {
@@ -286,7 +282,7 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
     const saved = savedCamera.current;
     savedCamera.current = null;
     if (saved && engine && !mini) engine.map().jumpTo(saved);
-  }, [engine, mini, bookmark]);
+  }, [engine, mini]);
   const openOwn = useCallback(
     (farmId: string, parcelId: string | null) => {
       const found = ownFarms.find((f) => f.id === farmId);
@@ -369,22 +365,23 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
     if (!booted || !engine || !saved) return;
     if (saved.kind === 'own' && (!own.loaded || own.offline(saved.id))) return;
     restore.current = null;
-    if (bookmark) bookmark.current = null;
     if (selectionRef.current || tracing || route) return;
+    if (bookmark) bookmark.current = null;
+    onPlace?.(null);
     if (saved.kind === 'example') {
       const example = data.farmById[saved.id];
       if (!example) return;
       const target = fromExample(example, saved.field);
       if (!target.fields.some(f => f.id === saved.field)) return;
       pick({ kind: 'farm', id: saved.id, field: saved.field }, true);
-      openView(target);
+      if (saved.open) openView(target);
     } else {
       const live = ownFarms.find(f => f.id === saved.id && f.sha256 === saved.contract);
-      if (!live?.spec.parcels.some(p => p.id === saved.field && (p.boundary?.length ?? 0) >= 3)) return;
-      pick({ kind: 'own', farm: saved.id, parcel: saved.field }, true);
-      openOwn(saved.id, saved.field);
+      if (!live || (saved.field && !live.spec.parcels.some(p => p.id === saved.field && (p.boundary?.length ?? 0) >= 3))) return;
+      pick({ kind: 'own', farm: saved.id, parcel: saved.field || undefined }, saved.open);
+      if (saved.open) openOwn(saved.id, saved.field);
     }
-  }, [booted, engine, own.loaded, ownFarms, bookmark, data, openOwn, openView, pick, tracing, route]);
+  }, [booted, engine, own.loaded, ownFarms, bookmark, data, openOwn, openView, pick, tracing, route, onPlace]);
 
   const changeOffline = useCallback(
     (next: boolean) => {
@@ -671,15 +668,21 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
     overviewStats,
   ]);
 
-  const shownKind = farmView?.kind ?? (farm ? 'example' : ownFarm ? 'own' : null);
-  const shownId = farmView?.id ?? farm?.id ?? ownFarm?.id ?? null;
-  const shownLabel = farmView?.label ?? farm?.name ?? ownFarm?.spec.farm.name ?? null;
-  const shownParcel = farmView ? mainField(farmView)?.id ?? null
-    : selection?.kind === 'farm' ? selection.field ?? null : selection?.kind === 'own' ? selection.parcel ?? null : null;
-  const shownContract = farmView ? farmView.contract ?? null : ownFarm?.sha256 ?? null;
+  const shown = useMemo(() => {
+    if (farmView) return farmView;
+    if (farm) return fromExample(farm, selection?.kind === 'farm' ? selection.field ?? null : null);
+    const target = ownFarm && fromOwn(ownFarm.id, ownFarm.spec, selection?.kind === 'own' ? selection.parcel ?? null : null);
+    return target && { ...target, contract: ownFarm.sha256 };
+  }, [farmView, farm, ownFarm, selection]);
+  const mark = useMemo<FarmBookmark | null>(() => markFarm(shown, !!farmView)
+    ?? (ownFarm ? { kind: 'own', id: ownFarm.id, contract: ownFarm.sha256, field: '', open: false } : null), [shown, farmView, ownFarm]);
+  const shownLabel = shown?.label ?? ownFarm?.spec.farm.name ?? null;
+  const ownChecking = !farmView && !ownFarm && selection?.kind === 'own' && own.offline(selection.id);
   useEffect(() => {
-    onPlace?.(shownKind && shownId ? { kind: shownKind, farmId: shownId, label: shownLabel, parcelId: shownParcel, contract: shownContract } : null);
-  }, [onPlace, shownKind, shownId, shownLabel, shownParcel, shownContract]);
+    if (restore.current || ownChecking) return;
+    if (bookmark) bookmark.current = mark;
+    onPlace?.(mark && { kind: mark.kind, farmId: mark.id, label: shownLabel, parcelId: mark.field || null, contract: mark.contract ?? null });
+  }, [bookmark, onPlace, mark, shownLabel, ownChecking]);
 
   const latest = farmView?.kind === 'own' ? ownFarms.find(f => f.id === farmView.id) : undefined;
   const activeFarm = latest?.sha256 === farmView?.contract ? latest : undefined;
@@ -697,10 +700,8 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
       closeView();
       return;
     }
-    const field = mainField(next)?.id;
-    if (bookmark) bookmark.current = field ? { kind: 'own', id: latest.id, field, contract: latest.sha256 } : null;
     setFarmView({ ...next, contract: latest.sha256 });
-  }, [latest, farmView, own.loaded, own.error, bookmark, closeView]);
+  }, [latest, farmView, own.loaded, own.error, closeView]);
   const example = farmView?.kind==='example' ? data.farmById[farmView.id] : undefined;
   const timeline = season && (!farmView || (activeFarm && season.farmId===activeFarm.id && season.parcelId===mainField(farmView)?.id)) ? (
     <SeasonTimeline run={season.run} parcelId={season.parcelId} year={season.year} engine={season.engine}
@@ -768,6 +769,7 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
         {booted && engine && panels.left && layerTab !== 'harvest' ? <Minimap engine={engine} loaded={stats.chunks.loaded} evicted={stats.chunks.evicted} /> : null}
       </div>
       <div className="aq-fm-right">
+        {notice}
         {panels.right ? (
           <AqPanel label={t('farmMap.view.details')} side="right" hideLabel={t('farmMap.view.hideDetails')} onHide={() => togglePanels('right')}>
             {(selection || spot) && !route && !tracing ? (

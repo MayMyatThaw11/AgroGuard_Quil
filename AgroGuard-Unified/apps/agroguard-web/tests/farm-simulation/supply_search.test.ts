@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { translate, type Key, type Vars } from '../../src/features/farm-simulation/lib/i18n.ts';
-import { basisText, bandTone, landedText, searchParams, type SupplyRow } from '../../src/features/farm-simulation/lib/farmmap/supplySearch.ts';
+import { basisText, bandTone, landedText, pickedKg, searchParams, type SupplyRow } from '../../src/features/farm-simulation/lib/farmmap/supplySearch.ts';
 
 const t = (key: Key, vars?: Vars) => translate('en', key, vars);
 const row = (extra: Partial<SupplyRow>): SupplyRow => ({
@@ -35,4 +35,18 @@ test('search params carry only what was filled in', () => {
   assert.equal(q.get('by'), '2027-03-20');
   assert.equal(q.has('budget'), false);
   assert.equal(searchParams({ produce: 'tomato', lat: 1, lon: 2, kg: 0, budget: '1200', radius: 50, by: '' }).get('budget'), '1200');
+});
+
+test('the basket adds up only the farms the buyer chose', () => {
+  const result = {
+    groups: [
+      { town: 'Pathein', km: 15, kg_ready: 3000, listings: [row({ id: 'a', qty_kg: 1000 }), row({ id: 'b', qty_kg: 2000 })] },
+      { town: 'Hinthada', km: 40, kg_ready: 500, listings: [row({ id: 'c', qty_kg: 500 })] },
+    ],
+    radius_km: 50,
+    reference_price: null,
+  };
+  assert.equal(pickedKg(result, new Set(['a', 'c'])), 1500);
+  assert.equal(pickedKg(result, new Set()), 0);
+  assert.equal(pickedKg(null, new Set(['a'])), 0);
 });

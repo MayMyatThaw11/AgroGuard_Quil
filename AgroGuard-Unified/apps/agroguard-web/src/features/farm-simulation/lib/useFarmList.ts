@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { listContracts, type ContractListing } from './api.ts';
+import type { ContractListing } from './api.ts';
+import { sharedContracts } from './contractList.ts';
 
 export interface FarmList {
   status: 'loading' | 'ready' | 'error';
@@ -15,7 +16,7 @@ export function useFarmList(): FarmList {
   useEffect(() => {
     const ac = new AbortController();
     setState((previous) => ({ ...previous, status: 'loading' }));
-    listContracts(AbortSignal.any([ac.signal, AbortSignal.timeout(LIST_MS)])).then(
+    sharedContracts(AbortSignal.any([ac.signal, AbortSignal.timeout(LIST_MS)]), attempt > 0).then(
       (body) => {
         if (!ac.signal.aborted) setState({ status: 'ready', farms: body.contracts });
       },

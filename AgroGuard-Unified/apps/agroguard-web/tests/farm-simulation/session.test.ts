@@ -9,6 +9,7 @@ import {
   WRONG_OWNER,
   activeSession,
   currentSession,
+  fieldFarmName,
   fieldPlots,
   rememberPlot,
   sameName,
@@ -111,7 +112,9 @@ test('sessionGate: TimeoutError resumes stored farmer session, 503 returns error
     sign_in_required: true,
   });
   await signIn('Daw Mya', 'code-mya');
-  fieldPlots('farm-delta', [{ id: 'PD-01', device_id: 'dev-1' }]);
+  fieldPlots('farm-delta', [{ id: 'PD-01', device_id: 'dev-1' }], 'Delta rice farm');
+  assert.equal(fieldFarmName('farm-delta'), 'Delta rice farm');
+  assert.equal(fieldFarmName('farm-other'), null);
 
   // TimeoutError falls back to resumeStoredSession() when a farmer session is stored.
   globalThis.fetch = (async () => {

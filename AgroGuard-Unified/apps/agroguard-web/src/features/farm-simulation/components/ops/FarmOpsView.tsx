@@ -9,8 +9,8 @@ import {
 import { getCropCatalog, planLive, planOperations } from '../../lib/api.ts';
 import type { OpsFarm } from '../../data/ops/types.ts';
 import { ApiError, writeErrorText } from '../../lib/apiError.ts';
-import { farmLoadProblem } from '../../lib/contractFarm.ts';
-import { toLiveView, type LiveView } from '../../lib/liveOps.ts';
+import { farmLoadProblem, outlineCredit } from '../../lib/contractFarm.ts';
+import { shownData, toLiveView, type LiveView } from '../../lib/liveOps.ts';
 import { useFarmField } from '../field/useFarmField.ts';
 import { buildOpsPlanRequest } from '../../lib/opsPayload.ts';
 import { toOverrides } from '../../lib/paddySettings.ts';
@@ -45,7 +45,7 @@ export const FarmOpsView: React.FC<FarmOpsViewProps> = ({ farmId, onBack, readOn
   const source = useOpsStore((s) => s.source);
   const setSource = useOpsStore((s) => s.setSource);
   const choice = useOpsFarm(id, source === 'live');
-  if (choice.farm) return <OpsWorkspace farm={choice.farm} hasFixture={choice.hasFixture} onBack={onBack} readOnly={readOnly} />;
+  if (choice.farm) return <OpsWorkspace key={choice.farm.id} farm={choice.farm} hasFixture={choice.hasFixture} onBack={onBack} readOnly={readOnly} />;
   return (
     <div className="ops-shell">
       <div className="ops-root items-center justify-center p-4">
@@ -154,7 +154,7 @@ const OpsWorkspace: React.FC<OpsWorkspaceProps> = ({ farm, hasFixture, onBack, r
     inflight.current?.abort();
     const controller = new AbortController();
     inflight.current = controller;
-    setPlanLoading();
+    setPlanLoading(farm.id);
     if (fixturePayload === null) {
       planLive(farm.id, controller.signal)
         .then((result) => {
@@ -194,9 +194,11 @@ const OpsWorkspace: React.FC<OpsWorkspaceProps> = ({ farm, hasFixture, onBack, r
 
   const field = useFarmField(farm.id, replan, readOnly);
   const live = source === 'live' ? liveView : null;
-  const activeHistory = live?.history ?? history;
-  const activeWeather = live?.forecastWeather ?? forecastWeather;
-  const activeDates = live?.forecastDates ?? forecastDates;
+  const {
+    history: activeHistory,
+    forecastWeather: activeWeather,
+    forecastDates: activeDates,
+  } = useMemo(() => shownData(source, live, { history, forecastWeather, forecastDates }), [source, live, history, forecastWeather, forecastDates]);
 
   useEffect(() => {
     const ac = new AbortController();
@@ -258,6 +260,7 @@ const OpsWorkspace: React.FC<OpsWorkspaceProps> = ({ farm, hasFixture, onBack, r
           onReplan={replan}
           onBack={toMap}
           hasFixture={hasFixture}
+          staleNote={live?.staleNote ?? null}
           onOpenComposer={() => setComposerDraft({ x: -20, z: -30, paddyId: farm.paddies[0]?.id ?? null })}
           activeMissionCount={missions.filter((m) => m.phase !== 'done').length}
         />
@@ -279,7 +282,7 @@ const OpsWorkspace: React.FC<OpsWorkspaceProps> = ({ farm, hasFixture, onBack, r
                 : ground.status === 'error'
                   ? `Surroundings unavailable (${ground.error}) · ${locationLabel(farm.lat, farm.lon)}`
                   : realBoundaries
-                    ? `${locationLabel(farm.lat, farm.lon)} · paddy boundaries © OpenStreetMap contributors (ODbL) · ${GROUND_CREDIT[ground.view ?? groundView]}`
+                    ? `${locationLabel(farm.lat, farm.lon)} · ${outlineCredit(farm.paddies)} · ${GROUND_CREDIT[ground.view ?? groundView]}`
                     : ground.view === 'sat'
                       ? `Satellite at ${locationLabel(farm.lat, farm.lon)} · paddy outlines are the plan layout, not surveyed boundaries · ${GROUND_CREDIT.sat}`
                       : `Surroundings at ${locationLabel(farm.lat, farm.lon)} · ${GROUND_CREDIT[ground.view ?? groundView]}`}

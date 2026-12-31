@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { LivePlan } from '../../src/features/farm-simulation/data/ops/types.ts';
-import { blockedLabel, slotLabel, toLiveView } from '../../src/features/farm-simulation/lib/liveOps.ts';
+import { approvalHold, blockedLabel, shownData, slotLabel, toLiveView } from '../../src/features/farm-simulation/lib/liveOps.ts';
+import { useOpsStore } from '../../src/features/farm-simulation/store/opsStore.ts';
 import { observedDates } from '../../src/features/farm-simulation/components/ops/crewMeta.ts';
 
 const day = (date: string, rain = 0, wind = 2) => ({
@@ -20,7 +21,7 @@ const LIVE: LivePlan = {
   local_now: '2026-10-14T09:00',
   contract_sha256: 'sha256:abc',
   weather: {
-    source: { provider: 'Open-Meteo forecast API (hourly)', url: 'u', retrieved_at: 't', sha256: 'sha256:0123456789abcdef0123' },
+    source: { provider: 'Open-Meteo forecast API (hourly)', url: 'u', retrieved_at: '2026-10-14T02:30:00+00:00', sha256: 'sha256:0123456789abcdef0123' },
     stale: false,
     timezone: 'Asia/Yangon',
     licence: 'non-commercial',
@@ -73,4 +74,37 @@ test('schedule slots and gate reasons read as plain language', () => {
   assert.match(blockedLabel('NO_GATE_WINDOW:wind:6.3>5.5') ?? '', /wind above the limit \(6\.3>5\.5\)/);
   assert.match(blockedLabel('NO_GATE_WINDOW:washout:12 mm in 6 h>10.0') ?? '', /rain within 6 h/);
   assert.equal(blockedLabel('REJECTED_WIND_EXCEEDED'), 'REJECTED_WIND_EXCEEDED');
+});
+
+test('live data that has not arrived is empty, never the demo history', () => {
+  const demo = { dates: ['2026-10-01'], weather: [], depthCm: { 'PD-01': [4] }, ndvi: { 'PD-01': [0.6] } };
+  const shown = shownData('live', null, { history: demo, forecastWeather: [{ rainMm: 2, tempC: 30, rhPct: 70, windMs: 2 }], forecastDates: ['2026-10-02'] });
+  assert.deepEqual(shown, { history: { dates: [], weather: [], depthCm: {}, ndvi: {} }, forecastWeather: [], forecastDates: [] });
+  assert.equal(shownData('fixture', null, { history: demo, forecastWeather: [], forecastDates: [] }).history, demo);
+});
+
+test('a plan that is not current cannot be approved, in English and Burmese', () => {
+  assert.equal(approvalHold('ready', false), null);
+  for (const status of ['offline', 'loading', 'idle'] as const) {
+    assert.match(approvalHold(status, false) ?? '', /old plan|new plan/i);
+    assert.match(approvalHold(status, true) ?? '', /အစီအစဉ်/);
+  }
+});
+
+test('opening another farm never keeps the last farm plan, water or animals', () => {
+  const view = toLiveView(LIVE);
+  assert.ok(view);
+  const store = useOpsStore.getState();
+  store.setLive(view.plan, view.sourceLabel, view.water, view.herds);
+  store.setPlanLoading(view.plan.farm_id);
+  assert.equal(useOpsStore.getState().plan, view.plan);
+  store.setPlanLoading('another_farm');
+  const now = useOpsStore.getState();
+  assert.deepEqual([now.plan, now.water, now.herds, now.liveLabel], [null, {}, [], null]);
+});
+
+test('a saved forecast says when it was fetched', () => {
+  const view = toLiveView({ ...LIVE, weather: { ...LIVE.weather!, stale: true } });
+  assert.match(view?.staleNote ?? '', /^Saved forecast from \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC, not current$/);
+  assert.equal(toLiveView(LIVE)?.staleNote, null);
 });

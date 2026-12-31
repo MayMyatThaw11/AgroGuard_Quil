@@ -37,7 +37,11 @@ function Totals({ totals }: { totals: ReportTotals }) {
   );
 }
 
-function FarmDetail({ farmId, onChanged }: { farmId: string; onChanged: () => void }) {
+const NO_PLACE = ['no_location', 'location_outside_country', 'farm_file_unreadable'];
+
+type Changed = (message: string) => void;
+
+function FarmDetail({ farmId, onChanged }: { farmId: string; onChanged: Changed }) {
   const my = useLang() === 'my';
   const state = useLoaded(useCallback((signal: AbortSignal) => getReportFarm(farmId, signal), [farmId]));
   const { busy, message, run } = useAction(my);
@@ -47,7 +51,8 @@ function FarmDetail({ farmId, onChanged }: { farmId: string; onChanged: () => vo
 
   function save(event: FormEvent) {
     event.preventDefault();
-    void run(() => reviewFarmRegion(farmId, region, reason.trim()), my ? 'သိမ်းပြီးပါပြီ' : 'Region saved', onChanged);
+    const done = `${my ? 'တိုင်း/ပြည်နယ် သိမ်းပြီးပါပြီ' : 'Region saved'}: ${farm?.name ?? farmId}, ${regionName(region, my)}`;
+    void run(() => reviewFarmRegion(farmId, region, reason.trim()), done, () => onChanged(done));
   }
 
   return (
@@ -71,26 +76,39 @@ function FarmDetail({ farmId, onChanged }: { farmId: string; onChanged: () => vo
           ) : (
             <p>{my ? 'မှတ်တမ်းမရှိပါ' : 'None recorded'}</p>
           )}
-          <form className="aq-admin-form" onSubmit={save}>
-            <label>
-              {my ? 'တိုင်း/ပြည်နယ်' : 'Region or state'}
-              <select className="ops-input" required value={region} onChange={(e) => setRegion(e.target.value)}>
-                <option value="">{my ? 'ရွေးပါ' : 'Choose'}</option>
-                {MYANMAR_DIVISIONS.map((row) => (
-                  <option key={row.id} value={row.id}>
-                    {my ? row.my : row.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {my ? 'မည်သို့ စစ်ခဲ့သနည်း' : 'How you checked it'}
-              <input className="ops-input" required maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
-            </label>
-            <button className="wb-button" disabled={busy || !region || !reason.trim()}>
-              {my ? 'သိမ်းရန်' : 'Save region'}
-            </button>
-          </form>
+          <h3>{my ? 'တည်နေရာ' : 'Location'}</h3>
+          <p>
+            {farm.location ? `${farm.location.join(', ')} · ` : ''}
+            {farm.region ? regionName(farm.region, my) : reasonText(farm.location_status, my)}
+          </p>
+          {NO_PLACE.includes(farm.location_status) ? (
+            <p>
+              {my
+                ? 'လယ်ယာက တည်နေရာကို အရင် ပြင်ရမည်။ IT က လယ်ယာတည်နေရာကို မပြင်နိုင်ပါ။'
+                : 'The farm must correct its location first. IT cannot change a farm location.'}
+            </p>
+          ) : (
+            <form className="aq-admin-form" onSubmit={save}>
+              <label>
+                {my ? 'တိုင်း/ပြည်နယ်' : 'Region or state'}
+                <select className="ops-input" required value={region} onChange={(e) => setRegion(e.target.value)}>
+                  <option value="">{my ? 'ရွေးပါ' : 'Choose'}</option>
+                  {MYANMAR_DIVISIONS.map((row) => (
+                    <option key={row.id} value={row.id}>
+                      {my ? row.my : row.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {my ? 'မည်သို့ စစ်ခဲ့သနည်း' : 'How you checked it'}
+                <input className="ops-input" required maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
+              </label>
+              <button className="wb-button" disabled={busy || !region || !reason.trim()}>
+                {my ? 'သိမ်းရန်' : 'Save region'}
+              </button>
+            </form>
+          )}
           {message ? <p role="status">{message}</p> : null}
         </>
       ) : null}
@@ -98,7 +116,7 @@ function FarmDetail({ farmId, onChanged }: { farmId: string; onChanged: () => vo
   );
 }
 
-function FarmList({ farms, onChanged }: { farms: ReportFarm[]; onChanged: () => void }) {
+function FarmList({ farms, onChanged }: { farms: ReportFarm[]; onChanged: Changed }) {
   const my = useLang() === 'my';
   const [open, setOpen] = useState('');
   return (
@@ -107,7 +125,7 @@ function FarmList({ farms, onChanged }: { farms: ReportFarm[]; onChanged: () => 
         <li key={farm.farm_id}>
           <div className="aq-admin-row">
             <div>
-              <strong>{farm.name ?? farm.farm_id}</strong>
+              <strong>{farm.name ?? farm.farm_id}</strong> {farm.name ? farm.farm_id : ''}
               <p className="is-quiet">
                 {areaText(farm.area_ha, my)} · {farm.users} {my ? 'ဦး' : farm.users === 1 ? 'user' : 'users'} · {harvestText(farm.harvest_kg, my)}
                 {farm.region ? '' : ` · ${reasonText(farm.location_status, my)}`}
@@ -142,7 +160,14 @@ export function FarmReportView() {
   const my = useLang() === 'my';
   const state = useLoaded(getFarmReport);
   const { busy, message, run } = useAction(my);
+  const [saved, setSaved] = useState('');
   const report = state.data;
+
+  function changed(text: string) {
+    setSaved(text);
+    state.reload();
+  }
+
   return (
     <section>
       <LoadState
@@ -155,6 +180,7 @@ export function FarmReportView() {
         }
       />
       {message ? <p role="status">{message}</p> : null}
+      {saved ? <p role="status">{saved}</p> : null}
       {report ? (
         <>
           <Totals totals={report.totals} />
@@ -167,7 +193,7 @@ export function FarmReportView() {
                     {regionName(region.region, my)} · {region.totals.farms} {my ? 'လယ်ယာ' : region.totals.farms === 1 ? 'farm' : 'farms'}
                   </summary>
                   <Totals totals={region.totals} />
-                  <FarmList farms={region.farms} onChanged={state.reload} />
+                  <FarmList farms={region.farms} onChanged={changed} />
                 </details>
               ))}
             </div>
@@ -176,7 +202,14 @@ export function FarmReportView() {
             {my ? 'တည်နေရာ မသေချာသေးသော လယ်ယာများ' : 'Farms without a checked location'} · {report.unlocated.totals.farms}
           </h3>
           {report.unlocated.farms.length ? (
-            <FarmList farms={report.unlocated.farms} onChanged={state.reload} />
+            <>
+              <p>
+                {my
+                  ? 'လယ်ယာကိုဖွင့်၊ တည်နေရာကို ယုံကြည်ရသော မှတ်တမ်းနှင့် တိုက်စစ်ပြီး တိုင်း/ပြည်နယ် ရွေးပါ။'
+                  : 'Open a farm, compare its location with a record you trust, then choose the region.'}
+              </p>
+              <FarmList farms={report.unlocated.farms} onChanged={changed} />
+            </>
           ) : (
             <p>{my ? 'မရှိပါ' : 'None'}</p>
           )}

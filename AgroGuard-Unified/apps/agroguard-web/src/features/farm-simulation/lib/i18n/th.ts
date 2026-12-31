@@ -1509,6 +1509,7 @@ export const TH: Dictionary = {
   'farmMap.steps.profile': 'ตั้งค่าฟาร์มของคุณ',
   'farmMap.steps.list': 'ลงผลผลิตของคุณ',
   'farmMap.steps.offer': 'เสนอราคาให้ผู้ซื้อ',
+  'farmMap.steps.chosen': 'ผู้ซื้อเลือกคุณ',
   'farmMap.steps.deliver': 'ส่งของ',
   'farmMap.steps.paid': 'รับเงิน',
   'farmMap.steps.buyTitle': 'คำสั่งซื้อครั้งแรกของคุณ',

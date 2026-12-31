@@ -121,7 +121,7 @@ try {
   await login('Ann','a');
   for (const reload of [false,true]) {
     if (reload) await page.reload();
-    await page.locator('main h1').filter({hasText:/^farm_a$/}).waitFor();
+    await page.locator('main h1 + p').filter({hasText:/^farm_a$/}).waitFor();
     await page.getByRole('button',{name:/F-01/}).waitFor();
     assert.equal(await page.locator('.aq-farmmap,.fv-workspace,.aq-fm-near,option[value=farm_b]').count(),0);
   }

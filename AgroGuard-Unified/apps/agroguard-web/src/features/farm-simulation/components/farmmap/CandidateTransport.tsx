@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronUp, PackageCheck } from 'lucide-react';
-import { goodsPrice, type Candidate } from '../../lib/farmmap/market.ts';
+import type { Candidate } from '../../lib/farmmap/market.ts';
 import { activeLocale, useLang, useT, type Key } from '../../lib/i18n.ts';
 import { AqButton } from '../aq/aqPrimitives.tsx';
-import { CancelSale, SettlementLines } from './SettlementBox.tsx';
+import { BuyerPayment, CancelSale } from './SettlementBox.tsx';
 import { confirmArrival, tradeOf } from './tradeApi.ts';
 
 const mmk = (n: number) => n.toLocaleString(activeLocale());
@@ -40,28 +40,13 @@ const DeliveryForm: React.FC<{ row: Candidate; onDone: () => void }> = ({ row, o
 
 export const CandidateTransport: React.FC<{ row: Candidate; action: React.ReactNode; onChanged: () => void }> = ({ row, action, onChanged }) => {
   const t = useT();
-  const my = useLang() === 'my';
   const trade = tradeOf(row);
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   const best = row.transport[0];
-  const price = goodsPrice(row);
+  const price = row.goods_price_mmk_kg;
 
-  if (row.status === 'delivered') {
-    const agreed = trade.settlement?.agreed_mmk_kg ?? null;
-    return (
-      <>
-        <dl className="aq-fm-facts">
-          <div><dt>{my ? 'ရောက်ရှိ' : 'Arrived'}</dt><dd>{mmk(trade.arrived_kg ?? row.received_kg ?? 0)} kg</dd></div>
-          {row.rejected_kg ? <div><dt>{my ? 'ပယ်ချ' : 'Not accepted'}</dt><dd>{mmk(row.rejected_kg)} kg{trade.reason ? <small>{trade.reason}</small> : null}</dd></div> : null}
-          {trade.accepted_kg !== undefined ? <div><dt>{my ? 'လက်ခံ' : 'Accepted'}</dt><dd>{mmk(trade.accepted_kg)} kg</dd></div> : null}
-          {agreed !== null ? <div><dt>{my ? 'သဘောတူဈေး' : 'Agreed price'}</dt><dd>{mmk(agreed)} MMK / kg</dd></div> : null}
-        </dl>
-        {trade.disputed_kg ? <p className="aq-fm-mk-hint">{my ? 'ပယ်ချထားသော ကုန်ကို လယ်သမား ဆုံးဖြတ်ရန် ကျန်သည်။' : 'The farmer still has to decide what happens to the goods not accepted.'}</p> : null}
-        {trade.settlement ? <SettlementLines value={trade.settlement} /> : null}
-      </>
-    );
-  }
+  if (row.status === 'delivered') return trade.settlement ? <BuyerPayment offerId={row.id} value={trade.settlement} onChanged={onChanged} /> : null;
 
   return (
     <div className="aq-fm-mk-transport">

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { farmPlace, fieldFeature, type FarmPlace } from '../../src/features/farm-simulation/lib/farmIdentity.ts';
+import { askedPlace, farmPlace, fieldFeature, markFarm, type FarmPlace } from '../../src/features/farm-simulation/lib/farmIdentity.ts';
+import { fromExample, fromOwn, mainField } from '../../src/features/farm-simulation/lib/farmview/farmTarget.ts';
+import { getFarmMap } from '../../src/features/farm-simulation/lib/farmmap/farmMapData.ts';
 import { ownFarmsNotice } from '../../src/features/farm-simulation/lib/farmmap/ownFarms.ts';
 
 const place = (farmId: string, parcelId: string | null = null): FarmPlace => ({
@@ -38,4 +40,25 @@ test('a slow contract list is loading, never an empty farm list', () => {
   assert.equal(ownFarmsNotice({ loaded: true, error: null, incomplete: true, count: 0 }), 'incomplete');
   assert.equal(ownFarmsNotice({ loaded: true, error: null, incomplete: false, count: 0 }), 'empty');
   assert.equal(ownFarmsNotice({ loaded: true, error: null, incomplete: false, count: 2 }), null);
+});
+
+test('a farm chosen on the map keeps its name and main field after the 3D view closes', () => {
+  const target = fromExample(getFarmMap().farmById['AQ-MM-0049']);
+  const main = mainField(target)?.id;
+  assert(main);
+  assert.deepEqual(markFarm(target, true), { kind: 'example', id: 'AQ-MM-0049', contract: undefined, field: main, open: true });
+  assert.deepEqual(markFarm(target, false), { ...markFarm(target, true), open: false });
+  assert.equal(markFarm(null, false), null);
+});
+
+test('a farm without a mapped field is still named, with no invented field', () => {
+  const target = fromOwn('farm_a', { farm: { name: 'Plot', location: [16, 95] }, parcels: [{ id: 'F-01' }] } as unknown as Parameters<typeof fromOwn>[1]);
+  assert.equal(markFarm(target && { ...target, contract: 'sha-1' }, false)?.field, '');
+});
+
+test('while a chosen field is checked or refused the header names that farm, not the default one', () => {
+  const inCase = askedPlace({ kind: 'own', id: 'farm_b', contract: 'sha-1', field: 'F-01' });
+  const shown = farmPlace({ view: 'workflow', opened: 'farm_default', onMap: null, inCase });
+  assert.deepEqual(shown, { kind: 'own', farmId: 'farm_b', label: null, parcelId: null, contract: null });
+  assert.equal(askedPlace(null), null);
 });

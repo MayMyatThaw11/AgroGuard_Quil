@@ -154,6 +154,56 @@
   text-overflow: ellipsis;
 }
 
+
+.field-home {
+  display: grid;
+  grid-template-columns: minmax(16px, 1fr) minmax(0, 44rem) minmax(16px, 1fr);
+  align-content: start;
+  padding-block-end: 24px;
+  font-size: 1rem;
+}
+.field-home > * { grid-column: 2; }
+.field-home > .field-header {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: start;
+  gap: 8px;
+  margin-block-end: 16px;
+  padding: 16px max(16px, calc((100% - 44rem) / 2)) 76px;
+}
+.field-header h1 { font-size: 1.5rem; font-weight: 700; line-height: 1.35; }
+.field-header p { font-size: 0.8125rem; }
+.field-header > [role='status'] { grid-column: 1 / -1; order: 1; }
+.field-header > .mb-3 { grid-column: 1 / -1; order: 2; margin: 0; }
+.field-header > .mb-3 :is(label, p) { color: var(--ink); }
+.field-header .ops-input { height: 44px; }
+.field-header .aq-delta { inset-block: auto 0; height: 72px; }
+.field-home .ops-eyebrow { font-size: 1rem; }
+.field-home .ops-task { padding: 16px; }
+.field-home .ops-task h4 { font-size: 1.0625rem; }
+.field-home .ops-task p { font-size: 0.9375rem; }
+.field-home .ops-btn { min-height: 44px; font-size: 0.9375rem; }
+.field-home .field-step { border-color: var(--ops-green); border-width: 2px; }
+.field-home .field-step .field-step-title { font-size: 1.25rem; font-weight: 700; color: var(--ops-ink); }
+.field-step .ops-btn { width: 100%; margin-block-start: 12px; }
+.field-home .aq-request { border-color: var(--ops-amber); border-width: 2px; background: var(--ops-amber-soft); }
+@media (min-width: 768px) {
+  .field-home > .field-header { padding-block-end: 104px; }
+  .field-header .aq-delta { height: 100px; }
+  .field-header > .mb-3 { justify-self: start; }
+}
+@media (max-height: 480px) {
+  .field-home > .field-header { padding-block: 8px 40px; margin-block-end: 8px; }
+  .field-home > nav { margin-block-end: 8px; }
+  .field-home > .field-step { padding-block: 10px; }
+  .field-header .aq-delta { height: 40px; }
+}
+@media (max-height: 480px) and (min-width: 600px) {
+  .field-header > [role='status'] { grid-area: 2 / 1; align-self: center; }
+  .field-header > .mb-3 { grid-area: 2 / 1 / auto / -1; justify-self: end; }
+}
+
 .field-header .ops-btn,
 .field-header .ops-btn.is-icon,
 .field-header ~ * form .ops-btn {

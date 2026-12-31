@@ -1,0 +1,152 @@
+.aq-sky-host {
+  --ink: #1d2a30;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--ink);
+}
+.aq-sky-host:has(> .aq-scene:is([data-phase='night'], [data-phase='sunset'])) {
+  --ink: #fff;
+}
+.aq-scene {
+  --cloud-fill: #fff;
+  --haze: #e9efee;
+  --grey: #a9bac3;
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+:is([data-rain='heavy'], [data-rain='storm']).aq-scene { --cloud-fill: #ccd7dc; --grey: #7e939f; }
+.aq-scene[data-phase='sunset'] { --cloud-fill: #94588a; --haze: #7d6288; --grey: #54506f; }
+.aq-scene[data-phase='night'] { --cloud-fill: #3b4a70; --haze: #4a567a; --grey: #263050; }
+[data-theme='dark'] .aq-scene { filter: brightness(0.86); }
+.aq-scene i { position: absolute; }
+.aq-sky,
+.aq-overcast {
+  inset: 0;
+  opacity: 0;
+  transition: opacity 3s ease-in-out;
+}
+.is-sunrise { background: radial-gradient(circle at 30% 95%, #fff0bd, #ffd3a3 34%, #f7cfc4 58%, #bfdcef 95%); }
+.is-day { background: linear-gradient(#9ed7ef, #e8f6ec 82%); }
+.is-sunset { background: radial-gradient(circle at 84% 92%, #ffdc8a, #f4955f 24%, #8f4f80 52%, #4b3f7a); }
+.is-night { background: linear-gradient(#0f1a3b, #2d4070 88%); }
+[data-phase='sunrise'] > .is-sunrise,
+[data-phase='day'] > .is-day,
+[data-phase='sunset'] > .is-sunset,
+[data-phase='night'] > .is-night { opacity: 1; }
+.aq-overcast { background: var(--grey); opacity: calc(var(--cloud) * 0.55); }
+.aq-sun-track {
+  inset: 0;
+  transform: translate(var(--sun-x), var(--sun-y));
+  transition: transform 60s linear, opacity 3s ease-in-out;
+  opacity: calc(1 - var(--cloud) * 0.7);
+}
+[data-phase='night'] > .aq-sun-track { opacity: 0; }
+.aq-sun {
+  inset: -17px auto auto -17px;
+  width: 34px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #f8c351;
+  box-shadow: 0 0 0 10px rgb(251 220 147 / 45%), 0 0 0 20px rgb(251 220 147 / 20%);
+}
+[data-phase='sunset'] .aq-sun { background: #ffb24a; }
+.aq-moon {
+  inset: 24% 15% auto auto;
+  width: 24px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 40%, #e3dcc0 14%, transparent 15%), radial-gradient(circle at 64% 66%, #e3dcc0 10%, transparent 11%), #f7f0d6;
+  box-shadow: 0 0 0 8px rgb(247 240 214 / 12%);
+}
+.aq-star {
+  width: 2px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff;
+}
+.aq-cloud {
+  inset-inline: 0;
+  transform: translateX(var(--at));
+}
+.aq-cloud svg {
+  fill: var(--cloud-fill);
+  opacity: 0.85;
+  transition: fill 3s ease-in-out;
+}
+.aq-fog {
+  inset: 42% -30% 0;
+  background: radial-gradient(closest-side, var(--haze), transparent);
+  opacity: 0.55;
+}
+.aq-fog.is-back { inset: 58% -10% -12%; }
+[data-fog='fog'] > .aq-fog { opacity: 0.92; }
+.aq-rain {
+  inset: -60%;
+  rotate: 9deg;
+  opacity: 0.45;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='46' height='64' stroke='%2341687c' stroke-width='1.3' stroke-linecap='round'%3E%3Cpath d='M6 6v11M27 26v11M15 44v11M39 50v9'/%3E%3C/svg%3E");
+}
+.aq-rain.is-near { background-size: 69px 96px; }
+:is([data-phase='night'], [data-phase='sunset']) > .aq-rain { filter: brightness(2.1); }
+[data-rain='drizzle'] > .aq-rain.is-near { display: none; }
+:is([data-rain='heavy'], [data-rain='storm']) > .aq-rain { opacity: 0.8; }
+.aq-flash {
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+}
+.aq-delta {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.aq-delta svg {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  height: 100%;
+  max-width: none;
+  aspect-ratio: 20;
+  min-width: 100%;
+  overflow: visible;
+}
+.aq-land { transition: filter 3s ease-in-out; }
+[data-phase='sunset'] .aq-land { filter: brightness(0.72) sepia(0.3); }
+[data-phase='night'] .aq-land { filter: brightness(0.5) saturate(0.8); }
+.aq-palm { transform-box: fill-box; transform-origin: 50% 100%; }
+.aq-delta-signal { fill: #12963f; }
+.aq-delta-wave { stroke: #12963f; }
+.aq-delta[data-alert='true'] .aq-delta-signal { fill: #d2620b; }
+.aq-delta[data-alert='true'] .aq-delta-wave { stroke: #d2620b; }
+:is([data-phase='night'], [data-phase='sunset']) > .aq-delta .aq-delta-signal { fill: #55f08c; }
+:is([data-phase='night'], [data-phase='sunset']) > .aq-delta .aq-delta-wave { stroke: #55f08c; }
+:is([data-phase='night'], [data-phase='sunset']) > .aq-delta[data-alert='true'] .aq-delta-signal { fill: #ffa53d; }
+:is([data-phase='night'], [data-phase='sunset']) > .aq-delta[data-alert='true'] .aq-delta-wave { stroke: #ffa53d; }
+@media (prefers-reduced-motion: no-preference) {
+  .aq-cloud { animation: aq-drift linear infinite; }
+  .aq-palm { animation: aq-sway 3.6s ease-in-out infinite alternate; }
+  .aq-boat { animation: aq-bob 3.2s ease-in-out infinite alternate; }
+  .aq-birds { animation: aq-glide 14s ease-in-out infinite alternate; }
+  .aq-fog { animation: aq-roll 24s ease-in-out infinite alternate; }
+  .aq-fog.is-back { animation-direction: alternate-reverse; }
+  .aq-rain { animation: aq-fall 0.62s linear infinite; }
+  .aq-rain.is-near { --fall: 96px; animation-duration: 0.72s; }
+  :is([data-rain='heavy'], [data-rain='storm']) > .aq-rain { animation-duration: 0.42s; }
+  .aq-flash { animation: aq-flash 9s linear infinite; }
+}
+@keyframes aq-drift { from { transform: translateX(-35%); } to { transform: translateX(105%); } }
+@keyframes aq-sway { from { transform: rotate(calc(var(--sway) * -0.4)); } to { transform: rotate(var(--sway)); } }
+@keyframes aq-bob { from { transform: translateY(-1px) rotate(-0.8deg); } to { transform: translateY(1.5px) rotate(0.8deg); } }
+@keyframes aq-glide { from { transform: translate(-14px, 3px); } to { transform: translate(14px, -3px); } }
+@keyframes aq-roll { from { transform: translateX(-8%); } to { transform: translateX(8%); } }
+@keyframes aq-fall { to { transform: translateY(var(--fall, 64px)); } }
+@keyframes aq-flash { 0%, 93%, 95%, 100% { opacity: 0; } 93.6% { opacity: 0.5; } 95.6% { opacity: 0.32; } }
+.aq-sky-host > :is(.ops-btn, button.ops-btn) {
+  border-color: rgb(29 42 48 / 25%);
+  background: rgb(255 255 255 / 88%);
+  color: #1d2a30;
+}

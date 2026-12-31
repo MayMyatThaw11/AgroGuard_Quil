@@ -72,7 +72,8 @@
   text-decoration: underline;
 }
 .aq-hybrid [role='alert'] {
-  color: #f0b576;
+  color: var(--text-primary);
+  font-weight: 600;
 }
 .aq-hybrid[data-draft-status] dl {
   display: grid;

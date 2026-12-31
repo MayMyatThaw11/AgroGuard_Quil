@@ -148,7 +148,7 @@ export function mapFarmToOpsFarm(farm: MapFarm): OpsFarm | null {
   const base = getFarm((hash(farm.id) % FLEET_FARM_COUNT) + 1);
   if (!base) return null;
   const converted = farmToOpsFarm(base);
-  const total = converted.paddies.reduce((sum, p) => sum + p.areaHa, 0);
+  const total = base.paddies.reduce((sum, p) => sum + p.area, 0);
   const scale = total > 0 ? farm.area / total : 1;
   return {
     ...converted,
@@ -159,7 +159,7 @@ export function mapFarmToOpsFarm(farm: MapFarm): OpsFarm | null {
     lat: farm.lat,
     lon: farm.lon,
     standard: farm.organic ? 'ASEAN_ORGANIC_ASOA' : 'GAP_STANDARD',
-    paddies: converted.paddies.map((p) => ({ ...p, areaHa: +(p.areaHa * scale).toFixed(2) })),
+    paddies: converted.paddies.map((p) => ({ ...p, areaHa: p.areaHa === null ? null : +(p.areaHa * scale).toFixed(2) })),
   };
 }
 

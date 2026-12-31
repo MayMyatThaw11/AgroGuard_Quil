@@ -51,7 +51,7 @@ test('Ops fixture: forecast weather and dates cover the horizon', () => {
 
 test('Ops store: plan lifecycle moves through loading, ready and offline', () => {
   const store = useOpsStore.getState();
-  store.setPlanLoading();
+  store.setPlanLoading('farm_ayeyarwady_demo');
   assert.equal(useOpsStore.getState().planStatus, 'loading');
   store.setPlanOffline('HTTP 502');
   assert.equal(useOpsStore.getState().planStatus, 'offline');

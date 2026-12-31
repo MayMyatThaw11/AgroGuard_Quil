@@ -35,7 +35,7 @@ export interface OpsStoreState {
   setCrewHeight: (height: number) => void;
   select: (selection: OpsSelection) => void;
   hover: (id: string | null) => void;
-  setPlanLoading: () => void;
+  setPlanLoading: (farmId: string) => void;
   setPlan: (plan: OpsPlan) => void;
   setPlanOffline: (error: string) => void;
   setCatalog: (catalog: CropCatalog) => void;
@@ -69,7 +69,12 @@ export const useOpsStore = create<OpsStoreState>((set) => ({
   setCrewHeight: (height) => set({ crewHeight: Math.min(CREW_MAX_HEIGHT, Math.max(CREW_MIN_HEIGHT, Math.round(height))) }),
   select: (selection) => set({ selection }),
   hover: (hovered) => set({ hovered }),
-  setPlanLoading: () => set({ planStatus: 'loading', planError: null }),
+  setPlanLoading: (farmId) =>
+    set((s) => ({
+      planStatus: 'loading',
+      planError: null,
+      ...(s.plan && s.plan.farm_id !== farmId ? { plan: null, liveLabel: null, water: {}, herds: [] } : {}),
+    })),
   setPlan: (plan) => set({ plan, planStatus: 'ready', planError: null }),
   setPlanOffline: (planError) => set({ planStatus: 'offline', planError }),
   setCatalog: (catalog) => set({ catalog }),

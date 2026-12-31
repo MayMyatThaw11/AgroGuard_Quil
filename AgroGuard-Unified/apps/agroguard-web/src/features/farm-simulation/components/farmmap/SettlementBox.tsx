@@ -42,6 +42,52 @@ export const SettlementLines: React.FC<{ value: Settlement }> = ({ value }) => {
   );
 };
 
+const PaymentForm: React.FC<{ offerId: string; value: Settlement; onDone: () => void }> = ({ offerId, value, onDone }) => {
+  const my = useLang() === 'my';
+  const left = Math.max(0, (value.outstanding_mmk ?? 0) - value.reported_mmk);
+  const [reference, setReference] = useState('');
+  const [mmk, setMmk] = useState(left ? String(left) : '');
+  const { busy, error, run } = useAction(onDone);
+  return (
+    <div className="aq-fm-mk-delivery">
+      <label className="aq-fm-pr-field"><span>{my ? 'ပေးချေသော ငွေ (ကျပ်)' : 'Amount paid (MMK)'}</span><input className="aq-fm-input" inputMode="numeric" value={mmk} onChange={(e) => setMmk(e.target.value.replace(/\D/g, ''))} /></label>
+      <label className="aq-fm-pr-field"><span>{my ? 'ငွေလွှဲ နံပါတ်' : 'Payment reference'}</span><input className="aq-fm-input" maxLength={80} value={reference} onChange={(e) => setReference(e.target.value)} /></label>
+      <p className="aq-fm-mk-quiet">{my ? 'လက်ငင်းပေးပါက ရက်စွဲ ရေးပါ။ ဤအက်ပ်က ငွေမလွှဲပေးပါ။ လယ်သမားထံ အကြောင်းကြားခြင်းသာ ဖြစ်သည်။' : 'Paid in cash? Write the date. This app does not send money. It only tells the farmer you paid.'}</p>
+      {error ? <p className="aq-fm-mk-error" role="alert">{error}</p> : null}
+      <AqButton variant="primary" disabled={busy || !reference.trim() || !/^[1-9]\d*$/.test(mmk)} onClick={() => void run(() => recordSettlement(offerId, { kind: 'payment', reference: reference.trim(), mmk: Number(mmk) }))}>{my ? 'လယ်သမားထံ အကြောင်းကြားရန်' : 'Tell the farmer'}</AqButton>
+    </div>
+  );
+};
+
+export const BuyerPayment: React.FC<{ offerId: string; value: Settlement; onChanged: () => void }> = ({ offerId, value, onChanged }) => {
+  const my = useLang() === 'my';
+  const [open, setOpen] = useState(false);
+  if ((value.outstanding_mmk ?? 0) <= value.reported_mmk) return null;
+  return open ? (
+    <PaymentForm offerId={offerId} value={value} onDone={() => { setOpen(false); onChanged(); }} />
+  ) : (
+    <AqButton variant="primary" onClick={() => setOpen(true)}>{my ? 'ငွေပေးပြီးပါပြီ' : 'I have paid'}</AqButton>
+  );
+};
+
+export const ReportedPayments: React.FC<{ offerId: string; value: Settlement; onChanged: () => void }> = ({ offerId, value, onChanged }) => {
+  const my = useLang() === 'my';
+  const { busy, error, run } = useAction(onChanged);
+  const waiting = value.entries.filter((e) => e.kind === 'payment' && e.status === 'reported' && !value.entries.some((other) => other.reverses === e.reference));
+  if (!waiting.length) return null;
+  return (
+    <div className="aq-fm-mk-delivery">
+      {waiting.map((e) => (
+        <AqButton key={e.id} variant="primary" disabled={busy} onClick={() => void run(() => recordSettlement(offerId, { kind: 'payment', reference: e.reference, mmk: e.mmk }))}>
+          {my ? `${money(e.mmk)} ရပြီး` : `${money(e.mmk)} arrived`}
+        </AqButton>
+      ))}
+      <p className="aq-fm-mk-quiet">{my ? 'ငွေ မရသေးပါက မနှိပ်ပါနှင့်။ ဝယ်သူကို ဆက်သွယ်ပါ။' : 'If the money has not arrived, do not press this. Contact the buyer.'}</p>
+      {error ? <p className="aq-fm-mk-error" role="alert">{error}</p> : null}
+    </div>
+  );
+};
+
 export const FarmerSettlement: React.FC<{ offerId: string; value: Settlement; onChanged: () => void }> = ({ offerId, value, onChanged }) => {
   const my = useLang() === 'my';
   const [kind, setKind] = useState<EntryBody['kind']>('payment');
@@ -62,7 +108,7 @@ export const FarmerSettlement: React.FC<{ offerId: string; value: Settlement; on
   const save = () => run(() => recordSettlement(offerId, { kind, reference: reference.trim(), ...(kind === 'reversal' ? { reverses } : { mmk: Number(mmk) }), ...(note.trim() ? { note: note.trim() } : {}) }));
   return (
     <>
-      <SettlementLines value={value} />
+      <ReportedPayments offerId={offerId} value={value} onChanged={onChanged} />
       <details className="aq-fm-group">
         <summary>{my ? 'ရငွေ မှတ်တမ်းတင်ရန်' : 'Record money received'}</summary>
         <div className="aq-fm-mk-delivery">

@@ -3,6 +3,8 @@ import { Cpu, PanelRightClose, X } from 'lucide-react';
 import type { CrewTask, OpsAsset, OpsFarm, OpsHistory, OpsPaddy, OpsWeatherDay } from '../../data/ops/types.ts';
 import { effectiveFromPlan } from '../../lib/paddySettings.ts';
 import { fieldOptions, type OptionStatus } from '../../lib/fieldOptions.ts';
+import { useLang } from '../../lib/i18n.ts';
+import { BoundaryReview } from '../onboard/BoundaryReview.tsx';
 import { useOpsStore } from '../../store/opsStore.ts';
 import { OpsForecastChart } from './OpsForecastChart.tsx';
 import { OpsTaskCard } from './OpsTaskCard.tsx';
@@ -135,6 +137,21 @@ function PlanState() {
   return null;
 }
 
+function OldPlanNotice() {
+  const my = useLang() === 'my';
+  const old = useOpsStore((s) => s.planStatus === 'offline' && s.plan !== null);
+  const error = useOpsStore((s) => s.planError);
+  if (!old) return null;
+  return (
+    <p className="ops-section text-[12px] font-semibold text-(--ops-red)" role="alert">
+      {my
+        ? 'ရေအနက်နှင့် အစီအစဉ်သည် ယခင်ရလဒ် ဖြစ်သည်။ အသစ် မရသေးပါ။'
+        : 'These depths and tasks are from the last plan. A new one could not be loaded.'}{' '}
+      {error}
+    </p>
+  );
+}
+
 function DronesToday({ windMs, sprayMs }: { windMs: number | undefined; sprayMs: number }) {
   const verdict = checkWindCeiling(windMs);
   if (verdict.permitted) {
@@ -186,7 +203,7 @@ function PaddyDetail({ paddy, farm, history, forecastDates, forecastWeather, fie
         <p className="ops-eyebrow">Paddy</p>
         <h2 className="text-[17px] font-bold tracking-tight">{paddy.id}</h2>
         <p className="text-[12px] text-(--ops-ink-2)">
-          {paddy.cropName} · {paddy.stage} · day {paddy.daysSincePlanting} of ~{seasonDays}
+          {paddy.cropName} · {paddy.stage} · {paddy.daysSincePlanting === null ? 'planting date not known' : `day ${paddy.daysSincePlanting} of ~${seasonDays}`}
         </p>
         <dl className="ops-stat-grid mt-3">
           <div className="ops-stat">
@@ -210,10 +227,20 @@ function PaddyDetail({ paddy, farm, history, forecastDates, forecastWeather, fie
           <div className="ops-stat">
             <dt>Area</dt>
             <dd>
-              {paddy.areaHa.toFixed(2)} <small>ha</small>
+              {paddy.areaHa === null ? 'Not known' : <>{paddy.areaHa.toFixed(2)} <small>ha</small></>}
             </dd>
           </div>
         </dl>
+        {paddy.boundary && (
+          <BoundaryReview
+            key={paddy.id}
+            farmId={farm.id}
+            parcelId={paddy.id}
+            boundary={paddy.boundary}
+            reviewer={field?.reporter ?? ''}
+            readOnly={field?.readOnly ?? true}
+          />
+        )}
       </section>
 
       <section className="ops-section">
@@ -236,7 +263,9 @@ function PaddyDetail({ paddy, farm, history, forecastDates, forecastWeather, fie
         )}
         <p className="mt-1 text-[11px] text-(--ops-ink-3)">
           {source === 'live'
-            ? reading?.source === 'DERIVED'
+            ? !reading?.source
+              ? 'Nothing is estimated for this field until a depth is measured.'
+              : reading.source === 'DERIVED'
               ? 'Estimated: tube readings fused with live Open-Meteo rain and ET0, FAO-56 rice Kc and the contract percolation (Kalman filter). The band widens the longer it goes without a reading.'
               : 'Measured in the last 3 hours and fused with the water balance. Band is the 80% range if no one irrigates.'
             : 'Demo fixture: synthetic history, not field telemetry.'}
@@ -591,6 +620,7 @@ export const OpsInspector: React.FC<OpsInspectorProps> = (props) => {
         ) : null}
       </div>
       <div className="ops-scroll">
+        <OldPlanNotice />
         {paddy && <PaddyDetail {...props} paddy={paddy} />}
         {asset && <AssetDetail {...props} asset={asset} />}
         {!paddy && !asset && <FarmSummary {...props} />}

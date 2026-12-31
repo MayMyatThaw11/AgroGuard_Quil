@@ -122,18 +122,25 @@ const Root: React.FC = () => {
     if (session.workspace === 'buyer') return <Procurement />;
     if (session.workspace === 'seller') return <Selling />;
     if (session.workspace !== 'it' && session.workspace !== 'training') {
+      const noFarm = !session.offlineExpired && session.roles.includes('manager') && !session.farms?.length;
       return (
         <main className="p-6 max-w-xl mx-auto text-(--ops-ink)">
           <h1 className="mb-3 text-xl font-bold">
             {session.offlineExpired
               ? my ? 'အင်တာနက် ပြန်ချိတ်ပါ' : 'Reconnect to your farm'
-              : my ? 'လယ်ယာ ချိတ်ဆက်မှု' : 'Check farm access'}
+              : noFarm
+                ? my ? 'သင့်အကောင့်တွင် လယ်ယာ မရှိသေးပါ' : 'Your account has no farm yet'
+                : my ? 'လယ်ယာ ချိတ်ဆက်မှု' : 'Check farm access'}
           </h1>
           <p role="alert">
             {session.offlineExpired
               ? my
                 ? 'အော့ဖ်လိုင်း အသုံးပြုချိန် ကုန်သွားပါပြီ။ ဖုန်းတွင် သိမ်းထားသော မှတ်တမ်းများကို ပို့ရန် အင်တာနက်ချိတ်ပြီး ထပ်စမ်းပါ။'
                 : 'Offline access expired. Reconnect and retry to send records saved on this device.'
+              : noFarm
+              ? my
+                ? 'တာဝန်ခံအကောင့်ကို လယ်ယာတစ်ခုနှင့် ချိတ်ရပါမည်။ IT ကို ချိတ်ပေးရန် ပြောပြီး “ထပ်စမ်းပါ” ကို နှိပ်ပါ။'
+                : 'A farm manager works on one farm. Ask IT to link your account to it, then press Retry.'
               : my
               ? 'လယ်ယာ ချိတ်ဆက်မှုကို အတည်မပြုနိုင်ပါ။ အင်တာနက်ချိတ်ပြီး ထပ်စမ်းပါ။'
               : 'We could not confirm your assignment. Reconnect and retry, or ask your farm administrator to check access.'}

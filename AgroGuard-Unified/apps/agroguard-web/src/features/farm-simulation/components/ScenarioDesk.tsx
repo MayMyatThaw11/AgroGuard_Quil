@@ -28,6 +28,7 @@ type Case = {
 export function useCaseSelection() {
   const [current, set] = useState<Case | null>(null);
   const my = useLang() === 'my';
+  const [asked, ask] = useState<Bookmark | null>(null);
   const [error, fail] = useState('');
   const [pending, wait] = useState(false);
   const dirty = useRef(false);
@@ -52,6 +53,7 @@ export function useCaseSelection() {
     request.current?.abort();
     const ctrl = (request.current = new AbortController());
     fail('');
+    ask(mark);
     if (!mark) {
       dirty.current = false;
       set(null);
@@ -116,7 +118,15 @@ export function useCaseSelection() {
     } catch {
       if (!ctrl.signal.aborted) {
         set(null);
-        fail(my ? 'လယ်ကွက် ပြန်ရွေးပါ။' : 'Field unavailable or changed. Choose a field again.');
+        fail(
+          mark.field
+            ? my
+              ? mark.id + ' / ' + mark.field + ' ကို မဖွင့်နိုင်ပါ သို့မဟုတ် ပြောင်းလဲသွားပါပြီ။ လယ်ကွက် ပြန်ရွေးပါ။'
+              : mark.id + ' / ' + mark.field + ' is unavailable or has changed. Choose a field again.'
+            : my
+              ? mark.id + ' တွင် မြေပုံဆွဲထားသော လယ်ကွက် မရှိသေး၍ ဤနေရာတွင် မဖွင့်နိုင်ပါ။ အခြားလယ်ကွက် ရွေးပါ။'
+              : mark.id + ' has no mapped field, so it cannot open here. Choose another field.',
+        );
       }
     } finally {
       if (!ctrl.signal.aborted) wait(false);
@@ -134,7 +144,7 @@ export function useCaseSelection() {
       true,
     );
   }
-  return { current, select, resume, discard, error, pending, dirty };
+  return { current, asked, select, resume, discard, error, pending, dirty };
 }
 
 type Props = {

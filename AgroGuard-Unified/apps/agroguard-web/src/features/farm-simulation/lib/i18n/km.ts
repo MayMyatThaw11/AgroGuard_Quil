@@ -1509,6 +1509,7 @@ export const KM: Dictionary = {
   'farmMap.steps.profile': 'រៀបចំកសិដ្ឋានរបស់អ្នក',
   'farmMap.steps.list': 'ចុះបញ្ជីផលរបស់អ្នក',
   'farmMap.steps.offer': 'ផ្តល់ជូនអ្នកទិញ',
+  'farmMap.steps.chosen': 'អ្នកទិញជ្រើសរើសអ្នក',
   'farmMap.steps.deliver': 'ដឹកជញ្ជូន',
   'farmMap.steps.paid': 'ទទួលប្រាក់',
   'farmMap.steps.buyTitle': 'ការបញ្ជាទិញដំបូងរបស់អ្នក',

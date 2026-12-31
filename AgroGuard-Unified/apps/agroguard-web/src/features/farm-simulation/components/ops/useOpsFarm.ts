@@ -14,7 +14,7 @@ export function useOpsFarm(farmId: string, live: boolean): OpsFarmChoice & { ret
     let current = true;
     getContract(farmId)
       .then((out) => {
-        if (current) setLoaded({ key, load: { state: 'ready', farm: out.contract ? contractToOpsFarm(out.contract, farmId) : null } });
+        if (current) setLoaded({ key, load: { state: 'ready', farm: out.contract ? contractToOpsFarm(out.contract, farmId, new Date(), out.boundaries) : null } });
       })
       .catch((error: unknown) => {
         if (current) setLoaded({ key, load: { state: 'failed', error } });

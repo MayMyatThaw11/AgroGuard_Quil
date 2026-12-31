@@ -44,7 +44,7 @@ async function exercise(surface, lang, order) {
   if (surface === 'Z') await assertZoom(page);
   await login('Ann', 'a');
   await plot.waitFor();
-  await page.getByRole('heading', { name: 'farm_a', exact: true }).waitFor();
+  await page.locator('.field-header').getByText('farm_a', { exact: true }).waitFor();
   assert.equal(await page.locator('nav').count(), 0);
   await page.evaluate(async () => {
     const original = window.fetch;

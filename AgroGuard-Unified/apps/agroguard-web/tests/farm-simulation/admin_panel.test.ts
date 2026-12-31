@@ -4,12 +4,15 @@ import {
   getFarmReport,
   getFarmReportCsv,
   getNationalAccounts,
+  recordFarmReturn,
   resolveIncident,
   reviewFarmRegion,
 } from '../../src/features/farm-simulation/lib/api.ts';
 import {
   adminProblem,
   areaText,
+  caseState,
+  farmsOf,
   harvestText,
   reasonText,
   tonnesText,
@@ -33,14 +36,14 @@ function record(body: string) {
 test('admin calls use the agreed paths and escape names', async () => {
   const calls = record('{}');
   await getFarmReport();
-  await getNationalAccounts('2025-04/2026-03');
+  await getNationalAccounts({ period: '2025-04/2026-03', price_basis: 'current' });
   await reviewFarmRegion('farm/a', 'bago', 'checked');
   await resolveIncident('case 1', 'sensor fixed');
   assert.deepEqual(
     calls.map((c) => `${c.init?.method ?? 'GET'} ${c.url}`),
     [
       'GET /api/v1/agriquill/admin/report',
-      'GET /api/v1/agriquill/admin/national-accounts?period=2025-04%2F2026-03',
+      'GET /api/v1/agriquill/admin/national-accounts?period=2025-04%2F2026-03&price_basis=current',
       'PUT /api/v1/agriquill/admin/report/farms/farm%2Fa/region',
       'POST /api/v1/agriquill/admin/incidents/case%201/resolve',
     ]
@@ -72,5 +75,56 @@ test('a load problem says what to do next', () => {
   assert.match(adminProblem(new ApiError('no', 403), false), /IT accounts/);
   assert.match(adminProblem(new BusyError(503, 5), false), /busy/);
   assert.match(adminProblem(new TypeError('fetch failed'), false), /connection/);
-  assert.equal(adminProblem(new ApiError('no newer good reading from farm_b', 409), false), 'no newer good reading from farm_b');
+  assert.equal(adminProblem(new ApiError('no newer good reading from farm_b', 409), false), 'This case cannot be closed yet. No newer good reading from: farm_b');
+});
+
+test('an alert already in a case is not offered as a new case', () => {
+  const alert = (...devices: string[]) => ({ id: 's', kind: 'sensor_failure', source: null, since: '', farms: [{ farm_id: 'farm_a', devices }] });
+  const open = { ...alert('d1'), status: 'open' as const, revision: 1, reviewer: 'code:May', opened_at: '', followups: {}, timeline: [] };
+  assert.deepEqual(caseState(alert('d1'), [open]), { found: open, covered: true });
+  assert.deepEqual(caseState(alert('d1', 'd2'), [open]), { found: open, covered: false });
+  assert.deepEqual(caseState(alert('d1'), [{ ...open, status: 'resolved' }]), { found: undefined, covered: false });
+  assert.deepEqual(caseState({ ...alert('d1'), kind: 'low_water_confirmed' }, [open]), { found: undefined, covered: false });
+});
+
+test('a refusal is explained in the language of the reader', () => {
+  const refused = (message: string, status = 409) => adminProblem(new ApiError(message, status), true);
+  for (const message of [
+    'no newer good reading from farm_b',
+    'this case changed, load it again',
+    'this case is already closed',
+    'this alert is no longer active',
+    'this job is already running',
+    'unknown farm or parcel for farm_a',
+  ])
+    assert.match(refused(message), /[\u1000-\u109f]/, message);
+  assert.match(refused('no newer good reading from farm_b, farm_c'), /farm_b, farm_c/);
+  assert.match(refused('only the assigned reviewer can close this case', 403), /တာဝန်ခံ/);
+  assert.match(adminProblem(new ApiError('only the assigned reviewer can close this case', 403), false), /assigned reviewer/);
+});
+
+test('every enrolled farm can be chosen, placed or not', () => {
+  const farm = (farm_id: string) => ({ farm_id });
+  const report = { countries: [{ regions: [{ farms: [farm('farm_b')] }] }], unlocated: { farms: [farm('farm_a')] } };
+  assert.deepEqual(farmsOf(report as never).map((f) => f.farm_id), ['farm_a', 'farm_b']);
+});
+
+test('an unknown amount is sent as unknown and never as zero', async () => {
+  const calls = record('{}');
+  await recordFarmReturn({ farm_id: 'farm_a', period: '2026', price_basis: 'current', output_mmk: 9, intermediate_mmk: null, source: 'book' });
+  assert.equal(JSON.parse(String(calls[0].init?.body)).intermediate_mmk, null);
+});
+
+test('a raw validation message is never shown to a person', () => {
+  for (const [message, status] of [
+    ['Field required', 422],
+    ['Input should be a valid number, unable to parse string as a number', 422],
+    ['[{"type":"missing"}]', 422],
+    ['Internal detail', 409],
+  ] as const)
+    for (const my of [false, true]) {
+      const shown = adminProblem(new ApiError(message, status), my);
+      assert.ok(!shown.includes(message), shown);
+      assert.ok(shown.length > 10);
+    }
 });

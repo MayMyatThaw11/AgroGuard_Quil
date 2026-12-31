@@ -1,4 +1,5 @@
-import type { FarmTarget } from './farmview/farmTarget.ts';
+import { mainField, type FarmTarget } from './farmview/farmTarget.ts';
+import type { Bookmark } from './scenario.ts';
 
 export interface FarmPlace {
   kind: 'own' | 'example' | null;
@@ -7,6 +8,8 @@ export interface FarmPlace {
   parcelId: string | null;
   contract: string | null;
 }
+
+export type FarmBookmark = Bookmark & { open: boolean };
 
 interface PlaceInput {
   view: string;
@@ -23,6 +26,14 @@ export function farmPlace({ view, opened, onMap, inCase }: PlaceInput): FarmPlac
   const bare: FarmPlace = { kind: null, farmId: opened, label: null, parcelId: null, contract: null };
   if (view === 'ops') return bare;
   return (view === 'farm-map' ? onMap : inCase) ?? bare;
+}
+
+export function markFarm(target: FarmTarget | null, open: boolean): FarmBookmark | null {
+  return target && { kind: target.kind, id: target.id, contract: target.contract, field: mainField(target)?.id ?? '', open };
+}
+
+export function askedPlace(asked: Bookmark | null): FarmPlace | null {
+  return asked && { kind: asked.kind, farmId: asked.id, label: null, parcelId: null, contract: null };
 }
 
 export function fieldFeature(place: FarmPlace, target: ExportTarget | null | undefined) {

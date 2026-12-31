@@ -4,7 +4,8 @@ import type { ActuationVerdict, CrewTask, OpsWeatherDay } from '../../data/ops/t
 import { evaluateActuation, type ActuationRequest } from '../../lib/api.ts';
 import { SIGN_IN_TO_APPROVE, isSignInNeeded, writeErrorText } from '../../lib/apiError.ts';
 import { useLang } from '../../lib/i18n.ts';
-import { blockedLabel, slotLabel } from '../../lib/liveOps.ts';
+import { approvalHold, blockedLabel, slotLabel } from '../../lib/liveOps.ts';
+import { useOpsStore } from '../../store/opsStore.ts';
 import { numberCheck } from './complianceLines.ts';
 import { CREW_META, PRIORITY_CHIP, formatDay } from './crewMeta.ts';
 
@@ -54,12 +55,15 @@ function Approval({
   const [minutes, setMinutes] = useState(60);
   const [pin, setPin] = useState('');
   const [confirmed, setConfirmed] = useState(false);
+  const planStatus = useOpsStore((s) => s.planStatus);
+  const my = useLang() === 'my';
+  const hold = approvalHold(planStatus, my);
   if (!actuation) return null;
 
   const base = (): ActuationRequest => ({
     target: actuation.target,
     parcel_standard: standard,
-    ...(farmId ? { farm_id: farmId } : {}),
+    ...(farmId ? { farm_id: farmId, task_title: task.title, paddy_id: task.paddy_id } : {}),
     declared_inputs: [],
     operator_confirmed: false,
     ...(actuation.target === 'irrigation_valve' ? { requested_minutes: minutes } : {}),
@@ -126,12 +130,17 @@ function Approval({
         </p>
       )}
 
+      {hold && (
+        <p className="mt-2 text-[12px] font-semibold text-(--ops-red)" role="status">
+          {hold}
+        </p>
+      )}
       {(step.phase === 'idle' || step.phase === 'error' || step.phase === 'requesting') && (
         <button
           type="button"
           className="ops-btn is-primary w-full mt-2"
           onClick={request}
-          disabled={readOnly || step.phase === 'requesting'}
+          disabled={readOnly || hold !== null || step.phase === 'requesting'}
         >
           <ShieldCheck className="w-3.5 h-3.5" />
           {readOnly ? SIGN_IN_TO_APPROVE : step.phase === 'requesting' ? 'Checking safety gates' : 'Run safety checks'}
@@ -173,7 +182,7 @@ function Approval({
           <button
             type="submit"
             className="ops-btn is-primary w-full"
-            disabled={!confirmed || pin.trim().length < 4 || step.phase === 'submitting'}
+            disabled={hold !== null || !confirmed || pin.trim().length < 4 || step.phase === 'submitting'}
           >
             <KeyRound className="w-3.5 h-3.5" />
             {step.phase === 'submitting' ? 'Submitting' : 'Approve'}

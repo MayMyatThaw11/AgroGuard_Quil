@@ -1509,6 +1509,7 @@ export const ID: Dictionary = {
   'farmMap.steps.profile': 'Atur kebun Anda',
   'farmMap.steps.list': 'Daftarkan hasil panen Anda',
   'farmMap.steps.offer': 'Tawarkan ke pembeli',
+  'farmMap.steps.chosen': 'Pembeli memilih Anda',
   'farmMap.steps.deliver': 'Kirim',
   'farmMap.steps.paid': 'Terima pembayaran',
   'farmMap.steps.buyTitle': 'Pesanan pertama Anda',

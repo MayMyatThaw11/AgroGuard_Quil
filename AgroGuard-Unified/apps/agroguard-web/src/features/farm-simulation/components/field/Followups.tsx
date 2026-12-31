@@ -70,6 +70,41 @@ export const ReportBlocked: React.FC<{ task: CrewTask; field: FarmField }> = ({ 
   );
 };
 
+const IT_CHECKS: Record<string, string> = {
+  'Check the water sensor': 'ရေ အာရုံခံကိရိယာကို စစ်ပါ',
+  'Check the water level': 'ရေအမှတ်ကို စစ်ပါ',
+  'Measure the water level by hand': 'ရေအမှတ်ကို လက်ဖြင့် တိုင်းပါ',
+};
+
+const fromIt = (row: Followup) => row.reported_by === 'IT';
+
+function titleText(row: Followup, my: boolean): string {
+  if (!my || !fromIt(row)) return row.title;
+  const [task, ...devices] = row.title.split(': ');
+  return IT_CHECKS[task] ? [IT_CHECKS[task], ...devices].join(' - ') : row.title;
+}
+
+export const RequestNotice: React.FC<{ field: FarmField; onOpen?: () => void }> = ({ field, onOpen }) => {
+  const my = useLang() === 'my';
+  const open = field.followups.filter((row) => row.status === 'open' && (onOpen || fromIt(row)));
+  const asked = open.find(fromIt);
+  const [first] = asked ? [asked] : open;
+  if (!first) return null;
+  return (
+    <section className="ops-task aq-request mb-3" aria-label={my ? 'အဖြေစောင့်နေသည်' : 'Waiting for an answer'}>
+      <h2>{asked ? (my ? 'IT က စစ်ခိုင်းထားသည်' : 'IT asks your farm to check') : my ? 'အကူအညီ လိုနေသော အလုပ်ရှိသည်' : 'A job needs your help'}</h2>
+      <p className="wrap-anywhere">{titleText(first, my)}</p>
+      {onOpen ? (
+        <button type="button" className="ops-btn is-primary mt-2" onClick={onOpen}>
+          {my ? `ဖွင့်ပြီး ဖြေရန် (${open.length})` : `Open and answer (${open.length})`}
+        </button>
+      ) : (
+        <p className="text-[13px] text-(--ops-ink-2)">{my ? 'စစ်ပြီး သင့်လယ်ယာ တာဝန်ခံကို ပြောပါ။ တာဝန်ခံက IT ကို ဖြေပါမည်။' : 'Check it and tell your farm manager. The manager answers IT.'}</p>
+      )}
+    </section>
+  );
+};
+
 function OpenFollowup({ row, field }: { row: Followup; field: FarmField }) {
   const my = useLang() === 'my';
   const [error, setError] = useState<string | null>(null);
@@ -91,18 +126,18 @@ function OpenFollowup({ row, field }: { row: Followup; field: FarmField }) {
   };
   return (
     <li className="ops-task">
-      <h4 className="wrap-anywhere">{row.title}</h4>
+      <h4 className="wrap-anywhere">{titleText(row, my)}</h4>
       <p className="mt-1 text-[13px]">
-        {BLOCK_REASONS[row.reason][my ? 'my' : 'en']} · {row.reported_by} ·{' '}
+        {fromIt(row) ? (my ? 'IT က တောင်းဆိုသည်' : 'IT asks you to check this') : `${BLOCK_REASONS[row.reason][my ? 'my' : 'en']} · ${row.reported_by}`} ·{' '}
         <time dateTime={row.reported_at}>{new Date(row.reported_at).toLocaleString(my ? 'my-MM' : 'en-GB')}</time>
       </p>
       <form className="mt-2" onSubmit={close}>
         <label className="block text-[13px] text-(--ops-ink-2)">
-          {my ? 'မည်သို့ ဖြေရှင်းခဲ့သနည်း' : 'What was done'}
+          {fromIt(row) ? (my ? 'ဘာတွေ့ခဲ့သလဲ' : 'What did you find?') : my ? 'မည်သို့ ဖြေရှင်းခဲ့သနည်း' : 'What was done'}
           <input className="ops-input mt-1" name="evidence" required maxLength={500} />
         </label>
-        <button type="submit" className="ops-btn mt-2" disabled={busy || !field.online}>
-          {my ? 'ဖြေရှင်းပြီးအဖြစ် ပိတ်ရန်' : 'Mark as solved'}
+        <button type="submit" className="ops-btn is-primary mt-2" disabled={busy || !field.online}>
+          {fromIt(row) ? (my ? 'IT ထံ အဖြေပို့ရန်' : 'Send answer to IT') : my ? 'ဖြေရှင်းပြီးအဖြစ် ပိတ်ရန်' : 'Mark as solved'}
         </button>
       </form>
       {error && (
@@ -120,7 +155,7 @@ export const FollowupList: React.FC<{ field: FarmField }> = ({ field }) => {
   if (open.length === 0 && !field.followupsFailed) return null;
   return (
     <section className="mb-4">
-      <h2 className="ops-eyebrow mb-2">{my ? 'အကူအညီ လိုနေသော အလုပ်များ' : 'Jobs that need help'}</h2>
+      <h2 className="ops-eyebrow mb-2">{my ? 'သင့်အဖြေ လိုသည်များ' : 'Waiting for your answer'}</h2>
       {field.followupsFailed && (
         <div className="mb-2" role="alert">
           <p className="text-[13px] text-(--ops-red)">

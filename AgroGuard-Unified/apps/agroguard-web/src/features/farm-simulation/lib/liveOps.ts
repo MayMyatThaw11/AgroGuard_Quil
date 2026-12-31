@@ -16,6 +16,24 @@ export interface LiveView {
   water: Record<string, WaterReading>;
   herds: Herd[];
   sourceLabel: string;
+  staleNote: string | null;
+}
+
+export type ShownData = Pick<LiveView, 'history' | 'forecastWeather' | 'forecastDates'>;
+
+const NOTHING_YET: ShownData = { history: { dates: [], weather: [], depthCm: {}, ndvi: {} }, forecastWeather: [], forecastDates: [] };
+
+export function shownData(source: 'live' | 'fixture', live: LiveView | null, demo: ShownData): ShownData {
+  return source === 'fixture' ? demo : (live ?? NOTHING_YET);
+}
+
+export function approvalHold(status: 'idle' | 'loading' | 'ready' | 'offline', my: boolean): string | null {
+  if (status === 'ready') return null;
+  if (status === 'offline')
+    return my
+      ? 'ဤအစီအစဉ်သည် ယခင်အစီအစဉ် ဖြစ်သည်။ ပြန်မတွက်နိုင်သေးပါ။ ခွင့်ပြုခြင်းကို ပိတ်ထားသည်။'
+      : 'This is the old plan. It could not be refreshed, so approval is closed.';
+  return my ? 'အစီအစဉ်သစ်ကို တွက်နေသည်။ ခဏစောင့်ပါ။' : 'Waiting for the new plan before anything can be approved.';
 }
 
 function toWeather(day: LiveWeatherDay): OpsWeatherDay {
@@ -75,6 +93,7 @@ export function toLiveView(live: LivePlan): LiveView | null {
     },
     water,
     herds: live.herds ?? [],
+    staleNote: live.weather.stale ? `Saved forecast from ${source.retrieved_at.slice(0, 16).replace('T', ' ')} UTC, not current` : null,
     sourceLabel: `${source.provider} · ${source.sha256.slice(0, 19)}${live.weather.stale ? ' · stale' : ''}`,
   };
 }

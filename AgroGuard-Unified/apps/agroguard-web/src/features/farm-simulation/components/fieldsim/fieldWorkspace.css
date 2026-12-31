@@ -598,39 +598,12 @@
     align-self: start;
   }
 }
-body:has(.fv-workspace:not(.is-mini)) :is(.fv-global, footer[aria-label='Workspace Status Bar']) {
+body:has(.fv-workspace:not(.is-mini)) footer[aria-label='Workspace Status Bar'] {
   display: none;
 }
-@media (max-width: 1290px) {
-  .fv-global > div:first-child > span,
-  .fv-global button[aria-label='Search or run a command'] :is(span, kbd) {
-    display: none;
-  }
-  .fv-global button[aria-label='Search or run a command'] {
-    width: 32px;
-    height: 32px;
-  }
-}
-@media (max-width: 1060px) {
-  .fv-global > div:nth-child(2) > div,
-  .fv-global > div:last-child > button:nth-child(-n + 2) span {
-    display: none;
-  }
-}
 @media (max-width: 760px) {
-  .fv-global > div:nth-child(2) {
-    padding: 0;
-    flex: none;
-  }
-  .fv-global > div:nth-child(2) > select,
-  .fv-global > div:last-child > button:nth-child(-n + 2),
-  .fv-global > div:last-child > div:has(> button[aria-label='Export menu']),
-  .fv-global [aria-label^='User profile'],
   footer[aria-label='Workspace Status Bar'] > div:first-child {
     display: none;
-  }
-  .fv-global {
-    padding-inline: 6px;
   }
 }
 

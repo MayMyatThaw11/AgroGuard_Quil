@@ -57,41 +57,43 @@ export function rememberPlot(farm: string, plot: CapturePlot, open: boolean) {
   }
 }
 
-export function fieldPlots(farm: string, plots?: CapturePlot[]): CapturePlot[] {
+function cachedField(farm: string): { name?: string | null; plots: CapturePlot[] } | null {
   const account = active?.account;
-  if (!account || active?.workspace !== 'farmer' || active.farms?.[0] !== farm) return [];
+  if (!account || active?.workspace !== 'farmer' || active.farms?.[0] !== farm) return null;
   try {
-    if (plots) {
-      const selected = fieldPlots(farm).find(p => p.resume);
-      const next: CapturePlot[] = plots.map(({ id, device_id, crop_id }) => {
-        const plot = { id, device_id, ...(crop_id ? { crop_id } : {}) };
-        return selected && samePlot(selected, plot) ? { ...plot, resume: true } : plot;
-      });
-      localStorage.setItem(
-        PLOTS,
-        JSON.stringify({
-          account,
-          revision: active.assignment_revision,
-          farm,
-          at: Date.now(),
-          plots: next,
-        })
-      );
-      return next;
-    }
     const prior = JSON.parse(localStorage.getItem(PLOTS) ?? 'null');
-    if (
-      prior?.account === account &&
+    return prior?.account === account &&
       prior.revision === active.assignment_revision &&
       prior.farm === farm &&
       Array.isArray(prior.plots) &&
       validTime(prior.at)
-    )
-      return prior.plots;
+      ? prior
+      : null;
   } catch {
-    return plots ?? [];
+    return null;
   }
-  return [];
+}
+
+export const fieldFarmName = (farm: string): string | null => cachedField(farm)?.name ?? null;
+
+export function fieldPlots(farm: string, plots?: CapturePlot[], name?: string | null): CapturePlot[] {
+  const account = active?.account;
+  if (!account || active?.workspace !== 'farmer' || active.farms?.[0] !== farm) return [];
+  if (!plots) return cachedField(farm)?.plots ?? [];
+  try {
+    const selected = fieldPlots(farm).find(p => p.resume);
+    const next: CapturePlot[] = plots.map(({ id, device_id, crop_id }) => {
+      const plot = { id, device_id, ...(crop_id ? { crop_id } : {}) };
+      return selected && samePlot(selected, plot) ? { ...plot, resume: true } : plot;
+    });
+    localStorage.setItem(
+      PLOTS,
+      JSON.stringify({ account, revision: active.assignment_revision, farm, name, at: Date.now(), plots: next })
+    );
+    return next;
+  } catch {
+    return plots;
+  }
 }
 
 function verified(name: string, me: AuthMe): Session {

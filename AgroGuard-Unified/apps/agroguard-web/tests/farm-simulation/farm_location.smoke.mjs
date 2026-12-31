@@ -27,7 +27,7 @@ try {
   };
   await p.route('**/agriquill/health',stalled);
   await p.route('**/agriquill/dsl/lint',stalled);
-  await p.goto('http://127.0.0.1:5173/farmsim/', { waitUntil: 'domcontentloaded' });
+  await p.goto(process.env.AQ_URL || 'http://127.0.0.1:5173/farmsim/', { waitUntil: 'domcontentloaded' });
   await p.locator('#si-name').fill(process.env.AQ_USER);
   await p.locator('#si-code').fill(process.env.AQ_PASS);
   await p.locator('#si-code').press('Enter');
@@ -158,18 +158,22 @@ try {
   await shot('illustrated');
   await fv.locator('.fv-terrain').click();
   await verify(2);
-  const tab = (name) => p.getByRole('tab', { name, exact: true }).click();
-  for (const name of ['Explorer', 'Workflows', 'Agents', 'Tests', 'Knowledge']) {
+  const tab = async (name) => {
+    const target = p.getByRole('tab', { name: new RegExp('^' + name) });
+    if (!(await target.isVisible())) await p.locator('[aria-controls=aq-rail-more]').click();
+    await target.click();
+  };
+  for (const name of ['Drafts', 'Work plans', 'Alerts', 'Checks', 'Records']) {
     await tab(name);
     await p.waitForTimeout(450);
-    if (name === 'Explorer') {
+    if (name === 'Drafts') {
       for (const key of ['Control+b','Control+i']) {
         await p.keyboard.press(key);
         await p.keyboard.press(key);
       }
     }
     assert.equal(await fv.count(), 0);
-    if (name === 'Tests') {
+    if (name === 'Checks') {
       await p.locator('.fv-models > summary').click();
       await p.locator('.fv-models details').first().waitFor();
     }
@@ -218,10 +222,10 @@ try {
   await search.fill('AQ-MM-0049');
   await p.locator('.aq-fm-results [role=option]').first().click();
   await fv.waitFor();
-  await tab('Explorer');
+  await tab('Drafts');
   for (const width of [375, 830, 876, 1024, 1440]) {
     await p.setViewportSize({ width, height: 740 });
-    for (const name of ['Workflows', 'Agents', 'Tests', 'Knowledge', 'Explorer']) {
+    for (const name of ['Work plans', 'Alerts', 'Checks', 'Records', 'Drafts']) {
       await tab(name);
       await p.waitForTimeout(350);
       assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

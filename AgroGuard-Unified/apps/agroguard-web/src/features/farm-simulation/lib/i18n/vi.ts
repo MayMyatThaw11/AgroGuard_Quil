@@ -1509,6 +1509,7 @@ export const VI: Dictionary = {
   'farmMap.steps.profile': 'Thiết lập nông trại',
   'farmMap.steps.list': 'Đăng vụ thu hoạch',
   'farmMap.steps.offer': 'Chào giá cho người mua',
+  'farmMap.steps.chosen': 'Người mua chọn bạn',
   'farmMap.steps.deliver': 'Giao hàng',
   'farmMap.steps.paid': 'Nhận tiền',
   'farmMap.steps.buyTitle': 'Đơn hàng đầu tiên của bạn',

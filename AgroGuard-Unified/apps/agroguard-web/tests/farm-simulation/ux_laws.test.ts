@@ -18,15 +18,15 @@ test('Miller: a list shows at most five rows until the person asks for more', ()
 });
 
 test('Zeigarnik: the first open step is next, finished steps stay done, the rest wait', () => {
-  const steps = sellSteps({ profile: true, listed: true, offered: false, delivered: false, paid: false });
-  assert.deepEqual(steps.map((s) => s.state), ['done', 'done', 'next', 'todo', 'todo']);
+  const steps = sellSteps({ profile: true, listed: true, offered: false, chosen: false, delivered: false, paid: false });
+  assert.deepEqual(steps.map((s) => s.state), ['done', 'done', 'next', 'todo', 'todo', 'todo']);
   assert.equal(nextStep(steps)?.id, 'offer');
-  assert.equal(nextStep(sellSteps({ profile: true, listed: true, offered: true, delivered: true, paid: true })), undefined);
+  assert.equal(nextStep(sellSteps({ profile: true, listed: true, offered: true, chosen: true, delivered: true, paid: true })), undefined);
   assert.deepEqual(buySteps({ searched: true, asked: false, selected: false, received: false }).map((s) => s.state), ['done', 'next', 'todo', 'todo']);
 });
 
 test('steps text names the next step, or says all done', () => {
-  assert.equal(stepsText(sellSteps({ profile: true, listed: false, offered: false, delivered: false, paid: false }), t), 'Next: List your harvest');
+  assert.equal(stepsText(sellSteps({ profile: true, listed: false, offered: false, chosen: false, delivered: false, paid: false }), t), 'Next: List your harvest');
   assert.equal(stepsText(buySteps({ searched: true, asked: true, selected: true, received: true }), t), 'All steps done.');
 });
 
@@ -52,4 +52,10 @@ test('offline: the last outlook is kept per town and produce with its time', () 
   assert.equal(loadOutlook(null, 'Hmawbi', 'tomato'), null);
   assert.equal(savedAgo(1_700_000_000_000, 1_700_000_000_000 + 3 * 3600_000, 'en'), '3 h ago');
   assert.equal(savedAgo(1_700_000_000_000, 1_700_000_000_000 + 20 * 60_000, 'en'), '20 min ago');
+});
+
+test('a farmer who only offered is not told to deliver before the buyer chooses', () => {
+  const steps = sellSteps({ profile: true, listed: true, offered: true, chosen: false, delivered: false, paid: false });
+  assert.equal(nextStep(steps)?.id, 'chosen');
+  assert.equal(stepsText(steps, t), 'Next: Buyer chooses you');
 });

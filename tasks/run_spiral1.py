@@ -198,6 +198,9 @@ def cases(suite):
             for lang in ("en", "my"):
                 yield "fieldRestore", False, surface, lang
                 yield "adminDesk", False, surface, lang
+                yield "roleHomes", True, surface, lang
+                yield "sensorCase", False, surface, lang
+                yield "tradeCases", True, surface, lang
         if suite == "access":
             return
     if suite in ("switch", "full"):
@@ -273,7 +276,15 @@ def execute(suite, output, manifest):
             with fixture(
                 market=market,
                 decisions=name
-                in ("fieldDecisions", "fieldReviewerSwitch", "itMap", "blockedJob"),
+                in (
+                    "fieldDecisions",
+                    "fieldReviewerSwitch",
+                    "itMap",
+                    "blockedJob",
+                    "roleHomes",
+                    "sensorCase",
+                ),
+                silent_sensor=name == "sensorCase",
                 map_case=name == "itMap",
             ):
                 with serve(app, build, env, market, output / "preview.log"):

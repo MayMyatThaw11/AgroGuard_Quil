@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { activeLocale, shortDate, useLang, useT, type Key } from '../../lib/i18n.ts';
 import type { Listing } from '../../lib/farmmap/market.ts';
 import { AqButton } from '../aq/aqPrimitives.tsx';
+import { CropShot } from './CropTiles.tsx';
 import { DetailSection } from './detailParts.tsx';
 import { setConsent } from './tradeApi.ts';
 import { breakEven, leftKg, netResult, type SaleOption } from './tradeMath.ts';
@@ -112,9 +113,14 @@ export const SavedHarvests: React.FC<{ lots: Listing[]; onChanged: () => void }>
         const early = lot.ready_on > today;
         return (
           <div key={lot.id} className="aq-fm-group" data-lot={lot.id}>
-            <p><strong>{name}</strong></p>
-            <p className="aq-fm-mk-quiet">{lot.town}, {my ? `${day(lot.ready_on)} တွင် အဆင်သင့်` : `ready ${day(lot.ready_on)}`}</p>
-            <p>{seenBy(lot)}</p>
+            <div className="aq-lot">
+              <CropShot crop={lot.produce} size={64} />
+              <div>
+                <p><strong>{name}</strong></p>
+                <p className="aq-fm-mk-quiet">{lot.town}, {my ? `${day(lot.ready_on)} တွင် အဆင်သင့်` : `ready ${day(lot.ready_on)}`}</p>
+                <p className="aq-lot-seen" data-shared={lot.shared}>{seenBy(lot)}</p>
+              </div>
+            </div>
             {asking === lot.id ? (
               <>
                 <label className="aq-fm-pr-field"><span>{my ? 'အကွာအဝေး' : 'How far'}</span>

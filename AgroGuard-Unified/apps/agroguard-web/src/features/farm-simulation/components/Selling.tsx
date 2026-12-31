@@ -6,6 +6,7 @@ import { useLang } from '../lib/i18n.ts';
 import { signOut } from '../lib/session.ts';
 import { LanguagePicker } from './field/LanguagePicker.tsx';
 import { MarketPanel } from './farmmap/MarketPanel.tsx';
+import { Skyline } from './yangon/DeltaScene.tsx';
 import './Procurement.css';
 
 type State = 'checking' | 'closed' | 'denied' | 'error' | Producer;
@@ -26,13 +27,16 @@ export default function Selling() {
   useEffect(load, [load]);
 
   return (
-    <main className="aq-proc aq-root max-w-xl mx-auto p-4">
-      <header className="flex flex-wrap justify-between items-center gap-2">
+    <main className="aq-proc aq-root" data-role="farmer">
+      <header className="aq-sky-host">
+        <Skyline />
         <LanguagePicker />
         <button type="button" className="ops-btn" aria-expanded={leaving} onClick={() => setLeaving(!leaving)}>
           {my ? 'ထွက်ရန်' : 'Sign out'}
         </button>
+        <h1>{my ? 'သင့်သီးနှံ ရောင်းရန်' : 'Sell your harvest'}</h1>
       </header>
+      <div className="aq-proc-sheet">
       {leaving && (
         <section className="my-4 grid gap-3" role="alert">
           <p>
@@ -57,9 +61,8 @@ export default function Selling() {
           </div>
         </section>
       )}
-      <h1 className="text-xl font-bold my-4">{my ? 'သင့်သီးနှံ ရောင်းရန်' : 'Sell your harvest'}</h1>
       {state === 'checking' && <p role="status">{my ? 'စစ်ဆေးနေသည်…' : 'Checking market access…'}</p>}
-      {state === 'closed' && <p role="status">{my ? 'ဈေးကွက် ပိတ်ထားပါသည်။' : 'The market is disabled.'}</p>}
+      {state === 'closed' && <p role="status">{my ? 'ဈေးကွက် ပိတ်ထားသဖြင့် ယခု ရောင်း၍ မရသေးပါ။ မည်သည့်အချိန် ဖွင့်မည်ကို သင့်အကောင့် ပေးသူထံ မေးပါ။' : 'The market is switched off, so you cannot sell right now. Ask the person who gave you this account when it opens.'}</p>}
       {(state === 'denied' || state === 'error') && (
         <div role="alert" className="grid gap-3">
           <p>
@@ -68,8 +71,8 @@ export default function Selling() {
                 ? 'ဤဖုန်းတွင် ရောင်းချခွင့် မရှိပါ။ သမဝါယမကို မေးပါ။'
                 : 'This phone has no farm to sell for. Ask your cooperative.'
               : my
-                ? 'ဈေးကွက်ဝန်ဆောင်မှုသို့ မချိတ်ဆက်နိုင်ပါ။'
-                : 'Could not reach the market service.'}
+                ? 'ဈေးကွက်ကို မဖွင့်နိုင်ပါ။ အင်တာနက်ကို စစ်ပြီး ထပ်စမ်းပါ။'
+                : 'The market did not load. Check the internet and try again.'}
           </p>
           <button type="button" className="ops-btn" onClick={load}>
             {my ? 'ထပ်စမ်းပါ' : 'Try again'}
@@ -93,6 +96,7 @@ export default function Selling() {
           {directions && <p role="status">{directions}</p>}
         </>
       )}
+      </div>
     </main>
   );
 }

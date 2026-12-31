@@ -144,7 +144,7 @@ try {
   console.log('8 cm accepted while the 7 cm photo was held, matching attachment receipt cleared the queue');
   await logout();
   await login('Bao', 'buyer');
-  await page.getByText('The market is disabled.').waitFor();
+  await page.getByText('The market is switched off').waitFor();
   await logout();
   await login('Unlinked', 'none');
   await page.getByText(/could not confirm your assignment/).waitFor();

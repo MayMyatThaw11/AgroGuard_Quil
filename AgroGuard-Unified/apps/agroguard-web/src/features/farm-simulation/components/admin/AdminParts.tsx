@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
+import { getFarmReport } from '../../lib/api.ts';
 import { useLang } from '../../lib/i18n.ts';
-import { adminProblem } from './adminText.ts';
-import type { Loaded } from './adminHooks.ts';
+import { adminProblem, farmsOf } from './adminText.ts';
+import { useLoaded, type Loaded } from './adminHooks.ts';
 
 export function Facts({ rows }: { rows: [label: string, value: ReactNode][] }) {
   return (
@@ -13,6 +14,26 @@ export function Facts({ rows }: { rows: [label: string, value: ReactNode][] }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+export function FarmSelect({ value, onChange }: { value: string; onChange: (farmId: string) => void }) {
+  const my = useLang() === 'my';
+  const { data, error } = useLoaded(getFarmReport);
+  return (
+    <label>
+      {my ? 'လယ်ယာ' : 'Farm'}
+      <select className="ops-input" required value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{data ? (my ? 'ရွေးပါ' : 'Choose') : error ? adminProblem(error, my) : my ? 'ဖွင့်နေသည်…' : 'Loading…'}</option>
+        {data
+          ? farmsOf(data).map((farm) => (
+              <option key={farm.farm_id} value={farm.farm_id}>
+                {farm.name ? `${farm.name} · ${farm.farm_id}` : farm.farm_id}
+              </option>
+            ))
+          : null}
+      </select>
+    </label>
   );
 }
 

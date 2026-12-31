@@ -215,18 +215,6 @@ export const MyanmarLocationPicker: React.FC<MyanmarLocationPickerProps> = ({
         </label>
       </div>
 
-      <label>
-        {my ? 'ရပ်ကွက် / ဈေး / ဂိုဒေါင် (ရွေးချယ်ထည့်နိုင်သည်)' : 'Market, ward, or mill landmark (optional)'}
-        <input
-          className="ops-input"
-          name="landmark"
-          value={landmark}
-          maxLength={60}
-          placeholder={my ? 'ဥပမာ - ဘုရင့်နောင်ပွဲရုံ / ဆန်စက်အနီး' : 'e.g. Bayintnaung market, rice mill gate'}
-          onChange={(e) => setLandmark(e.target.value)}
-        />
-      </label>
-
       <div className="aq-loc-pin-card">
         <div className="aq-loc-pin-head">
           <span className="aq-loc-pin-dot" aria-hidden="true">
@@ -252,6 +240,30 @@ export const MyanmarLocationPicker: React.FC<MyanmarLocationPickerProps> = ({
             <LocateFixed size={15} aria-hidden="true" />
             {my ? 'လက်ရှိ GPS သုံးရန်' : 'Use my GPS'}
           </button>
+        </div>
+
+        {gpsStatus ? (
+          <p className="aq-loc-gps-status" role="status">
+            {gpsStatus}
+          </p>
+        ) : null}
+
+      </div>
+
+      <details className="aq-loc-more">
+        <summary>{my ? 'နောက်ထပ် ရွေးချယ်စရာများ' : 'More options'}</summary>
+      <label>
+        {my ? 'ရပ်ကွက် / ဈေး / ဂိုဒေါင် (ရွေးချယ်ထည့်နိုင်သည်)' : 'Market, ward, or mill landmark (optional)'}
+        <input
+          className="ops-input"
+          name="landmark"
+          value={landmark}
+          maxLength={60}
+          placeholder={my ? 'ဥပမာ - ဘုရင့်နောင်ပွဲရုံ / ဆန်စက်အနီး' : 'e.g. Bayintnaung market, rice mill gate'}
+          onChange={(e) => setLandmark(e.target.value)}
+        />
+      </label>
+        <div className="aq-loc-pin-actions">
           <button type="button" className="ops-btn" onClick={() => setShowMap((v) => !v)}>
             <MapIcon size={15} aria-hidden="true" />
             {showMap
@@ -272,13 +284,6 @@ export const MyanmarLocationPicker: React.FC<MyanmarLocationPickerProps> = ({
             {my ? 'Google Maps ဖွင့်ရန်' : 'Open Google Maps'}
           </a>
         </div>
-
-        {gpsStatus ? (
-          <p className="aq-loc-gps-status" role="status">
-            {gpsStatus}
-          </p>
-        ) : null}
-
         {showMap ? (
           <div className="aq-loc-map-frame">
             <iframe
@@ -289,7 +294,7 @@ export const MyanmarLocationPicker: React.FC<MyanmarLocationPickerProps> = ({
             />
           </div>
         ) : null}
-      </div>
+      </details>
 
       <button type="submit" className="ops-btn is-primary aq-loc-confirm">
         <Check size={17} aria-hidden="true" />

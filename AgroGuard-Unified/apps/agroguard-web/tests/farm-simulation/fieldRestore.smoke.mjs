@@ -40,7 +40,7 @@ async function check(state) {
   const start = Date.now();
   await page.reload({ waitUntil: 'domcontentloaded' });
   await reading.waitFor();
-  assert.equal(await page.locator('main h1').innerText(), 'farm_a');
+  assert.equal(await page.locator('main h1 + p').innerText(), 'farm_a');
   assert.equal(await plot.getAttribute('aria-expanded'), 'true');
   await plot.getByText(crop).waitFor();
   assert.equal(await reading.inputValue(), '');
@@ -89,7 +89,7 @@ try {
   await page.context().setOffline(false);
   await activate(page.getByRole('button', { name: lang === 'en' ? 'Sign out' : 'ထွက်ရန်', exact: true }));
   await login('Ben', 'b');
-  assert.equal(await page.locator('main h1').innerText(), 'farm_b');
+  assert.equal(await page.locator('main h1 + p').innerText(), 'farm_b');
   assert.equal(await reading.count(), 0);
   assert.deepEqual(errors, []);
   console.log('Same parcel ID on farm_b closed. No page errors.');

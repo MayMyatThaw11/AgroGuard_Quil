@@ -212,20 +212,20 @@ export function buildHistory(farm: OpsFarm, start: Date, seed = 20261010): OpsHi
     const greens: number[] = [];
     const loss = 0.78 + local() * 0.22;
     for (let i = 0; i < HISTORY_DAYS; i += 1) {
-      const days = paddy.daysSincePlanting - (HISTORY_DAYS - 1 - i);
+      const days = paddy.daysSincePlanting === null ? null : paddy.daysSincePlanting - (HISTORY_DAYS - 1 - i);
       const drained = paddy.stage === 'Ripening' && i > HISTORY_DAYS - 14;
       const retained = (weather[i].rainMm / 10) * (drained ? 0.3 : 0.85);
       const outflow = drained && level > -8 ? 1.1 : 0;
       const drawdown = level < 0 ? loss * 0.7 : loss;
       level += retained - drawdown - outflow + (local() - 0.5) * 0.25;
       if (!drained) {
-        const floor = days >= 64 && days <= 80 ? 3 : -15;
+        const floor = days !== null && days >= 64 && days <= 80 ? 3 : -15;
         if (level <= floor) level = 5 + local() * 1.5;
       }
       level = Math.min(Math.max(level, -24), 8);
       depths.push(round(level));
       const stress = paddy.id === 'PD-03' && i > HISTORY_DAYS - 11 ? (i - (HISTORY_DAYS - 11)) * 0.012 : 0;
-      greens.push(round(Math.max(0.15, ndviAt(Math.max(days, 1)) - stress + (local() - 0.5) * 0.02), 3));
+      greens.push(round(Math.max(0.15, ndviAt(Math.max(days ?? 1, 1)) - stress + (local() - 0.5) * 0.02), 3));
     }
     depthCm[paddy.id] = depths;
     ndvi[paddy.id] = greens;

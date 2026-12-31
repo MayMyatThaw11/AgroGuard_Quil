@@ -66,14 +66,14 @@ try {
 
   const mya = await signIn('Mya', 'fixture-mya');
   await mya.getByRole('button', { name: 'Manager', exact: true }).click();
-  await mya.getByRole('heading', { name: 'Jobs that need help' }).waitFor();
+  await mya.getByRole('heading', { name: 'Waiting for your answer' }).waitFor();
   const solve = mya.getByRole('button', { name: 'Mark as solved' });
   await solve.click();
   assert.equal((await (await as('fixture-ops')).json()).followups[0].status, 'open');
   await mya.getByLabel('What was done').fill('Fuel delivered, pump ran at 06:00');
   await capture(mya, 'blocked-manager');
   await solve.click();
-  await mya.getByRole('heading', { name: 'Jobs that need help' }).waitFor({ state: 'detached' });
+  await mya.getByRole('heading', { name: 'Waiting for your answer' }).waitFor({ state: 'detached' });
   const [done] = (await (await as('fixture-ops')).json()).followups;
   assert.deepEqual([done.status, done.resolved_by, done.evidence], ['done', 'Mya', 'Fuel delivered, pump ran at 06:00']);
   await ann.reload();

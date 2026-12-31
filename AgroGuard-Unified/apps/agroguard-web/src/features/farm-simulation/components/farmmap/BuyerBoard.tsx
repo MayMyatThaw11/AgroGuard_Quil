@@ -6,7 +6,6 @@ import { ApiError } from '../../lib/apiError.ts';
 import type { RouteStop } from '../../lib/farmmap/engine/engineTypes.ts';
 import {
   getOutlook,
-  goodsPrice,
   kgStep,
   outlookTone,
   myPreorders,
@@ -19,7 +18,6 @@ import {
   type MyPreorder,
   type Outlook,
   type Produce,
-  viss,
 } from '../../lib/farmmap/market.ts';
 import { farmerRecordText } from '../../lib/farmmap/seasonMatch.ts';
 import { activeLocale, shortDate, useLang, useT, type Key } from '../../lib/i18n.ts';
@@ -27,9 +25,11 @@ import { AqButton } from '../aq/aqPrimitives.tsx';
 import { CandidateTransport } from './CandidateTransport.tsx';
 import { CoopFarmers } from './CoopFarmers.tsx';
 import { DetailSection } from './detailParts.tsx';
+import { CropShot, CropTiles } from './CropTiles.tsx';
 import { SeasonOrdersBuyer } from './SeasonMatch.tsx';
+import { SaleCard, TurnLine } from './SaleCard.tsx';
 import { tradeOf, type RiceForm } from './tradeApi.ts';
-import { tradeStatus } from './tradeMath.ts';
+import { orderTurn, tradeStatus } from './tradeMath.ts';
 import { MoreRows } from './uxParts.tsx';
 import { HalfNote, LEVEL_KEY, SupplyBars, TownOutlook, useWeight } from './TownOutlook.tsx';
 
@@ -58,19 +58,8 @@ function unmet(row: Candidate, my: boolean): string | null {
   return open.map((c) => `${CRITERIA[c.criterion][my ? 1 : 0]}: ${c.result === 'unknown' ? (my ? 'စစ်ဆေးချက် မရှိသေးပါ' : 'needs an inspection') : (my ? 'မကိုက်ညီပါ' : 'does not match')}`).join(', ');
 }
 
-function stageOf(row: Candidate): { tone: 'ok' | 'watch' | 'info'; en: string; my: string } {
-  if (tradeStatus(row.status) === 'closed') return { tone: 'info', en: 'Ended', my: 'ရပ်ဆိုင်းပြီး' };
-  if (row.status === 'candidate') return row.selectable === false
-    ? { tone: 'watch', en: 'Not available', my: 'မရနိုင်ပါ' }
-    : { tone: 'watch', en: 'Your choice', my: 'သင် ရွေးရန်' };
-  if (row.status === 'selected') return { tone: 'info', en: 'Waiting for delivery', my: 'ကုန်ရောက်ရန် စောင့်နေသည်' };
-  const owed = tradeOf(row).settlement?.outstanding_mmk ?? null;
-  if (owed === null) return { tone: 'info', en: 'Arrived', my: 'ရောက်ရှိပြီး' };
-  return owed > 0 ? { tone: 'watch', en: 'Payment due', my: 'ငွေပေးရန် ကျန်သည်' } : { tone: 'ok', en: 'Complete', my: 'ပြီးစီး' };
-}
-
 function commitment(row: Candidate, my: boolean): string {
-  const price = goodsPrice(row);
+  const price = row.goods_price_mmk_kg;
   if (price === null) return my ? 'ဈေး မသတ်မှတ်ရသေးပါ။ မရွေးမီ လယ်သမားနှင့် ဈေးညှိပါ။' : 'No price is set. Agree on a price with the farmer before you select.';
   const total = (price * row.qty_kg).toLocaleString(activeLocale());
   const kg = row.qty_kg.toLocaleString(activeLocale());
@@ -120,20 +109,9 @@ const Candidates: React.FC<{ order: MyPreorder; place?: BuyerPlace; onDirections
       {error ? <p className="aq-fm-mk-error" role="alert">{t('farmMap.market.error', { error })}</p> : null}
       {sortByLanded(rows).map((row) => {
         const name = [row.farmer_name ?? t('farmMap.buyer.farm'), row.farm_town].filter(Boolean).join(', ');
-        const stage = stageOf(row);
         return (
-          <article key={row.id} className="aq-fm-mk-candidate" aria-label={name}>
-            <div className="aq-fm-cand-top">
-              <strong>{name}</strong>
-              <span className={`aq-fm-mk-level is-${stage.tone}`}><i aria-hidden="true" />{my ? stage.my : stage.en}</span>
-            </div>
-            {row.status === 'delivered' ? null : (
-              <dl className="aq-fm-facts">
-                <div><dt>{my ? 'ပမာဏ' : 'Amount'}</dt><dd>{row.qty_kg.toLocaleString(activeLocale())} kg{my ? <small>{t('farmMap.market.viss', { n: viss(row.qty_kg).toLocaleString(activeLocale()) })}</small> : null}</dd></div>
-                {row.ready_on ? <div><dt>{my ? 'အဆင်သင့်ဖြစ်မည့်ရက်' : 'Ready'}</dt><dd>{day(row.ready_on)}</dd></div> : null}
-                <div><dt>{my ? 'အကွာအဝေး' : 'Distance'}</dt><dd>{row.km} km</dd></div>
-              </dl>
-            )}
+          <SaleCard key={row.id} side="buyer" name={name} produce={order.produce} sale={{ ...tradeOf(row), goods_price_mmk_kg: row.goods_price_mmk_kg }} km={row.km}>
+            {row.ready_on && row.status === 'candidate' ? <p className="aq-fm-mk-quiet">{my ? 'အဆင်သင့်ဖြစ်မည့်ရက်' : 'Ready'}: {day(row.ready_on)}</p> : null}
             {row.reliability ? <p className="aq-fm-mk-quiet">{farmerRecordText(row.reliability, t)}</p> : null}
             <CandidateTransport row={row} onChanged={load} action={
               tradeStatus(row.status) === 'closed' ? null : row.status !== 'candidate' ? (
@@ -170,7 +148,7 @@ const Candidates: React.FC<{ order: MyPreorder; place?: BuyerPlace; onDirections
                 </>
               )
             } />
-          </article>
+          </SaleCard>
         );
       })}
     </div>
@@ -325,12 +303,7 @@ export const BuyerBoard: React.FC<{
           {place && open ? (
             <DetailSection className="aq-fm-mk-form">
               <div className="aq-fm-mk-fields">
-                <label>
-                  <span>{t('farmMap.market.produce')}</span>
-                  <select className="aq-fm-select" value={produce} onChange={(e) => setProduce(e.target.value as Produce)}>
-                    {PRODUCE.map((p) => <option key={p} value={p}>{t(produceKey(p))}</option>)}
-                  </select>
-                </label>
+                <CropTiles value={produce} onPick={setProduce} />
                 {produce === 'rice' ? (
                   <label>
                     <span>{my ? 'စပါး သို့မဟုတ် ဆန်' : 'Paddy or milled rice'}</span>
@@ -378,9 +351,12 @@ export const BuyerBoard: React.FC<{
             <p className="aq-fm-mk-subhead">{t('farmMap.buyer.mine')}</p>
             {error ? <p className="aq-fm-mk-error" role="alert">{t('farmMap.market.error', { error })}</p> : null}
             {!orders.length ? <p className="aq-fm-mk-quiet">{t('farmMap.buyer.none')}</p> : null}
-            <MoreRows rows={orders}>{(shown) => shown.map((order) => (
+            <MoreRows rows={orders}>{(shown) => shown.map((order) => {
+              const turn = orderTurn(order.sales ?? []);
+              return (
               <div key={order.id} className="aq-fm-mk-offer">
                 <button type="button" className="aq-fm-mk-order-head" aria-expanded={expanded === order.id} onClick={() => setExpanded(expanded === order.id ? null : order.id)}>
+                  <CropShot crop={order.produce} size={48} />
                   <span className="aq-fm-order-name">
                     <strong>{order.form ? (order.form === 'paddy' ? (my ? 'စပါး' : 'Paddy rice') : (my ? 'ဆန်' : 'Milled rice')) : t(produceKey(order.produce))}</strong>
                     <span>{t('farmMap.market.needs', { w: weight(order.qty_kg), date: day(order.needed_by) })}</span>
@@ -388,11 +364,13 @@ export const BuyerBoard: React.FC<{
                   </span>
                   {expanded === order.id ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
                 </button>
+                {turn && expanded !== order.id ? <TurnLine turn={turn} side="buyer" /> : null}
                 {expanded === order.id ? <Candidates order={order} place={place} onDirections={onDirections} /> : null}
               </div>
-            ))}</MoreRows>
+              );
+            })}</MoreRows>
           </DetailSection>
-          {place ? <SeasonOrdersBuyer place={place} /> : null}
+          {place ? <details className="aq-fm-group"><summary>{my ? 'နောက်ရာသီအတွက် ကြိုမှာရန်' : 'Plan ahead for next season'}</summary><SeasonOrdersBuyer place={place} /></details> : null}
         </>
       )}
       {farmers}

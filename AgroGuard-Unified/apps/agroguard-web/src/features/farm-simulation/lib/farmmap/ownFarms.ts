@@ -249,8 +249,8 @@ export function advisoryLitres(advisory: AdvisoryLocal | null, linked: number | 
 }
 
 export function pawSanHarvest(spec: ContractSpec): { areaHa: number; lowT: number; highT: number } | null {
-  const areaHa = spec.parcels.filter((p) => p.crop && PAW_SAN.test(p.crop)).reduce((s, p) => s + (p.area_ha ?? 0), 0);
-  if (!(areaHa > 0)) return null;
+  const areaHa = farmArea({ ...spec, parcels: spec.parcels.filter((p) => p.crop && PAW_SAN.test(p.crop)) });
+  if (areaHa === null) return null;
   const round2 = (v: number) => Math.round(v * 100) / 100;
   return { areaHa: round2(areaHa), lowT: round2(areaHa * PAW_SAN_T_HA[0]), highT: round2(areaHa * PAW_SAN_T_HA[1]) };
 }
@@ -330,7 +330,7 @@ export interface FarmRecords {
 
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
-function farmArea(spec: ContractSpec): number | null {
+export function farmArea(spec: ContractSpec): number | null {
   const known = spec.parcels.length > 0 && spec.parcels.every((p) => typeof p.area_ha === 'number' && p.area_ha > 0);
   return known ? spec.parcels.reduce((s, p) => s + (p.area_ha ?? 0), 0) : null;
 }

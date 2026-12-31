@@ -1,5 +1,5 @@
 import type { Outcome, Rehearsal, SeasonContext } from '../data/ops/types.ts';
-import type { Key, Translate } from './i18n.ts';
+import { getLang, type Key, type Translate } from './i18n.ts';
 
 export type LineTone = 'ok' | 'act' | 'note';
 
@@ -90,7 +90,16 @@ export function rehearsalLines(
         : { id: 'dry', tone: 'act', text: t('reh.dryBreach', { rain, date: day(dry.first_breach_day) }) };
   const likely = season?.stress_weight === 'likely';
   const lines: RehearsalLine[] = likely && dryLine ? [actLine, dryLine, holdLine] : [actLine, holdLine, ...(dryLine ? [dryLine] : [])];
-  if (r.water_m3 > 0) lines.push({ id: 'water', tone: 'note', text: t('reh.water', { m3: Math.round(r.water_m3) }) });
+  if (r.water_m3 === null) {
+    lines.push({
+      id: 'water',
+      tone: 'note',
+      text:
+        getLang() === 'my'
+          ? 'သွင်းရမည့်ရေ: မသိရသေးပါ။ ဤလယ်ကွက်၏ ဧရိယာ မှတ်တမ်းမရှိသေးပါ။'
+          : 'Water to bring in: not known, because this field has no recorded area.',
+    });
+  } else if (r.water_m3 > 0) lines.push({ id: 'water', tone: 'note', text: t('reh.water', { m3: Math.round(r.water_m3) }) });
   const spiKey = season?.spi_class ? SPI_KEYS[season.spi_class] : undefined;
   if (season?.town && spiKey) lines.push({ id: 'season', tone: 'note', text: t('reh.season', { town: season.town, spi: t(spiKey) }) });
   if (likely) lines.push({ id: 'likely', tone: 'act', text: t('reh.dryLikely') });

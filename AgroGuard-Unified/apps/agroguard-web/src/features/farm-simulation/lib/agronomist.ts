@@ -8,11 +8,11 @@ export interface PaddyFacts {
   id: string;
   crop: string;
   stage: string;
-  day: number;
+  day: number | null;
   waterNowCm: number | null;
   lowestAheadCm: number | null;
   ndvi: number | null;
-  areaHa: number;
+  areaHa: number | null;
   aquatic?: boolean;
   aquaticMinCm?: number | null;
 }
@@ -149,6 +149,10 @@ function windSentence(ctx: AgronomyContext): { text: string; blocked: boolean; a
   return { text: `Forecast wind ${wind} m/s is within the ${advisory.toFixed(1)} m/s advisory.`, blocked: false, above: false };
 }
 
+function dayText(p: PaddyFacts): string {
+  return p.day === null ? 'planting day not known' : `day ${p.day}`;
+}
+
 function baseFacts(ctx: AgronomyContext): [string, string][] {
   const p = ctx.paddy;
   if (!p) return [['Rain 72 h', mm(ctx.rain72hMm)], ['Wind', windFact(ctx.windMs)]];
@@ -156,7 +160,7 @@ function baseFacts(ctx: AgronomyContext): [string, string][] {
     ['Water now', cm(p.waterNowCm)],
     ['Lowest ahead', cm(p.lowestAheadCm)],
     ['NDVI', index(p.ndvi)],
-    ['Stage', `${p.stage} · d${p.day}`],
+    ['Stage', p.day === null ? p.stage : `${p.stage} · d${p.day}`],
   ];
 }
 
@@ -181,7 +185,7 @@ function note(text: string, ctx: AgronomyContext): AgronomistReply {
       risk: 'medium',
     };
   } else if (/spot|brown|lesion|blast|blight/i.test(text)) {
-    reply = { text: 'Brown lesions in humid weather point to blast or brown spot. Organic rules allow Trichoderma or neem oil at the label dose. A D-01 scan first will map how far it has spread.', risk: 'high' };
+    reply = { text: 'Brown marks on leaves have several possible causes, such as blast, brown spot or a shortage of a nutrient. A description cannot tell them apart. Take clear leaf photos and ask an agronomist before treating. A D-01 scan can map how far the marks have spread.', risk: 'high' };
   } else if (/insect|hopper|bug|borer|pest/i.test(text)) {
     reply = { text: `Expected pests at this stage: ${guide ? guide.pests : 'stem borer, planthopper'}. Check the R-02 pheromone trap counts before spraying.`, risk: 'medium' };
   } else if (/dry|crack|low water|thirsty/i.test(text)) {
@@ -194,7 +198,7 @@ function note(text: string, ctx: AgronomyContext): AgronomistReply {
   } else if (/weed/i.test(text)) {
     reply = { text: `Weed pressure is best handled mechanically ${guide?.weedWindow ?? 'before canopy closure'}. R-02 can weed between rows without breaking organic rules.`, risk: 'low' };
   } else {
-    reply = { text: `Note pinned at ${where}. ${p ? `Water now ${cm(p.waterNowCm)}, NDVI ${index(p.ndvi)}, ${p.stage.toLowerCase()} day ${p.day}. ` : ''}Nothing in the forecast contradicts it. Send D-01 to scout if you want imagery to confirm.`, risk: 'low' };
+    reply = { text: `Note pinned at ${where}. ${p ? `Water now ${cm(p.waterNowCm)}, NDVI ${index(p.ndvi)}, ${p.stage.toLowerCase()}, ${dayText(p)}. ` : ''}Nothing in the forecast contradicts it. Send D-01 to scout if you want imagery to confirm.`, risk: 'low' };
   }
   return { ...reply, facts: baseFacts(ctx) };
 }
@@ -214,11 +218,11 @@ function command(action: string, machine: MachineId | null, ctx: AgronomyContext
     'Spot-spray': { text: `D-01 will spot-spray a small area around the pin with neem oil at the label dose. ${wind.text} ${ctx.rain72hMm === null ? 'Rain in the next 72 h is not known. Check it before flying and' : `With ${ctx.rain72hMm} mm of rain in the next 72 h,`} re-check after 5 days.`, risk: 'medium' },
     'Scout & NDVI scan': { text: `D-01 will fly a survey grid and stitch an NDVI tile. ${ndvi}Patches 0.1 below the plot mean will be flagged. ${wind.text}`, risk: 'low' },
     'Water & thermal survey': { text: `D-01 will run a thermal pass to find dry or leaking spots. ${p ? `${levelSentence(p)}` : 'Dike seepage shows up as cool streaks.'}`, risk: 'low' },
-    'Weed between rows': { text: `R-02 will weed mechanically between rows. ${guide?.weedWindow && p ? `The window is ${guide.weedWindow}; this plot is on day ${p.day}.` : 'It stays on the bund-side rows to avoid compaction.'}`, risk: 'low' },
+    'Weed between rows': { text: `R-02 will weed mechanically between rows. ${guide?.weedWindow && p ? `The window is ${guide.weedWindow}; ${p.day === null ? 'the planting day of this plot is not known' : `this plot is on day ${p.day}`}.` : 'It stays on the bund-side rows to avoid compaction.'}`, risk: 'low' },
     'Soil & leaf sample': { text: `R-02 will take soil cores and flag leaves for N, P, K and pH. ${guide ? `Next nutrient step for this stage: ${guide.nutrient}.` : ''}`, risk: 'low' },
     'Pest trap check': { text: `R-02 will photograph the pheromone trap and count catches. ${guide && p ? `Watch list for ${p.stage.toLowerCase()}: ${guide.pests}.` : ''}`, risk: 'low' },
     'Haul harvest': p && p.stage !== 'Ripening'
-      ? { text: `${where} is at ${p.stage.toLowerCase()}, day ${p.day} of about 120, so harvest is not due. T-01 will drive the route and stage at the barn instead.`, risk: 'high' }
+      ? { text: `${where} is at ${p.stage.toLowerCase()}, ${p.day === null ? 'planting day not known' : `day ${p.day} of about 120`}, so harvest is not due. T-01 will drive the route and stage at the barn instead.`, risk: 'high' }
       : { text: 'T-01 will haul from the pin to the barn, staying on the dikes to avoid rutting wet soil.', risk: 'low' },
     'Deliver inputs': { text: `T-01 will drop compost at the nearest dike gate. ${guide ? `Recommended for this stage: ${guide.nutrient}. ` : ''}Inputs must stay within ${ctx.standard}.`, risk: 'low' },
     'Repair dike': { text: `T-01 will reshape the bund with the dike blade. A sound dike keeps water at ${guide ? guide.water(ctx.thresholds) : '5 cm'} and cuts seepage losses.`, risk: 'low' },

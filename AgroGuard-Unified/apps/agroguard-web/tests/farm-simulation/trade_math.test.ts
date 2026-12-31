@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { breakEven, coverageFromCsv, lotsStanding, netResult, openLots, paidUp, planFor, tradeStatus, type SaleOption } from '../../src/features/farm-simulation/components/farmmap/tradeMath.ts';
+import { breakEven, coverageFromCsv, lotsStanding, netResult, nextMove, openLots, paidUp, planFor, stepsDone, tradeStatus, turnFor, type SaleOption, type SaleState, type Turn } from '../../src/features/farm-simulation/components/farmmap/tradeMath.ts';
 
 const COST = 4_800_000;
 const option = (acceptedKg: number, price: number, costs: number | null): SaleOption => ({ acceptedKg, price, costs: { transport: costs } });
@@ -72,4 +72,79 @@ test('a sale is paid only when nothing is owed', () => {
   assert.equal(paidUp({ paid_on: '2026-12-30', settlement: { outstanding_mmk: 1750000 } }), false);
   assert.equal(paidUp({ paid_on: '2026-12-30', settlement: { outstanding_mmk: null } }), true);
   assert.equal(paidUp({ paid_on: null, settlement: null }), false);
+});
+
+test('the farmer sees one next step, the most urgent first', () => {
+  const owed = { status: 'delivered', settlement: { outstanding_mmk: 1750000 } };
+  const chosen = { status: 'selected' };
+  const waiting = { status: 'candidate' };
+  assert.deepEqual(nextMove({ offers: [owed, chosen, waiting], lots: 1, buyers: 2 }), { kind: 'deliver' });
+  assert.deepEqual(nextMove({ offers: [owed, owed, waiting], lots: 1, buyers: 2 }), { kind: 'owed', mmk: 3500000 });
+  assert.deepEqual(nextMove({ offers: [], lots: 0, buyers: 2 }), { kind: 'harvest' });
+  assert.deepEqual(nextMove({ offers: [waiting], lots: 1, buyers: 2 }), { kind: 'offer', count: 2 });
+  assert.deepEqual(nextMove({ offers: [waiting], lots: 0, buyers: 0 }), { kind: 'wait' });
+  assert.deepEqual(nextMove({ offers: [], lots: 1, buyers: 0 }), { kind: 'idle' });
+});
+
+test('a sale with an unknown balance is never shown as money owed', () => {
+  assert.deepEqual(nextMove({ offers: [{ status: 'delivered', settlement: { outstanding_mmk: null } }], lots: 0, buyers: 0 }), { kind: 'harvest' });
+});
+
+const NEXT: [string, SaleState, Turn, Turn][] = [
+  ['offered', { status: 'candidate' }, { who: 'buyer', act: 'choose' }, { who: 'buyer', act: 'choose' }],
+  ['chosen, no transport yet', { status: 'selected', pickup: null }, { who: 'farmer', act: 'transport' }, { who: 'farmer', act: 'transport' }],
+  ['chosen, pickup booked', { status: 'selected', pickup: {} }, { who: 'buyer', act: 'confirm' }, { who: 'buyer', act: 'confirm' }],
+  ['delivered, nothing paid', { status: 'delivered', settlement: { outstanding_mmk: 5000000, reported_mmk: 0 } }, { who: 'buyer', act: 'pay', mmk: 5000000 }, { who: 'buyer', act: 'pay', mmk: 5000000 }],
+  [
+    'goods not accepted, both have something to do',
+    { status: 'delivered', disputed_kg: 250, settlement: { outstanding_mmk: 4750000, reported_mmk: 0 } },
+    { who: 'farmer', act: 'decide', kg: 250 },
+    { who: 'buyer', act: 'pay', mmk: 4750000 },
+  ],
+  [
+    'goods not accepted, money settled',
+    { status: 'delivered', disputed_kg: 250, settlement: { outstanding_mmk: 0, reported_mmk: 0 } },
+    { who: 'farmer', act: 'decide', kg: 250 },
+    { who: 'farmer', act: 'decide', kg: 250 },
+  ],
+  ['part paid', { status: 'delivered', settlement: { outstanding_mmk: 1750000, reported_mmk: 0 } }, { who: 'buyer', act: 'pay', mmk: 1750000 }, { who: 'buyer', act: 'pay', mmk: 1750000 }],
+  [
+    'part paid, buyer reports the rest',
+    { status: 'delivered', settlement: { outstanding_mmk: 1750000, reported_mmk: 1750000 } },
+    { who: 'farmer', act: 'check-payment', mmk: 1750000 },
+    { who: 'farmer', act: 'check-payment', mmk: 1750000 },
+  ],
+  [
+    'buyer reports only some of it',
+    { status: 'delivered', settlement: { outstanding_mmk: 1750000, reported_mmk: 750000 } },
+    { who: 'farmer', act: 'check-payment', mmk: 750000 },
+    { who: 'buyer', act: 'pay', mmk: 1000000 },
+  ],
+  ['no price was agreed', { status: 'delivered', settlement: { outstanding_mmk: null, reported_mmk: 0 } }, { who: 'farmer', act: 'agree-price' }, { who: 'buyer', act: 'agree-price' }],
+  ['paid', { status: 'delivered', settlement: { outstanding_mmk: 0, reported_mmk: 0 } }, { who: null, act: 'done' }, { who: null, act: 'done' }],
+  ['cancelled', { status: 'cancelled', disputed_kg: 5 }, { who: null, act: 'closed' }, { who: null, act: 'closed' }],
+  ['expired', { status: 'expired' }, { who: null, act: 'closed' }, { who: null, act: 'closed' }],
+];
+
+for (const [name, sale, farmer, buyer] of NEXT) {
+  test(`whose turn it is: ${name}`, () => {
+    assert.deepEqual(turnFor(sale, 'farmer'), farmer);
+    assert.deepEqual(turnFor(sale, 'buyer'), buyer);
+  });
+}
+
+test('the tracker stands at the same step for both sides', () => {
+  assert.equal(stepsDone({ status: 'candidate' }), 0);
+  assert.equal(stepsDone({ status: 'selected' }), 1);
+  assert.equal(stepsDone({ status: 'delivered', settlement: { outstanding_mmk: 1 } }), 2);
+  assert.equal(stepsDone({ status: 'delivered', settlement: { outstanding_mmk: null } }), 2);
+  assert.equal(stepsDone({ status: 'delivered', settlement: { outstanding_mmk: 0 } }), 3);
+  assert.equal(stepsDone({ status: 'cancelled' }), 0);
+});
+
+test('the farmer is not sent to arrange transport that is already booked', () => {
+  const booked = { status: 'selected', pickup: {} };
+  assert.deepEqual(nextMove({ offers: [booked], lots: 0, buyers: 0 }), { kind: 'wait' });
+  assert.deepEqual(nextMove({ offers: [{ status: 'delivered', disputed_kg: 250, settlement: { outstanding_mmk: 0 } }], lots: 1, buyers: 1 }), { kind: 'answer' });
+  assert.deepEqual(nextMove({ offers: [{ status: 'delivered', settlement: { outstanding_mmk: 9, reported_mmk: 9 } }], lots: 1, buyers: 1 }), { kind: 'answer' });
 });

@@ -5,6 +5,9 @@ interface CsvColumn {
   value: (row: FleetRow) => string | number;
 }
 
+export const FLEET_SOURCE = 'Generated example; not a farm reading';
+export const FLEET_CSV_NAME = 'example-fleet.csv';
+
 export const FLEET_CSV_COLUMNS: readonly CsvColumn[] = [
   { label: 'Field', value: (row) => row.id },
   { label: 'Cooperative', value: (row) => row.coop },
@@ -17,6 +20,7 @@ export const FLEET_CSV_COLUMNS: readonly CsvColumn[] = [
   { label: 'NDVI', value: (row) => row.ndvi },
   { label: 'Area (ha)', value: (row) => row.area },
   { label: 'Status', value: (row) => row.status },
+  { label: 'Source', value: () => FLEET_SOURCE },
 ];
 
 function escape(value: string | number): string {

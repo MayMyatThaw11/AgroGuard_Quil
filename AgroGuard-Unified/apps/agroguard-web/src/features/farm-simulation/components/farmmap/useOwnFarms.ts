@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { fieldStatus, type FieldStatus } from '../../lib/agroguard.ts';
-import { getCertificates, getContract, getLots, getMonitoring, listContracts, type CertificateCalendar, type FarmMonitoring, type HarvestReference, type LotList } from '../../lib/api.ts';
+import { getCertificates, getContract, getLots, getMonitoring, type CertificateCalendar, type FarmMonitoring, type HarvestReference, type LotList } from '../../lib/api.ts';
+import { sharedContracts } from '../../lib/contractList.ts';
 import type { ContractSpec } from '../../lib/contractFarm.ts';
 import type { FarmMapEngine } from '../../lib/farmmap/engine/engineTypes.ts';
 import {
@@ -127,7 +128,7 @@ export function useOwnFarms(engine: FarmMapEngine | null) {
       pollController = controller;
       try {
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
-        const { contracts } = await listContracts(signal);
+        const { contracts } = await sharedContracts(signal, tick > 0);
         if (!alive || controller.signal.aborted) return;
         const valid = contracts.filter(c => c.valid);
         const scope = new Map(valid.map(c => [c.farm_id, c.seed !== false]));

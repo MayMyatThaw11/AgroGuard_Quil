@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Handshake, Navigation, RefreshCw, Truck } from 'lucide-react';
+import { ArrowLeft, Banknote, Handshake, House, Navigation, RefreshCw, Sprout, Truck } from 'lucide-react';
 import type { RouteStop } from '../../lib/farmmap/engine/engineTypes.ts';
 import {
   applyToPreorder,
@@ -32,16 +32,19 @@ import { activeLocale, shortDate, useLang, useT, type Key } from '../../lib/i18n
 import { MYANMAR_DIVISIONS } from '../../lib/myanmarLocations.ts';
 import { newId, useFieldQueue } from '../../lib/useFieldQueue.ts';
 import { browserStorage } from '../../lib/paddySettingsBoot.ts';
+import { RoleTabs } from '../RoleTabs.tsx';
 import { AqTabs } from '../aq/aqLayout.tsx';
 import { AqButton } from '../aq/aqPrimitives.tsx';
 import { DetailSection } from './detailParts.tsx';
+import { CropShot, CropTiles } from './CropTiles.tsx';
 import { FallbackOptions, SavedHarvests } from './FallbackOptions.tsx';
 import { HaulShare } from './HaulShare.tsx';
 import { ProducerSetup } from './ProducerSetup.tsx';
 import { MarketCue, SeasonLine } from './MarketCue.tsx';
 import { CancelSale, FarmerSettlement, RejectedGoods } from './SettlementBox.tsx';
+import { SaleCard } from './SaleCard.tsx';
 import { tradeOf, type RiceForm } from './tradeApi.ts';
-import { leftKg, openLots, paidUp, tradeStatus } from './tradeMath.ts';
+import { leftKg, nextMove, openLots, stepsDone, tradeStatus, type NextMove } from './tradeMath.ts';
 import { ProducerSwitch } from './ProducerSwitch.tsx';
 import { SeasonMatchFarmer } from './SeasonMatch.tsx';
 import { TownOutlook, useWeight } from './TownOutlook.tsx';
@@ -61,6 +64,8 @@ const produceKey = (p: Produce) => `farmMap.produce.${p}` as Key;
 const day = (iso: string) => shortDate(new Date(`${iso}T00:00:00`));
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+type View = 'today' | 'harvest' | 'sales';
+
 export interface SellingFarm {
   name: string;
   town: string;
@@ -68,6 +73,41 @@ export interface SellingFarm {
   lon: number;
   produce: Produce[];
 }
+
+const NextMoveCard: React.FC<{ move: NextMove; crop: string; produce: Produce; onGo: (view: View) => void }> = ({ move, crop, produce, onGo }) => {
+  const my = useLang() === 'my';
+  const words: Record<NextMove['kind'], [title: string, detail: string]> = my
+    ? {
+        deliver: ['ဝယ်သူက သင့်ကို ရွေးလိုက်ပါပြီ', 'သယ်ယူရေး စီစဉ်ပါ။'],
+        answer: ['သင့်အဖြေ လိုသော အရောင်း ရှိသည်', 'ဖွင့်ပြီး ဆုံးဖြတ်ပါ။'],
+        owed: [`သင် ရရန် ${move.kind === 'owed' ? move.mmk.toLocaleString(activeLocale()) : ''} MMK ကျန်သည်`, 'ဝယ်သူ ပေးချေပြီးလျှင် မှတ်တမ်းတင်ပါ။'],
+        harvest: [`ရောင်းမည့် ${crop} ထည့်ပါ`, 'သင် ခွင့်မပြုမချင်း ဝယ်သူများ မမြင်ရပါ။'],
+        offer: [`${crop} လိုချင်သော ဝယ်သူ ${move.kind === 'offer' ? move.count.toLocaleString(activeLocale()) : ''} ဦး ရှိသည်`, 'အောက်တွင် တစ်ဦးရွေးပြီး ကမ်းလှမ်းပါ။'],
+        wait: ['ဝယ်သူ၏ အဖြေကို စောင့်နေသည်', 'ယခု လုပ်ရန် မလိုပါ။'],
+        idle: [`${crop} လိုချင်သော ဝယ်သူအသစ် မရှိသေးပါ`, 'သင့်သီးနှံစာရင်းကို သိမ်းထားပြီးပါပြီ။'],
+      }
+    : {
+        deliver: ['A buyer chose your harvest', 'Arrange the transport.'],
+        answer: ['A sale needs your answer', 'Open it to see what to check.'],
+        owed: [`You are owed ${move.kind === 'owed' ? move.mmk.toLocaleString(activeLocale()) : ''} MMK`, 'Record the payment when the buyer pays.'],
+        harvest: [`Add the ${crop.toLowerCase()} you want to sell`, 'Buyers cannot see it until you allow it.'],
+        offer: [move.kind === 'offer' && move.count === 1 ? `1 buyer wants ${crop.toLowerCase()}` : `${move.kind === 'offer' ? move.count.toLocaleString(activeLocale()) : ''} buyers want ${crop.toLowerCase()}`, 'Pick one below and offer your harvest.'],
+        wait: ['Waiting for the buyer to answer', 'You have nothing to do now.'],
+        idle: [`No new buyer for ${crop.toLowerCase()} in this list`, 'Your harvest stays saved.'],
+      };
+  const go: [View, string] | null = move.kind === 'harvest' ? ['harvest', my ? 'သီးနှံ ထည့်ရန်' : 'Add harvest'] : move.kind === 'deliver' || move.kind === 'answer' || move.kind === 'owed' ? ['sales', my ? 'အရောင်း ကြည့်ရန်' : 'Open the sale'] : null;
+  const [title, detail] = words[move.kind];
+  return (
+    <section className="aq-next" data-next={move.kind} aria-label={my ? 'နောက်လုပ်ရန်' : 'What to do next'}>
+      <div>
+        <h2>{title}</h2>
+        <p>{detail}</p>
+      </div>
+      <CropShot crop={produce} size={88} />
+      {go ? <AqButton variant="primary" large onClick={() => onGo(go[0])}>{go[1]}</AqButton> : null}
+    </section>
+  );
+};
 
 export const MarketPanel: React.FC<{ farm: SellingFarm; onClose?: () => void; onDirections: (from: RouteStop, to: RouteStop) => void }> = ({ farm, onClose, onDirections }) => {
   const t = useT();
@@ -95,6 +135,8 @@ export const MarketPanel: React.FC<{ farm: SellingFarm; onClose?: () => void; on
   const [producers, setProducers] = useState<Producer[]>([]);
   const [activeId, setActiveId] = useState<string | null>(() => loadActiveProducer(browserStorage()));
   const [setup, setSetup] = useState(false);
+  const [view, setView] = useState<View>('today');
+  const [loaded, setLoaded] = useState({ offers: false, lots: false });
   const queue = useFieldQueue();
 
   const producer = producers.find(p => p.id === activeId);
@@ -135,10 +177,10 @@ export const MarketPanel: React.FC<{ farm: SellingFarm; onClose?: () => void; on
     return () => { live = false; };
   }, [produce, channel, lat, lon]);
   const loadOffers = useCallback(() => {
-    getMyOffers().then(setOffers, (e) => setError(message(e)));
+    getMyOffers().then((rows) => { setOffers(rows); setLoaded((v) => ({ ...v, offers: true })); }, (e) => setError(message(e)));
   }, []);
   const loadLots = useCallback(() => {
-    getMyListings().then(setLots, (e) => setError(message(e)));
+    getMyListings().then((rows) => { setLots(rows); setLoaded((v) => ({ ...v, lots: true })); }, (e) => setError(message(e)));
   }, []);
   const loadProducers = useCallback(() => {
     myProducers().then(
@@ -253,19 +295,36 @@ export const MarketPanel: React.FC<{ farm: SellingFarm; onClose?: () => void; on
   }
 
   const offered = new Set(offers.map((o) => o.preorder_id));
-  return (
-    <div className="aq-fm-mk" data-ui-panel="market">
-      <DetailSection className="is-head">
-        <div className="aq-fm-mk-head">
-          {onClose ? <button type="button" className="aq-icon-btn" aria-label={t('farmMap.market.back')} onClick={onClose}><ArrowLeft size={16} aria-hidden="true" /></button> : null}
-          <div>
-            {onClose ? <h2 className="aq-title">{t('farmMap.market.title')}</h2> : null}
-            <p className="aq-meta">{onClose ? `${t('fieldLab.example')} · ` : ''}{[farm.name, farm.town].filter(Boolean).join(', ')}</p>
+  const my = lang === 'my';
+  const crop = t(produceKey(produce));
+  const move = loaded.offers && loaded.lots && buyers ? nextMove({ offers: offers.map(tradeOf), lots: sellable.length, buyers: buyers.filter((order) => !offered.has(order.id)).length }) : null;
+  const notices = (
+    <>
+        {flash ? <p className="aq-fm-mk-flash" role="status">{flash}</p> : null}
+        {error ? (
+          <p className="aq-fm-mk-error" role="alert">
+            {t('farmMap.market.error', { error })}
+            <button type="button" className="aq-link" onClick={() => { setError(''); loadOutlook(); loadBuyers(); loadOffers(); loadLots(); }}><RefreshCw size={12} aria-hidden="true" /> {t('farmMap.market.retry')}</button>
+          </p>
+        ) : null}
+    </>
+  );
+  const identity = (
+    <>
+      {onClose ? (
+        <DetailSection className="is-head">
+          <div className="aq-fm-mk-head">
+            <button type="button" className="aq-icon-btn" aria-label={t('farmMap.market.back')} onClick={onClose}><ArrowLeft size={16} aria-hidden="true" /></button>
+            <div>
+              <h2 className="aq-title">{t('farmMap.market.title')}</h2>
+              <p className="aq-meta">{t('fieldLab.example')} · {[farm.name, farm.town].filter(Boolean).join(', ')}</p>
+            </div>
           </div>
-        </div>
-      </DetailSection>
+        </DetailSection>
+      ) : null}
 
       <ProducerSwitch producers={producers} activeId={activeId} onPick={pickProducer} onSetup={() => setSetup(true)} onChanged={loadProducers} />
+      {!onClose && farm.town ? <p className="aq-meta">{my ? 'ရောင်းမည့်နေရာ' : 'Selling from'}: {farm.town}</p> : null}
 
       {producer && !producer.township?.trim() && (
         <label>
@@ -284,29 +343,30 @@ export const MarketPanel: React.FC<{ farm: SellingFarm; onClose?: () => void; on
           </select>
         </label>
       )}
-      <StepsStrip
-        title={t('farmMap.steps.sellTitle')}
-        steps={sellSteps({ profile: activeId !== null, listed: lots.length > 0 || offers.length > 0, offered: offers.length > 0, delivered: offers.some((o) => o.status === 'delivered'), paid: offers.some((o) => paidUp({ paid_on: o.paid_on, settlement: tradeOf(o).settlement })) })}
-      />
-
-      {activeId ? <MarketCue producerId={activeId} /> : null}
-
+    </>
+  );
+  const paid = offers.some((o) => stepsDone(tradeOf(o)) === 3);
+  const progress = loaded.offers && loaded.lots && !paid ? (
+    <StepsStrip
+      title={t('farmMap.steps.sellTitle')}
+      steps={sellSteps({ profile: activeId !== null, listed: lots.length > 0 || offers.length > 0, offered: offers.length > 0, chosen: offers.some((o) => tradeStatus(o.status) === 'chosen'), delivered: offers.some((o) => o.status === 'delivered'), paid })}
+    />
+  ) : null;
+  const needs = (
+    <>
       {outlook ? <TownOutlook outlook={outlook} produceWord={t(produceKey(produce))} onAdvice={(a) => (a.id === 'presell-bulk' || a.id === 'reach-processors') && setChannel('bulk')} /> : place ? <DetailSection className="is-loading"><span className="aq-fm-spin" aria-hidden="true" /></DetailSection> : null}
 
       {savedAt ? <DetailSection><p className="aq-fm-mk-quiet" role="status">{t('farmMap.offline.saved', { time: savedAgo(savedAt, Date.now(), lang) })}</p></DetailSection> : null}
 
       {outlook?.market_open === false ? <DetailSection><p className="aq-fm-mk-quiet">{t('farmMap.signals.comingSoon')}</p></DetailSection> : null}
-
+    </>
+  );
+  const harvestForm = (
       <DetailSection className="aq-fm-mk-form">
         <p className="aq-fm-mk-subhead">{t('farmMap.market.harvestTitle')}</p>
         <div className="aq-fm-group">
         <div className="aq-fm-mk-fields">
-          <label>
-            <span>{t('farmMap.market.produce')}</span>
-            <select className="aq-fm-select" value={produce} onChange={(e) => setProduce(e.target.value as Produce)}>
-              {choices.map((p) => <option key={p} value={p}>{t(produceKey(p))}</option>)}
-            </select>
-          </label>
+          <CropTiles value={produce} crops={choices} onPick={setProduce} />
           {produce === 'rice' ? (
             <label>
               <span>{lang === 'my' ? 'စပါး သို့မဟုတ် ဆန်' : 'Paddy or milled rice'}</span>
@@ -362,17 +422,13 @@ export const MarketPanel: React.FC<{ farm: SellingFarm; onClose?: () => void; on
         {signals && kgText(signals.expected_kg, t, weight) ? <p className="aq-fm-mk-quiet">{kgText(signals.expected_kg, t, weight)}</p> : null}
         {signals?.grade.advice ? <p className="aq-fm-mk-hint">{lang === 'my' ? 'ရွက်နာလက္ခဏာ တွေ့ရှိထားသည်။ မရောင်းမီ သီးနှံအရည်အသွေးကို စစ်ဆေးပါ။ အဆင့် မသတ်မှတ်ရသေးပါ။' : 'A leaf problem was seen. Have the harvest inspected before you sell. No grade has been set.'}</p> : null}
         <AqButton variant={listing ? 'secondary' : 'primary'} large disabled={busy === 'save' || !canSave} onClick={() => void save()}>{t('farmMap.market.save')}</AqButton>
-        {flash ? <p className="aq-fm-mk-flash" role="status">{flash}</p> : null}
-        {error ? (
-          <p className="aq-fm-mk-error" role="alert">
-            {t('farmMap.market.error', { error })}
-            <button type="button" className="aq-link" onClick={() => { setError(''); loadOutlook(); loadBuyers(); loadOffers(); }}><RefreshCw size={12} aria-hidden="true" /> {t('farmMap.market.retry')}</button>
-          </p>
-        ) : null}
+        {onClose ? notices : null}
       </DetailSection>
-
+  );
+  const harvests = (
       <SavedHarvests lots={lots.filter((lot) => (lot.producer_id ?? null) === activeId && leftKg(lot) > 0)} onChanged={() => { loadOutlook(); loadLots(); }} />
-
+  );
+  const requests = (
       <DetailSection>
         {sellable.length > 1 ? (
           <label className="aq-fm-pr-field"><span>{lang === 'my' ? 'ကမ်းလှမ်းမည့် သီးနှံ' : 'Harvest to offer'}</span>
@@ -386,61 +442,110 @@ export const MarketPanel: React.FC<{ farm: SellingFarm; onClose?: () => void; on
         {buyers && buyers.length === 0 ? <p className="aq-fm-mk-quiet">{t(channel === 'bulk' ? 'farmMap.market.emptyBulk' : 'farmMap.market.emptyDirect')}</p> : null}
         {buyers ? <MoreRows rows={buyers}>{(shown) => shown.map((order) => (
           <div key={order.id} className="aq-fm-mk-buyer">
+            {onClose ? null : <CropShot crop={order.produce} size={64} />}
             <div className="aq-fm-mk-buyer-main">
               <span className="aq-fm-mk-buyer-kind">{t(kindKey(order.buyer_kind))}</span>
               <span>{t('farmMap.market.needs', { w: weight(order.qty_kg), date: day(order.needed_by) })}</span>
+              <strong className="aq-fm-mk-price">{order.price_offer_mmk_kg ? t('farmMap.market.offerPrice', { price: order.price_offer_mmk_kg.toLocaleString(activeLocale()) }) : t('farmMap.market.noOfferPrice')}</strong>
               <span className="aq-fm-mk-quiet">
                 {order.km !== undefined ? t('farmMap.market.away', { km: order.km }) : order.town}
-                {', '}
-                {order.price_offer_mmk_kg ? t('farmMap.market.offerPrice', { price: order.price_offer_mmk_kg.toLocaleString(activeLocale()) }) : t('farmMap.market.noOfferPrice')}
                 {order.demo ? `, ${t('farmMap.market.demo')}` : ''}
               </span>
             </div>
-            <AqButton variant={offered.has(order.id) ? 'ghost' : 'secondary'} disabled={offered.has(order.id) || busy === order.id} onClick={() => void offer(order)}>
+            <AqButton variant={offered.has(order.id) ? 'ghost' : onClose ? 'secondary' : 'primary'} disabled={offered.has(order.id) || busy === order.id} onClick={() => void offer(order)}>
               <Handshake size={14} aria-hidden="true" />
               {offered.has(order.id) ? t('farmMap.market.offered') : t('farmMap.market.offer')}
             </AqButton>
           </div>
         ))}</MoreRows> : null}
       </DetailSection>
-
-      <FallbackOptions />
-
-      {activeId ? <SeasonLine producerId={activeId} /> : null}
-
-      <SeasonMatchFarmer producer={producers.find((p) => p.id === activeId) ?? null} />
-
-      {offers.length ? (
+  );
+  const cue = activeId ? <MarketCue producerId={activeId} /> : null;
+  const seasonLine = activeId ? <SeasonLine producerId={activeId} /> : null;
+  const seasonOrders = <SeasonMatchFarmer producer={producer ?? null} />;
+  const sales = offers.length ? (
         <DetailSection>
-          <p className="aq-fm-mk-subhead">{t('farmMap.market.offersTitle')}</p>
-          <MoreRows rows={offers}>{(shown) => shown.map((row) => {
-            const buyer = row.buyer_name ?? t(kindKey(row.buyer_kind));
-            const trade = tradeOf(row);
-            const phase = tradeStatus(trade.status);
-            const chosen = phase === 'chosen';
-            return (
-              <div key={row.id} className={`aq-fm-mk-offer ${chosen ? 'is-selected' : ''}`}>
-                <p>{phase === 'closed' ? (lang === 'my' ? `${buyer} နှင့် ရောင်းချမှု ရပ်ဆိုင်းသွားသည်။ ကုန်သည် သင့်ထံ ပြန်ရောက်သည်။` : `The sale to ${buyer} ended. The goods are yours to sell again.`) : row.status === 'delivered' ? t('farmMap.market.deliveredRow', { buyer }) : chosen ? t('farmMap.market.selected', { buyer }) : t('farmMap.market.waiting', { buyer })}</p>
-                <p className="aq-fm-mk-quiet">{weight(row.qty_kg)}, {t('farmMap.market.away', { km: row.buyer_km })}</p>
-                {row.status === 'delivered' ? (
-                  row.paid_on ? <p className="aq-fm-mk-quiet">{t('farmMap.season.paidOn', { date: day(row.paid_on) })}</p> : (trade.settlement?.outstanding_mmk ?? 0) > 0 ? null : <AqButton onClick={() => void markPaid(row.id).then(loadOffers, (e) => setError(message(e)))}>{t('farmMap.season.paid')}</AqButton>
-                ) : null}
-                {trade.cancel_reason ? <p className="aq-fm-mk-quiet">{trade.cancel_reason}</p> : null}
-                {trade.settlement ? <FarmerSettlement offerId={row.id} value={trade.settlement} onChanged={loadOffers} /> : null}
-                <RejectedGoods offerId={row.id} row={trade} onChanged={loadOffers} />
-                {trade.status === 'selected' ? <CancelSale offerId={row.id} onChanged={loadOffers} /> : null}
-                {chosen && row.buyer_lat !== undefined && row.buyer_lon !== undefined ? (
-                  <div className="aq-fm-mk-offer-actions">
-                    {row.status === 'selected' && producer ? <AqButton variant="primary" onClick={() => onDirections({ id: producer.id, label: producer.name, lat: producer.lat, lon: producer.lon }, { id: row.preorder_id, label: buyer, lat: row.buyer_lat as number, lon: row.buyer_lon as number })}>
-                      <Navigation size={14} aria-hidden="true" />{t('farmMap.market.directions')}
-                    </AqButton> : null}
-                    <AqButton disabled={busy === row.id} onClick={() => void book(row)}><Truck size={14} aria-hidden="true" />{t('farmMap.market.pickup')}</AqButton>
-                  </div>
-                ) : null}
-              </div>
-            );
-          })}</MoreRows>
-        </DetailSection>
+        <p className="aq-fm-mk-subhead">{t('farmMap.market.offersTitle')}</p>
+        <MoreRows rows={offers}>{(shown) => shown.map((row) => {
+          const buyer = row.buyer_name ?? t(kindKey(row.buyer_kind));
+          const trade = tradeOf(row);
+          const chosen = tradeStatus(trade.status) === 'chosen';
+          const unpriced = trade.settlement ? trade.settlement.outstanding_mmk === null : true;
+          return (
+            <SaleCard key={row.id} side="farmer" name={buyer} produce={row.produce} sale={{ ...trade, goods_price_mmk_kg: row.goods_price_mmk_kg }} km={row.buyer_km}>
+              {row.status === 'selected' ? (
+                <div className="aq-fm-mk-offer-actions">
+                  <AqButton variant={row.pickup ? 'secondary' : 'primary'} disabled={busy === row.id} onClick={() => void book(row)}><Truck size={16} aria-hidden="true" />{row.pickup ? (my ? 'သယ်ယူရေး ကြည့်ရန်' : 'See transport') : (my ? 'သယ်ယူရေး စီစဉ်ရန်' : 'Arrange transport')}</AqButton>
+                  {producer && row.buyer_lat !== undefined && row.buyer_lon !== undefined ? <AqButton onClick={() => onDirections({ id: producer.id, label: producer.name, lat: producer.lat, lon: producer.lon }, { id: row.preorder_id, label: buyer, lat: row.buyer_lat as number, lon: row.buyer_lon as number })}>
+                    <Navigation size={16} aria-hidden="true" />{t('farmMap.market.directions')}
+                  </AqButton> : null}
+                </div>
+              ) : null}
+              <RejectedGoods offerId={row.id} row={trade} onChanged={loadOffers} />
+              {chosen && trade.settlement ? <FarmerSettlement offerId={row.id} value={trade.settlement} onChanged={loadOffers} /> : null}
+              {row.paid_on ? <p className="aq-fm-mk-quiet">{t('farmMap.season.paidOn', { date: day(row.paid_on) })}</p> : row.status === 'delivered' && unpriced ? <AqButton onClick={() => void markPaid(row.id).then(loadOffers, (e) => setError(message(e)))}>{t('farmMap.season.paid')}</AqButton> : null}
+              {row.status === 'selected' ? <CancelSale offerId={row.id} onChanged={loadOffers} /> : null}
+            </SaleCard>
+          );
+        })}</MoreRows>
+      </DetailSection>
+  ) : null;
+
+  if (onClose) {
+    return (
+      <div className="aq-fm-mk" data-ui-panel="market">
+        {identity}
+        {progress}
+        {cue}
+        {needs}
+        {harvestForm}
+        {harvests}
+        {requests}
+        <FallbackOptions />
+        {seasonLine}
+        {seasonOrders}
+        {sales}
+      </div>
+    );
+  }
+
+  return (
+    <div className="aq-fm-mk" data-ui-panel="market">
+      <RoleTabs<View>
+        label={my ? 'ရောင်းချမှု မီနူး' : 'Selling sections'}
+        value={view}
+        onChange={setView}
+        items={[
+          { value: 'today', label: my ? 'ယနေ့' : 'Today', icon: House },
+          { value: 'harvest', label: my ? 'ကျွန်ုပ်၏ သီးနှံ' : 'My harvest', icon: Sprout },
+          { value: 'sales', label: my ? 'အရောင်းများ' : 'Sales', icon: Banknote },
+        ]}
+      />
+      {flash || error ? <div className="aq-proc-say">{notices}</div> : null}
+      {identity}
+      {view === 'today' ? (
+        <>
+          {move ? <NextMoveCard move={move} crop={crop} produce={produce} onGo={setView} /> : null}
+          {choices.length > 1 ? <CropTiles value={produce} crops={choices} onPick={setProduce} /> : null}
+          {requests}
+          {cue}
+          {needs}
+        </>
+      ) : null}
+      {view === 'harvest' ? (
+        <>
+          {harvests}
+          {harvestForm}
+          <FallbackOptions />
+          {seasonLine}
+        </>
+      ) : null}
+      {view === 'sales' ? (
+        <>
+          {progress}
+          {sales ?? <p className="aq-fm-mk-quiet">{my ? 'အရောင်း မရှိသေးပါ။ ဝယ်သူထံ ကမ်းလှမ်းပြီးလျှင် ဤနေရာတွင် ပေါ်လာမည်။' : 'No sales yet. After you offer your harvest to a buyer, it shows here.'}</p>}
+          <details className="aq-fm-group"><summary>{my ? 'နောက်ရာသီအတွက် ကြိုစီစဉ်ရန်' : 'Plan ahead for next season'}</summary>{seasonOrders}</details>
+        </>
       ) : null}
     </div>
   );

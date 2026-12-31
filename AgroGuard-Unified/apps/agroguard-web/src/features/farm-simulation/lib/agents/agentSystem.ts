@@ -120,7 +120,7 @@ export function summaryLines(summary: FarmSummary): AgentLine[] {
   const { contract, monitoring, weather, work, proposals, ledger } = summary;
   return [
     { label: 'Farm', value: summary.name ?? unknown('the contract has no name') },
-    { label: 'Contract', value: `${contract.valid ? 'valid' : 'not valid'} · ${contract.parcels} parcels · ${contract.area_ha} ha · ${contract.to_verify} TO VERIFY` },
+    { label: 'Contract', value: `${contract.valid ? 'valid' : 'not valid'} · ${contract.parcels} parcels · ${contract.area_ha === null ? 'area not known' : `${contract.area_ha} ha`} · ${contract.to_verify} TO VERIFY` },
     { label: 'Standard', value: standardLabel(contract.standard) },
     {
       label: 'Monitoring',

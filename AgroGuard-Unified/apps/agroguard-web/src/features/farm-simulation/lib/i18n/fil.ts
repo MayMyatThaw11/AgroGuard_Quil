@@ -1509,6 +1509,7 @@ export const FIL: Dictionary = {
   'farmMap.steps.profile': 'I-set up ang sakahan mo',
   'farmMap.steps.list': 'Ilista ang ani mo',
   'farmMap.steps.offer': 'Mag-alok sa mamimili',
+  'farmMap.steps.chosen': 'Pinili ka ng mamimili',
   'farmMap.steps.deliver': 'Ihatid',
   'farmMap.steps.paid': 'Makatanggap ng bayad',
   'farmMap.steps.buyTitle': 'Ang unang order mo',

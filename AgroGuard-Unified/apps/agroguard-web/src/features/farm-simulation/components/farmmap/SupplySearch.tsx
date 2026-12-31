@@ -1,15 +1,16 @@
-import React, { useEffect, useState } from 'react';
-import { Search } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { CalendarDays, Check, MapPin, Plus, Search, ShoppingBasket } from 'lucide-react';
 import { buyerKind as savedBuyerKind } from '../../../../lib/account.js';
 import { activeSession } from '../../lib/session.ts';
-import { kgStep, postPreorder, PRODUCE, type Produce } from '../../lib/farmmap/market.ts';
+import { kgStep, myPreorders, postPreorder, PRODUCE, type MyPreorder, type Produce } from '../../lib/farmmap/market.ts';
 import { askFarmsBody } from '../../lib/farmmap/supplyAsk.ts';
-import { bandTone, basisText, getSurplus, landedText, saveSearch, type SearchQuery, type SupplyResult, type SurplusTown } from '../../lib/farmmap/supplySearch.ts';
+import { bandTone, basisText, getSurplus, landedText, pickedKg, saveSearch, type SearchQuery, type SupplyResult, type SurplusTown } from '../../lib/farmmap/supplySearch.ts';
 import { buySteps } from '../../lib/farmmap/steps.ts';
 import { farmerRecordText } from '../../lib/farmmap/seasonMatch.ts';
 import { activeLocale, shortDate, useLang, useT, type Key } from '../../lib/i18n.ts';
 import { AqBadge, AqButton } from '../aq/aqPrimitives.tsx';
 import { DetailSection } from './detailParts.tsx';
+import { CropShot, CropTiles } from './CropTiles.tsx';
 import { riskOf, searchByForm, type RiceForm } from './tradeApi.ts';
 import { useWeight } from './TownOutlook.tsx';
 import { MoreRows, StepsStrip } from './uxParts.tsx';
@@ -26,7 +27,7 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 const day = (iso: string) => shortDate(new Date(`${iso}T00:00:00`));
 
-export const SupplySearch: React.FC<{ place: SearchPlace }> = ({ place }) => {
+export const SupplySearch: React.FC<{ place: SearchPlace; onOrders?: () => void }> = ({ place, onOrders }) => {
   const t = useT();
   const my = useLang() === 'my';
   const weight = useWeight();
@@ -45,6 +46,16 @@ export const SupplySearch: React.FC<{ place: SearchPlace }> = ({ place }) => {
   const [flash, setFlash] = useState('');
   const [error, setError] = useState('');
   const [asked, setAsked] = useState(false);
+  const [orders, setOrders] = useState<MyPreorder[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    myPreorders().then((rows) => live && setOrders(rows), () => live && setOrders(null));
+    return () => {
+      live = false;
+    };
+  }, [asked]);
+  const [loading, setLoading] = useState(false);
+  const latest = useRef(0);
   const query: SearchQuery = { produce, lat: place.lat, lon: place.lon, kg, budget, radius, by };
 
   useEffect(() => {
@@ -64,15 +75,30 @@ export const SupplySearch: React.FC<{ place: SearchPlace }> = ({ place }) => {
   }, [kind, produce, place.lat, place.lon, by]);
 
   const run = async () => {
+    const turn = ++latest.current;
     setError('');
     setFlash('');
     setPicked(new Set());
+    setResult(null);
+    setLoading(true);
     try {
-      setResult(await searchByForm(query, form));
+      const found = await searchByForm(query, form);
+      if (turn === latest.current) setResult(found);
     } catch (e) {
-      setError(message(e));
+      if (turn === latest.current) setError(message(e));
+    } finally {
+      if (turn === latest.current) setLoading(false);
     }
   };
+
+  const runNow = useRef(run);
+  runNow.current = run;
+  useEffect(() => {
+    void runNow.current();
+    return () => {
+      latest.current += 1;
+    };
+  }, [produce, form, place.lat, place.lon]);
 
   const ask = async () => {
     setError('');
@@ -88,24 +114,23 @@ export const SupplySearch: React.FC<{ place: SearchPlace }> = ({ place }) => {
 
   const toggle = (id: string) => setPicked((now) => new Set(now.has(id) ? [...now].filter((x) => x !== id) : [...now, id]));
   const reference = result?.reference_price?.mmk_kg;
+  const crop = t(produceKey(produce));
+  const bought = (orders ?? []).flatMap((order) => order.sales ?? []);
+  const chosenKg = pickedKg(result, picked);
+  const needsForm = produce === 'rice' && !form;
 
   return (
     <>
-      <StepsStrip title={t('farmMap.steps.buyTitle')} steps={buySteps({ searched: result !== null, asked, selected: false, received: false })} />
+      <div className="aq-shop">
       <DetailSection className="aq-fm-mk-form">
         <p className="aq-fm-mk-subhead">{t('farmMap.supply.title')}</p>
         <div className="aq-fm-group">
           <div className="aq-fm-mk-fields">
-            <label>
-              <span>{t('farmMap.market.produce')}</span>
-              <select className="aq-fm-select" value={produce} onChange={(e) => setProduce(e.target.value as Produce)}>
-                {PRODUCE.map((p) => <option key={p} value={p}>{t(produceKey(p))}</option>)}
-              </select>
-            </label>
+            <CropTiles value={produce} onPick={setProduce} />
             {produce === 'rice' ? (
               <label>
                 <span>{my ? 'စပါး သို့မဟုတ် ဆန်' : 'Paddy or milled rice'}</span>
-                <select className="aq-fm-select" value={form} onChange={(e) => { setForm(e.target.value as RiceForm | ''); setResult(null); setPicked(new Set()); }}>
+                <select className="aq-fm-select" value={form} onChange={(e) => setForm(e.target.value as RiceForm | '')}>
                   <option value="">{my ? 'ရွေးပါ…' : 'Choose…'}</option>
                   <option value="paddy">{my ? 'စပါး (အခွံပါ)' : 'Paddy (with husk)'}</option>
                   <option value="milled">{my ? 'ဆန် (ကြိတ်ပြီး)' : 'Milled rice'}</option>
@@ -139,40 +164,56 @@ export const SupplySearch: React.FC<{ place: SearchPlace }> = ({ place }) => {
         {error ? <p className="aq-fm-mk-error" role="alert">{t('farmMap.market.error', { error })}</p> : null}
       </DetailSection>
 
-      {result ? (
-        <DetailSection>
-          {!result.groups.length ? <p className="aq-fm-mk-quiet">{t('farmMap.supply.none')}</p> : <p className="aq-fm-mk-quiet">{t('farmMap.supply.pick')}</p>}
-          <MoreRows rows={result.groups}>
-            {(groups) => groups.map((g) => (
-              <div key={g.town} className="aq-fm-group">
-                <p className="aq-fm-mk-subhead">{t('farmMap.supply.group', { town: g.town, km: g.km, w: weight(g.kg_ready) })}</p>
+      <section className="aq-shop-results" aria-label={my ? 'ရရှိနိုင်သော သီးနှံများ' : 'Farms selling now'} aria-busy={loading}>
+        {loading ? <p className="aq-fm-mk-quiet" role="status">{my ? 'လယ်ယာများ ရှာနေသည်…' : 'Looking for farms…'}</p> : null}
+        {result && !result.groups.length ? (
+          <div className="aq-shop-none">
+            <CropShot crop={produce} size={96} />
+            <p>{t('farmMap.supply.none')}</p>
+            {onOrders ? <AqButton variant="secondary" onClick={onOrders}>{my ? 'လိုအပ်ချက် တင်ထားရန်' : 'Post what you need instead'}</AqButton> : null}
+          </div>
+        ) : null}
+        {result?.groups.length ? <p className="aq-fm-mk-quiet">{t('farmMap.supply.pick')}</p> : null}
+        <MoreRows rows={result?.groups ?? []}>
+          {(groups) => groups.map((g) => (
+            <div key={g.town}>
+              <h2 className="aq-shop-town"><MapPin size={16} aria-hidden="true" />{t('farmMap.supply.group', { town: g.town, km: g.km, w: weight(g.kg_ready) })}</h2>
+              <div className="aq-shop-grid">
                 <MoreRows rows={g.listings}>
-                  {(rows) => rows.map((r) => (
-                    <label key={r.id} className="aq-fm-supply-row">
-                      <input type="checkbox" checked={picked.has(r.id)} onChange={() => toggle(r.id)} />
-                      <span className="aq-fm-supply-main">
-                        <strong>{r.farm ?? t('farmMap.buyer.farm')}</strong>
-                        <span>{weight(r.qty_kg)}, {t('farmMap.supply.ready', { date: day(r.ready_on) })}</span>
-                        <span>{landedText(r, t, activeLocale())}</span>
-                        {basisText(r, t, activeLocale(), reference) ? <span className="aq-fm-mk-quiet">{basisText(r, t, activeLocale(), reference)}</span> : null}
-                        {riskOf(r).overrun_mmk ? <span className="aq-fm-mk-quiet">{my ? `အများဆုံး ${riskOf(r).overrun_mmk?.toLocaleString(activeLocale())} ကျပ် ပိုနိုင်သည်။ သယ်ယူခသည် ခန့်မှန်းသာ ဖြစ်သည်။` : `Up to ${riskOf(r).overrun_mmk?.toLocaleString(activeLocale())} MMK over. Transport is an estimate, not a quote.`}</span> : null}
-                        {riskOf(r).short_kg ? <span className="aq-fm-mk-quiet">{my ? `${weight(riskOf(r).short_kg ?? 0)} လိုသေးသည်` : `${weight(riskOf(r).short_kg ?? 0)} short of your amount`}</span> : null}
-                        {r.reliability ? <span className="aq-fm-mk-quiet">{farmerRecordText(r.reliability, t)}</span> : null}
-                      </span>
-                      {riskOf(r).cost_risk === 'possible-overrun' ? <AqBadge tone="warning">{my ? 'ဘတ်ဂျက် ကျော်နိုင်သည်' : 'May exceed budget'}</AqBadge> : r.band ? <AqBadge tone={bandTone(r.band)}>{t(`farmMap.supply.band.${r.band}` as Key)}</AqBadge> : null}
-                    </label>
-                  ))}
+                  {(rows) => rows.map((r) => {
+                    const risk = riskOf(r);
+                    const basis = basisText(r, t, activeLocale(), reference);
+                    const chosen = picked.has(r.id);
+                    return (
+                      <label key={r.id} className="aq-fm-supply-row">
+                        <CropShot crop={produce} size={88} />
+                        <span className="aq-fm-supply-main">
+                          <strong className="aq-shop-price">{landedText(r, t, activeLocale())}</strong>
+                          <span className="aq-shop-name">{crop}, {weight(r.qty_kg)}</span>
+                          <span>{r.farm ?? t('farmMap.buyer.farm')}</span>
+                          <span className="aq-shop-date"><CalendarDays size={14} aria-hidden="true" />{t('farmMap.supply.ready', { date: day(r.ready_on) })}</span>
+                          {risk.cost_risk === 'possible-overrun' ? <AqBadge tone="warning">{my ? 'ဘတ်ဂျက် ကျော်နိုင်သည်' : 'May exceed budget'}</AqBadge> : r.band ? <AqBadge tone={bandTone(r.band)}>{t(`farmMap.supply.band.${r.band}` as Key)}</AqBadge> : null}
+                          {basis ? <span className="aq-fm-mk-quiet">{basis}</span> : null}
+                          {risk.overrun_mmk ? <span className="aq-fm-mk-quiet">{my ? `အများဆုံး ${risk.overrun_mmk.toLocaleString(activeLocale())} ကျပ် ပိုနိုင်သည်။ သယ်ယူခသည် ခန့်မှန်းသာ ဖြစ်သည်။` : `Up to ${risk.overrun_mmk.toLocaleString(activeLocale())} MMK over. Transport is an estimate, not a quote.`}</span> : null}
+                          {risk.short_kg ? <span className="aq-fm-mk-quiet">{my ? `${weight(risk.short_kg)} လိုသေးသည်` : `${weight(risk.short_kg)} short of your amount`}</span> : null}
+                          {r.reliability ? <span className="aq-fm-mk-quiet">{farmerRecordText(r.reliability, t)}</span> : null}
+                        </span>
+                        <span className="aq-shop-add">
+                          <input type="checkbox" checked={chosen} onChange={() => toggle(r.id)} />
+                          {chosen ? <Check size={18} aria-hidden="true" /> : <Plus size={18} aria-hidden="true" />}
+                          <span>{chosen ? (my ? 'ခြင်းထဲ ထည့်ပြီး' : 'In your basket') : my ? 'ခြင်းထဲ ထည့်ရန်' : 'Add to basket'}</span>
+                        </span>
+                      </label>
+                    );
+                  })}
                 </MoreRows>
               </div>
-            ))}
-          </MoreRows>
-          <div className="aq-fm-group">
-            <AqButton variant="primary" large disabled={!picked.size || (produce === 'rice' && !form)} onClick={() => void ask()}>{t('farmMap.supply.ask', { n: picked.size })}</AqButton>
-            <AqButton variant="secondary" onClick={() => void saveSearch(query).then(() => setFlash(t('farmMap.supply.saved')), (e) => setError(message(e)))}>{t('farmMap.supply.save')}</AqButton>
-          </div>
-          {flash ? <p className="aq-fm-mk-flash" role="status">{flash}</p> : null}
-        </DetailSection>
-      ) : null}
+            </div>
+          ))}
+        </MoreRows>
+        {result ? <AqButton variant="ghost" onClick={() => void saveSearch(query).then(() => setFlash(t('farmMap.supply.saved')), (e) => setError(message(e)))}>{t('farmMap.supply.save')}</AqButton> : null}
+      </section>
+      </div>
 
       {surplus.length ? (
         <DetailSection>
@@ -181,6 +222,27 @@ export const SupplySearch: React.FC<{ place: SearchPlace }> = ({ place }) => {
             {(rows) => rows.map((s) => <p key={s.town} className="aq-fm-note">{t('farmMap.supply.surplusRow', { town: s.town, w: weight(s.supply_kg), km: s.km })}</p>)}
           </MoreRows>
         </DetailSection>
+      ) : null}
+
+      {orders && !bought.some((sale) => sale.status === 'delivered') ? (
+        <StepsStrip title={t('farmMap.steps.buyTitle')} steps={buySteps({ searched: result !== null, asked: asked || orders.length > 0, selected: bought.some((sale) => sale.status === 'selected'), received: false })} />
+      ) : null}
+
+      {picked.size ? (
+        <div className="aq-basket" role="group" aria-label={my ? 'သင့်ခြင်း' : 'Your basket'}>
+          <p>
+            <ShoppingBasket size={20} aria-hidden="true" />
+            <strong aria-live="polite">{my ? `${weight(kg)} လိုသည်၊ ${weight(chosenKg)} ရွေးပြီး` : `${weight(chosenKg)} chosen of ${weight(kg)}`}</strong>
+          </p>
+          <progress max={kg} value={Math.min(chosenKg, kg)} aria-label={my ? 'လိုအပ်သောပမာဏ ပြည့်မှု' : 'How much of your amount is covered'} />
+          {needsForm ? <p>{my ? 'စပါး သို့မဟုတ် ဆန် ကို အရင်ရွေးပါ' : 'Choose paddy or milled rice first'}</p> : null}
+          <AqButton variant="primary" large disabled={needsForm} onClick={() => void ask()}>{t('farmMap.supply.ask', { n: picked.size })}</AqButton>
+        </div>
+      ) : flash ? (
+        <div className="aq-basket">
+          <p className="aq-fm-mk-flash" role="status">{flash}</p>
+          {asked && onOrders ? <AqButton variant="primary" onClick={onOrders}>{t('farmMap.supply.tabOrders')}</AqButton> : null}
+        </div>
       ) : null}
     </>
   );

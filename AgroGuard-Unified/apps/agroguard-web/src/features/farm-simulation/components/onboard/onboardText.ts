@@ -1,0 +1,87 @@
+import { useLang } from '../../lib/i18n.ts';
+
+const MY: Record<string, string> = {
+  '1 Farm': '၁ လယ်ယာ',
+  '2 Outlines': '၂ နယ်နိမိတ်',
+  '3 Records': '၃ မှတ်တမ်း',
+  '4 Register': '၄ စာရင်းသွင်း',
+  'Farm setup steps': 'လယ်ယာ စာရင်းသွင်း အဆင့်များ',
+  'Bring your farm': 'သင့်လယ်ယာကို ထည့်ပါ',
+  'Register your own farm from your files. Only people with access to this farm see its records.':
+    'သင့်ဖိုင်များဖြင့် လယ်ယာကို စာရင်းသွင်းပါ။ ဤလယ်ယာကို ကြည့်ခွင့်ရှိသူများသာ မှတ်တမ်းများကို မြင်ရသည်။',
+  Close: 'ပိတ်ရန်',
+  'Open farm': 'လယ်ယာ ဖွင့်ရန်',
+  'Demo presets': 'နမူနာများ',
+  Cancel: 'မလုပ်တော့ပါ',
+  Back: 'နောက်သို့',
+  Next: 'ရှေ့သို့',
+  Registering: 'စာရင်းသွင်းနေသည်',
+  'Register farm': 'လယ်ယာ စာရင်းသွင်းရန်',
+  'Farm id (letters, digits, _ or -)': 'လယ်ယာ အမှတ် (အင်္ဂလိပ်စာလုံး၊ ဂဏန်း၊ _ သို့မဟုတ် -)',
+  'Farm name': 'လယ်ယာ အမည်',
+  'Country (two letters)': 'နိုင်ငံ (စာလုံးနှစ်လုံး)',
+  'UTC offset (optional)': 'UTC အချိန်ကွာခြားမှု (မထည့်လည်းရ)',
+  'Standard (optional)': 'စံသတ်မှတ်ချက် (မထည့်လည်းရ)',
+  'Registered by': 'စာရင်းသွင်းသူ',
+  'Field outlines': 'လယ်ကွက် နယ်နိမိတ်များ',
+  'Google Earth KML or KMZ, or GeoJSON, up to 2 MB. Optional when the field sheet has a latitude and longitude per field.':
+    'Google Earth KML၊ KMZ သို့မဟုတ် GeoJSON၊ 2 MB အထိ။ လယ်ကွက်စာရင်းတွင် တည်နေရာပါလျှင် မထည့်လည်းရသည်။',
+  'Field sheet': 'လယ်ကွက် စာရင်း',
+  'One row per field: crop, planting date and stage. CSV, up to 2 MB.': 'လယ်ကွက်တစ်ခုလျှင် တစ်ကြောင်း၊ သီးနှံ၊ စိုက်ရက်နှင့် အဆင့်။ CSV၊ 2 MB အထိ။',
+  'Water readings (optional)': 'ရေတိုင်းတာချက်များ (မထည့်လည်းရ)',
+  'Water tube readings per field. CSV, up to 2 MB.': 'လယ်ကွက်အလိုက် ရေပြွန် တိုင်းတာချက်များ။ CSV၊ 2 MB အထိ။',
+  'Spray and fertiliser notebook (optional)': 'ပက်ဖျန်းဆေးနှင့် မြေသြဇာ မှတ်စု (မထည့်လည်းရ)',
+  'One row per spray or fertiliser round. CSV, up to 2 MB.': 'ဆေးဖျန်း သို့မဟုတ် မြေသြဇာကျွေးတိုင်း တစ်ကြောင်း။ CSV၊ 2 MB အထိ။',
+  'Machines (optional)': 'စက်များ (မထည့်လည်းရ)',
+  'What is still missing': 'လိုအပ်နေသေးသည်များ',
+  'Nothing. Every file the farm test uses is here.': 'မရှိပါ။ လိုအပ်သော ဖိုင်အားလုံး ပါပြီး။',
+  'Download the template': 'ပုံစံဖိုင် ရယူရန်',
+  'KMZ files are unpacked on the server. Preview after registering.': 'KMZ ဖိုင်ကို ဆာဗာတွင် ဖွင့်မည်။ စာရင်းသွင်းပြီးမှ ကြည့်နိုင်သည်။',
+  'No field outlines found in this file. The server will still check it.': 'ဤဖိုင်တွင် လယ်ကွက်နယ်နိမိတ် မတွေ့ပါ။ ဆာဗာက ထပ်စစ်ပါမည်။',
+  Kind: 'အမျိုးအစား',
+  Name: 'အမည်',
+  pump: 'ရေစုပ်စက်',
+  drone: 'ဒရုန်း',
+  sluice: 'ရေထိန်းတံခါး',
+  gate: 'ရေဝင်တံခါး',
+  'Fields it serves (ids, comma separated)': 'အသုံးပြုသည့် လယ်ကွက်များ (ကော်မာဖြင့် ခြားပါ)',
+  'Add a machine': 'စက်တစ်လုံး ထည့်ရန်',
+  File: 'ဖိုင်',
+  Line: 'စာကြောင်း',
+  'Why it was rejected': 'လက်မခံသည့် အကြောင်း',
+  readings: 'ရေတိုင်းတာချက်',
+  inputs: 'သွင်းအားစု',
+  Registered: 'စာရင်းသွင်းပြီး',
+  'Contract valid': 'စာချုပ် မှန်ကန်သည်',
+  'Contract has errors': 'စာချုပ်တွင် အမှားရှိသည်',
+  Notes: 'မှတ်ချက်များ',
+  'Rejected rows': 'လက်မခံသော စာကြောင်းများ',
+  'No rows were rejected': 'ငြင်းပယ်ခံရသော စာကြောင်း မရှိပါ',
+  'Farm id starts with a letter, then 1 to 40 letters, digits, _ or -': 'လယ်ယာအမှတ်ကို အင်္ဂလိပ်စာလုံးဖြင့် စပါ။ စာလုံး၊ ဂဏန်း၊ _ သို့မဟုတ် - ၁ မှ ၄၀ လုံး ဆက်ရေးပါ',
+  'Farm name needs 1 to 80 characters': 'လယ်ယာအမည်ကို စာလုံး ၈၀ အတွင်း ထည့်ပါ',
+  'Country is a two-letter code, such as MM': 'နိုင်ငံကို MM ကဲ့သို့ စာလုံးနှစ်လုံးဖြင့် ထည့်ပါ',
+  'UTC offset looks like +06:30': 'UTC အချိန်ကွာခြားမှုကို +06:30 ပုံစံဖြင့် ထည့်ပါ',
+  'Registered by needs your name, up to 80 characters': 'စာရင်းသွင်းသူနေရာတွင် သင့်အမည် ထည့်ပါ',
+  'Add field outlines or a field sheet': 'နယ်နိမိတ်ဖိုင် သို့မဟုတ် လယ်ကွက်စာရင်း ထည့်ပါ',
+  'Field sheet (crop, planting date and stage)': 'လယ်ကွက်စာရင်း (သီးနှံ၊ စိုက်ရက်နှင့် အဆင့်)',
+  'Spray and fertiliser notebook (inputs sheet)': 'ပက်ဖျန်းဆေးနှင့် မြေသြဇာ မှတ်စု',
+  'Two to four weeks of water tube readings': 'နှစ်ပတ်မှ လေးပတ်စာ ရေပြွန် တိုင်းတာချက်များ',
+  'Pumps, drones, gates and sluices': 'ရေစုပ်စက်၊ ဒရုန်းနှင့် ရေတံခါးများ',
+  "The buyer's or certifier's rules (standard)": 'ဝယ်သူ သို့မဟုတ် အသိအမှတ်ပြုသူ၏ စံသတ်မှတ်ချက်',
+  'A live weekly plan, weather, soil, the land screen, and spray safety for the last 30 days': 'အပတ်စဉ်အစီအစဉ်၊ ရာသီဥတု၊ မြေနှင့် ရက် ၃၀ အတွင်း ဆေးဖျန်း ဘေးကင်းမှု',
+  "Each past spray checked against the weather at that hour, inputs not allowed under the farm's standard, and nitrogen against the contract cap":
+    'ယခင် ဆေးဖျန်းချိန်များကို ရာသီဥတုနှင့် တိုက်စစ်ခြင်း၊ ခွင့်မပြုသော သွင်းအားစုနှင့် နိုက်ထရိုဂျင် ကန့်သတ်ချက် စစ်ဆေးခြင်း',
+  "The water model scored against the farm's own readings, and the farm's seepage measured": 'ရေခန့်မှန်းချက်ကို လယ်ယာ၏ တိုင်းတာချက်နှင့် တိုက်စစ်ခြင်းနှင့် စိမ့်ဝင်မှု တိုင်းခြင်း',
+  'Shared-machine planning': 'စက်များ မျှသုံးရန် စီစဉ်ခြင်း',
+  'The contract rules': 'စာချုပ် စည်းမျဉ်းများ',
+  'Sign in first': 'ဦးစွာ ဝင်ရောက်ပါ',
+};
+
+export function onboardText(en: string, my: boolean): string {
+  return my ? (MY[en] ?? en) : en;
+}
+
+export function useOnboardText() {
+  const my = useLang() === 'my';
+  return { my, t: (en: string) => onboardText(en, my) };
+}

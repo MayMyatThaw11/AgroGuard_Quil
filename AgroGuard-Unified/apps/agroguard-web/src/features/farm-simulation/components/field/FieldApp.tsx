@@ -8,13 +8,14 @@ import { farmLoadProblem } from '../../lib/contractFarm.ts';
 import { HerdPanel } from './HerdPanel.tsx';
 import { LanguagePicker } from './LanguagePicker.tsx';
 import { SignOutButton } from '../SignOutButton.tsx';
+import { Skyline } from '../yangon/DeltaScene.tsx';
 import { AccessCodeField } from './AccessCodeField.tsx';
 import { DecisionReview, ProposalList } from './ProposalList.tsx';
-import { FollowupList, ReportBlocked } from './Followups.tsx';
+import { FollowupList, ReportBlocked, RequestNotice } from './Followups.tsx';
 import { TubeReadingForm } from './TubeReadingForm.tsx';
 import { nextStep, type NextStep } from '../../lib/nextStep.ts';
 import { useFarmField, type FarmField } from './useFarmField.ts';
-import { activeSession, fieldPlots, fieldVerifiedAt, rememberPlot, type CapturePlot } from '../../lib/session.ts';
+import { activeSession, fieldFarmName, fieldPlots, fieldVerifiedAt, rememberPlot, type CapturePlot } from '../../lib/session.ts';
 import { archiveLegacyQueue } from '../../lib/fieldStore.ts';
 
 type Role = 'crew' | 'manager' | 'buyer';
@@ -72,6 +73,12 @@ function TaskLine({ task, field }: { task: CrewTask; field?: FarmField }) {
   );
 }
 
+function openPaddy(id: string) {
+  const row = document.getElementById(`paddy-${id}`);
+  if (row?.getAttribute('aria-expanded') === 'false') row.click();
+  requestAnimationFrame(() => row?.parentElement?.querySelector('input')?.focus());
+}
+
 function NextStepCard({ step }: { step: NextStep }) {
   const my = useLang() === 'my';
   const slot = step.kind === 'job' || step.kind === 'passed' ? slotLabel(step.task.schedule?.start, step.task.schedule?.end) : null;
@@ -88,8 +95,8 @@ function NextStepCard({ step }: { step: NextStep }) {
   const why =
     step.kind === 'measure'
       ? my
-        ? 'လက်ရှိ ဖတ်ချက် မရှိသေးပါ။ အောက်တွင် နှိပ်၍ မှတ်ပါ။'
-        : 'There is no current reading. Tap the field below to log one.'
+        ? 'လက်ရှိ ဖတ်ချက် မရှိသေးပါ။'
+        : 'There is no current reading yet.'
       : step.kind === 'job'
         ? step.task.actuation
           ? my
@@ -108,11 +115,11 @@ function NextStepCard({ step }: { step: NextStep }) {
             ? 'နောက်တစ်ကြိမ် ရေတိုင်းပြီးလျှင် ပြန်ကြည့်ပါ။'
             : 'Check again after the next water reading.';
   return (
-    <section className="ops-task mb-4" aria-labelledby="next-step">
+    <section className="ops-task field-step mb-4" aria-labelledby="next-step">
       <h2 id="next-step" className="text-[13px] font-semibold text-(--ops-ink-2)">
         {my ? 'နောက်လုပ်ရန်' : 'Next step'}
       </h2>
-      <p className="mt-1 text-[17px] font-semibold wrap-anywhere">{title}</p>
+      <p className="field-step-title wrap-anywhere">{title}</p>
       {slot && <p className="mt-1 text-[13px] tabular-nums">{slot}</p>}
       {step.kind === 'blocked' && (
         <p className="mt-1 text-[13px] text-(--ops-red)">{blockedLabel(step.task.blocked_reason)}</p>
@@ -122,6 +129,11 @@ function NextStepCard({ step }: { step: NextStep }) {
         <p className="mt-1 text-[13px] text-(--ops-ink-2) tabular-nums">
           {my ? `ဖတ်ချက်လိုသော အခြားကွက် ${step.more}` : `Other fields needing a reading: ${step.more}`}
         </p>
+      )}
+      {step.kind === 'measure' && (
+        <button type="button" className="ops-btn is-primary" onClick={() => openPaddy(step.paddyId)}>
+          {my ? 'ရေအနက် မှတ်ရန်' : 'Write the water level'}
+        </button>
       )}
     </section>
   );
@@ -155,7 +167,7 @@ function PaddyCard({
   const issues = (paddy.sensor?.issues ?? []).filter((i) => !i.startsWith('no reading'));
   return (
     <li className="ops-task">
-      <button type="button" className="w-full text-left" aria-expanded={open} onClick={toggle}>
+      <button id={`paddy-${paddy.id}`} type="button" className="w-full text-left" aria-expanded={open} onClick={toggle}>
         <div className="flex items-center gap-2">
           <span className="text-[17px] font-bold">{paddy.id}</span>
           <span className="flex-1 text-[12px] text-(--ops-ink-3)">{stage}</span>
@@ -215,7 +227,7 @@ function BuyerView({ farmId }: { farmId: string }) {
         <h4>Contract</h4>
         <p className="text-[13px]">
           {summary.contract.valid ? 'Valid' : 'Has errors'} · {summary.contract.standard ?? 'no standard'} ·{' '}
-          {summary.contract.parcels} paddies, {summary.contract.area_ha} ha
+          {summary.contract.parcels} paddies, {summary.contract.area_ha === null ? 'area not known' : `${summary.contract.area_ha} ha`}
         </p>
         <p className="text-[12px] text-(--ops-ink-3)">
           {summary.contract.to_verify} thresholds still need a local source (TO VERIFY).
@@ -278,6 +290,7 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
   const [plan, setPlan] = useState<LivePlan | null>(null);
   const my = useLang() === 'my';
   const [plots, setPlots] = useState<CapturePlot[]>(() => (restricted && !navigator.onLine ? fieldPlots(farmId) : []));
+  const [farmName, setFarmName] = useState(() => fieldFarmName(farmId));
   const [legacy, setLegacy] = useState<'held' | 'failed' | null>(null);
   useEffect(() => {
     if (!restricted) return;
@@ -307,13 +320,14 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
       err instanceof TypeError || ((err instanceof DOMException || err instanceof Error) && err.name === 'TimeoutError');
 
     if (restricted) {
-      void request<{ farm_id: string; plots: CapturePlot[] }>(
+      void request<{ farm_id: string; name?: string | null; plots: CapturePlot[] }>(
         '/api/v1/agriquill/contracts/' + encodeURIComponent(farmId) + '/capture?include_crop=true',
         { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]) }
       )
         .then((out) => {
           if (attempt === generation.current && !controller.signal.aborted && out.farm_id === farmId) {
-            setPlots(fieldPlots(farmId, out.plots));
+            setPlots(fieldPlots(farmId, out.plots, out.name));
+            setFarmName(out.name ?? null);
           }
         })
         .catch((err: unknown) => {
@@ -377,18 +391,19 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
   );
 
   return (
-    <main className="min-h-screen bg-(--ops-haze) text-(--ops-ink) px-4 py-4 max-w-xl mx-auto">
-      <header className="field-header flex flex-wrap items-center gap-2 mb-3">
+    <main className="field-home min-h-screen bg-(--ops-haze) text-(--ops-ink)">
+      <header className="field-header aq-sky-host">
+        <Skyline />
         <div className="flex-1 min-w-0">
           {restricted ? (
             <>
-              <h1 className="text-[18px] font-bold wrap-anywhere">{farmId}</h1>
-              <p className="text-[12px] text-(--ops-ink-3)">{t('app.title')}</p>
+              <h1 className="wrap-anywhere">{farmName ?? farmId}</h1>
+              <p>{farmName ? farmId : t('app.title')}</p>
             </>
           ) : (
             <>
-              <h1 className="text-[18px] font-bold truncate">{t('app.title')}</h1>
-              <p className="text-[12px] text-(--ops-ink-3) truncate">{farmId}</p>
+              <h1 className="truncate">{t('app.title')}</h1>
+              <p className="truncate">{farmId}</p>
             </>
           )}
         </div>
@@ -417,6 +432,7 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
         >
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
         </button>
+        <LanguagePicker />
       </header>
       {restricted && !field.online && fieldVerifiedAt() > 0 && (
         <p className="mb-3 text-sm" style={{ color: 'var(--ops-ink-3)' }}>
@@ -427,7 +443,6 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
         </p>
       )}
 
-      <LanguagePicker />
       {field.held > 0 && (
         <p role="status" className="ops-task tabular-nums">
           {my
@@ -457,7 +472,7 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
       )}
       {restricted && plots.length > 0 && !plan?.paddies && (
         <p role="status" className="mb-3 text-sm text-(--ops-ink-2)">
-          {my ? 'မှတ်တမ်းသာ တင်နိုင်ပါသည်။ လက်ရှိခန့်မှန်းချက် မရပါ။' : 'Capture only. Current forecast unavailable.'}
+          {my ? 'ဖတ်ချက်များ မှတ်နိုင်ပါသည်။ ယနေ့ ရာသီဥတုနှင့် လုပ်ငန်းစဉ် မရသေးပါ။' : 'You can write down readings. Today’s weather and plan are not available yet.'}
         </p>
       )}
 
@@ -555,6 +570,7 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
 
       {role === 'crew' && (
         <>
+          <RequestNotice field={field} onOpen={roles.some(({ id }) => id === 'manager') ? () => setRole('manager') : undefined} />
           {step && <NextStepCard step={step} />}
           <h2 className="ops-eyebrow mb-2">{t('crew.paddies')}</h2>
           <ul className="space-y-2 mb-4">

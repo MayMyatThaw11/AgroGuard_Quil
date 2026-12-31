@@ -28,13 +28,15 @@ import {
 } from '../../lib/api.ts';
 import { ApiError, SIGN_IN_TO_WRITE, failedText, writeErrorText } from '../../lib/apiError.ts';
 import type { ContractSpec } from '../../lib/contractFarm.ts';
+import { completeLots } from '../../lib/farmmap/harvestWatch.ts';
 import { verdictBadge, worstVerdict, type Tone } from '../../lib/farmmap/ownFarms.ts';
 import { activeSession } from '../../lib/session.ts';
 import { activeLocale, tr, useLang, useT, type Key } from '../../lib/i18n.ts';
 import { AqSectionLabel, AqSwitch } from '../aq/aqLayout.tsx';
 import { AqBadge, AqButton } from '../aq/aqPrimitives.tsx';
 import { DetailSection, KV, More } from './detailParts.tsx';
-import { coverageFromCsv, lotsStanding } from './tradeMath.ts';
+import { everyRow, packNotice, type PackNotice } from './evidenceNotice.ts';
+import { lotsStanding } from './tradeMath.ts';
 import { rememberRecords } from './useOwnFarms.ts';
 
 export type Write = (run: (by: string) => Promise<unknown>, done: string) => Promise<boolean>;
@@ -351,6 +353,45 @@ const LotEntries: React.FC<{ lot: Lot; write: Write; farmId: string }> = ({ lot,
   );
 };
 
+const SECTION_NAMES: Record<string, { en: string; my: string }> = {
+  inputs: { en: 'Inputs', my: 'သွင်းအားစုများ' },
+  certificates: { en: 'Certificates', my: 'လက်မှတ်များ' },
+  fumigations: { en: 'Fumigations', my: 'အခိုးတိုက်မှုများ' },
+  lots: { en: 'Lots', my: 'ကုန်သုတ်များ' },
+  harvests: { en: 'Harvests', my: 'ရိတ်သိမ်းမှုများ' },
+  gate_history: { en: 'Safety checks', my: 'ဘေးကင်းရေး စစ်ဆေးမှုများ' },
+};
+
+const PackContents: React.FC<{ notice: PackNotice }> = ({ notice }) => {
+  const my = useLang() === 'my';
+  const failed = notice.sections.filter((s) => s.failed);
+  return (
+    <div className={`aq-alert ${notice.complete ? 'is-success' : 'is-warning'}`} data-ui-panel="pack-contents">
+      {notice.complete ? <CircleCheck size={14} aria-hidden="true" /> : <TriangleAlert size={14} aria-hidden="true" />}
+      <div>
+        <b>
+          {notice.complete
+            ? (my ? 'မှတ်တမ်းအားလုံး ဖတ်ပြီးပါပြီ။' : 'All sections were read.')
+            : failed.length
+              ? (my ? 'မပြည့်စုံပါ။ အချို့မှတ်တမ်းများကို မဖတ်နိုင်ပါ။ ထပ်ဒေါင်းလုဒ်လုပ်ပါ။' : 'Not complete. Some records could not be read. Download it again.')
+              : (my ? 'မပြည့်စုံပါ။ ဖတ်နေစဉ် မှတ်တမ်းများ ပြောင်းသွားသည်။ ထပ်ဒေါင်းလုဒ်လုပ်ပါ။' : 'Not complete. Records changed while the file was being made. Download it again.')}
+        </b>
+        {notice.example ? <p>{my ? 'နမူနာဒေတာ ဖြစ်သည်။ အတည်ပြုထားသော ကုန်တင်ပို့မှု မဟုတ်ပါ။' : 'Example data. This is not a verified shipment.'}</p> : null}
+        <p>{notice.parcel} · {notice.from ?? (my ? 'အစမှ' : 'from the start')} – {notice.to ?? (my ? 'ယနေ့အထိ' : 'up to today')}</p>
+        <ul>
+          {notice.sections.map((s) => (
+            <li key={s.name}>
+              {SECTION_NAMES[s.name]?.[my ? 'my' : 'en'] ?? s.name}: {s.failed
+                ? (my ? 'မဖတ်နိုင်ပါ' : 'could not be read')
+                : `${s.rows}${s.voided ? (my ? ` (ပယ်ဖျက်ထား ${s.voided})` : ` (${s.voided} voided)`) : ''}`}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+};
+
 const EvidencePack: React.FC<{ farmId: string; spec: ContractSpec }> = ({ farmId, spec }) => {
   const planted = spec.parcels.map((p) => p.planted?.slice(0, 10)).filter((p): p is string => Boolean(p)).sort()[0] ?? '';
   const [parcel, setParcel] = useState(spec.parcels[0]?.id ?? '');
@@ -358,22 +399,23 @@ const EvidencePack: React.FC<{ farmId: string; spec: ContractSpec }> = ({ farmId
   const [end, setEnd] = useState(today());
   const my = useLang() === 'my';
   const [state, setState] = useState<string | null>(null);
+  const [notice, setNotice] = useState<PackNotice | null>(null);
   const [busy, setBusy] = useState(false);
   const plots = Object.fromEntries(spec.parcels.map((p) => [p.id, p.id]));
   const get = async (format: 'csv' | 'html') => {
     setBusy(true);
     setState(null);
+    setNotice(null);
     try {
       const blob = await downloadEvidencePack(farmId, parcel, start || null, end || null, format);
-      const notice = format === 'csv' ? coverageFromCsv(await blob.text()) : null;
+      setNotice(packNotice(await blob.text()));
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = `evidence-${farmId}-${parcel}.${format}`;
       a.click();
       URL.revokeObjectURL(url);
-      const coverage = notice ? (notice.coverage === 'complete' ? (my ? ' မှတ်တမ်း ပြည့်စုံသည်။' : ' All sections were read.') : ` ${my ? 'မပြည့်စုံပါ' : 'Not complete'}: ${notice.coverage}.`) : '';
-      setState(`${tr('farmMap.rec.downloaded', { format: format.toUpperCase() })}${coverage}`);
+      setState(tr('farmMap.rec.downloaded', { format: format.toUpperCase() }));
     } catch (err) {
       setState(failedText(err, tr('farmMap.rec.notDownloaded')));
     } finally {
@@ -395,10 +437,28 @@ const EvidencePack: React.FC<{ farmId: string; spec: ContractSpec }> = ({ farmId
         <AqButton disabled={busy} onClick={() => void get('csv')}><Download size={14} aria-hidden="true" />CSV</AqButton>
         <AqButton disabled={busy} onClick={() => void get('html')}><Download size={14} aria-hidden="true" />HTML</AqButton>
       </div>
-      {state ? <p className="aq-fm-note" role="status">{state}</p> : null}
+      <div role="status">
+        {state ? <p className="aq-fm-note">{state}</p> : null}
+        {notice ? <PackContents notice={notice} /> : null}
+      </div>
     </>
   );
 };
+
+async function readEverything(farmId: string, includeVoided: boolean, signal: AbortSignal): Promise<Loaded> {
+  const at = (offset: number) => ({ limit: PAGE, offset, includeVoided });
+  const certificates = async () => {
+    const first = await getCertificates(farmId, at(0), signal);
+    const rest = first.total > PAGE ? await everyRow(async (n) => (await getCertificates(farmId, at(n + PAGE), signal)).certificates, PAGE) : [];
+    return { ...first, certificates: [...first.certificates, ...rest] };
+  };
+  const [certs, fumigations, lots] = await Promise.all([
+    certificates(),
+    everyRow((offset) => getFumigations(farmId, at(offset), signal), PAGE),
+    completeLots(farmId, (offset) => getLots(farmId, at(offset), signal)),
+  ]);
+  return { certs, fumigations, lots };
+}
 
 const certFields = (c: Certificate): EditField[] => [
   { key: 'issuer', label: tr('farmMap.rec.issuedBy'), value: c.issuer },
@@ -443,13 +503,12 @@ export const RecordsSection: React.FC<{ farmId: string; spec: ContractSpec }> = 
   useEffect(() => {
     let alive = true;
     const stop = new AbortController();
-    const options = { limit: PAGE, includeVoided: showVoided };
     setFailed(null);
-    Promise.all([getCertificates(farmId, options, stop.signal), getFumigations(farmId, options, stop.signal), getLots(farmId, options, stop.signal)]).then(
-      ([certs, fumigations, lots]) => {
+    readEverything(farmId, showVoided, stop.signal).then(
+      (loaded) => {
         if (!alive) return;
-        setData({ certs, fumigations, lots });
-        rememberRecords(farmId, certs, lots);
+        setData(loaded);
+        rememberRecords(farmId, loaded.certs, loaded.lots);
       },
       (err: unknown) => alive && setFailed(failedText(err, t('farmMap.rec.unavailable'))),
     );

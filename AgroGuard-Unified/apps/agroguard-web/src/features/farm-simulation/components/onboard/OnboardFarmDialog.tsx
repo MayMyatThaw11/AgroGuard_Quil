@@ -22,6 +22,7 @@ import type { DemoPaddy } from '../../lib/signinField.ts';
 import { AqDialog } from '../aq/AqDialog.tsx';
 import { AqSectionLabel, AqTabs } from '../aq/aqLayout.tsx';
 import { AqButton } from '../aq/aqPrimitives.tsx';
+import { useOnboardText } from './onboardText.ts';
 import { FilePick, MachinesEditor, OnboardResultView, OutlinePreview } from './OnboardParts.tsx';
 
 type Step = 'farm' | 'outlines' | 'records' | 'register';
@@ -42,16 +43,18 @@ function previewOutlines(name: string, text: string): DemoPaddy[] {
   }
 }
 
-const Problems: React.FC<{ items: string[] }> = ({ items }) =>
-  items.length ? (
+const Problems: React.FC<{ items: string[] }> = ({ items }) => {
+  const { t } = useOnboardText();
+  return items.length ? (
     <ul className="aq-tw-list">
       {items.map((item) => (
         <li key={item} className="aq-hint is-error">
-          {item}
+          {t(item)}
         </li>
       ))}
     </ul>
   ) : null;
+};
 
 interface OnboardFarmDialogProps {
   onClose: () => void;
@@ -59,6 +62,7 @@ interface OnboardFarmDialogProps {
 }
 
 export const OnboardFarmDialog: React.FC<OnboardFarmDialogProps> = ({ onClose, onDemoPresets }) => {
+  const { my, t } = useOnboardText();
   const sessionName = activeSession()?.name ?? '';
   const [draft, setDraft] = useState<OnboardDraft>({
     farmId: '',
@@ -147,25 +151,25 @@ export const OnboardFarmDialog: React.FC<OnboardFarmDialogProps> = ({ onClose, o
 
   const footer = result ? (
     <>
-      <AqButton onClick={onClose}>Close</AqButton>
+      <AqButton onClick={onClose}>{t('Close')}</AqButton>
       <AqButton variant="primary" onClick={() => openFarm(result.farm_id)}>
-        Open farm
+        {t('Open farm')}
       </AqButton>
     </>
   ) : (
     <>
       <AqButton variant="ghost" style={{ marginRight: 'auto' }} onClick={onDemoPresets}>
-        Demo presets
+        {t('Demo presets')}
       </AqButton>
-      <AqButton onClick={onClose}>Cancel</AqButton>
-      {stepIndex > 0 ? <AqButton onClick={() => setStep(STEPS[stepIndex - 1].value)}>Back</AqButton> : null}
+      <AqButton onClick={onClose}>{t('Cancel')}</AqButton>
+      {stepIndex > 0 ? <AqButton onClick={() => setStep(STEPS[stepIndex - 1].value)}>{t('Back')}</AqButton> : null}
       {step === 'register' ? (
         <AqButton variant="primary" disabled={busy || problems.length > 0} onClick={() => void register()}>
-          {busy ? 'Registering' : 'Register farm'}
+          {t(busy ? 'Registering' : 'Register farm')}
         </AqButton>
       ) : (
         <AqButton variant="primary" onClick={() => setStep(STEPS[stepIndex + 1].value)}>
-          Next
+          {t('Next')}
         </AqButton>
       )}
     </>
@@ -174,8 +178,8 @@ export const OnboardFarmDialog: React.FC<OnboardFarmDialogProps> = ({ onClose, o
   return (
     <div className="aq-root" style={{ display: 'contents' }}>
       <AqDialog
-        title="Bring your farm"
-        description="Register your own farm from your files. Only people with access to this farm see its records."
+        title={t('Bring your farm')}
+        description={t('Register your own farm from your files. Only people with access to this farm see its records.')}
         width={760}
         onClose={onClose}
         footer={footer}
@@ -186,7 +190,7 @@ export const OnboardFarmDialog: React.FC<OnboardFarmDialogProps> = ({ onClose, o
           </div>
         ) : (
           <>
-            <AqTabs<Step> value={step} items={STEPS} label="Farm setup steps" onChange={setStep} />
+            <AqTabs<Step> value={step} items={STEPS.map((s) => ({ ...s, label: t(s.label) }))} label={t('Farm setup steps')} onChange={setStep} />
             <div className="aq-tw-dialog-scroll aq-tw-list is-body">
               {fileError ? (
                 <div className="aq-alert is-error" role="alert">
@@ -197,29 +201,29 @@ export const OnboardFarmDialog: React.FC<OnboardFarmDialogProps> = ({ onClose, o
               {step === 'farm' ? (
                 <>
                   <label className="aq-tw-field">
-                    <span>Farm id (letters, digits, _ or -)</span>
+                    <span>{t('Farm id (letters, digits, _ or -)')}</span>
                     <input value={draft.farmId} placeholder="farm_my_paddies" onChange={(e) => update({ farmId: e.target.value })} />
                   </label>
                   <label className="aq-tw-field">
-                    <span>Farm name</span>
+                    <span>{t('Farm name')}</span>
                     <input value={draft.name} maxLength={80} onChange={(e) => update({ name: e.target.value })} />
                   </label>
                   <div className="aq-tw-row is-wrap">
                     <label className="aq-tw-field">
-                      <span>Country (two letters)</span>
+                      <span>{t('Country (two letters)')}</span>
                       <input value={draft.country} maxLength={2} placeholder="MM" onChange={(e) => update({ country: e.target.value.toUpperCase() })} />
                     </label>
                     <label className="aq-tw-field">
-                      <span>UTC offset (optional)</span>
+                      <span>{t('UTC offset (optional)')}</span>
                       <input value={draft.utcOffset} placeholder="+06:30" onChange={(e) => update({ utcOffset: e.target.value })} />
                     </label>
                     <label className="aq-tw-field">
-                      <span>Standard (optional)</span>
+                      <span>{t('Standard (optional)')}</span>
                       <input value={draft.standard} placeholder="ASOA_ORGANIC" onChange={(e) => update({ standard: e.target.value })} />
                     </label>
                   </div>
                   <label className="aq-tw-field">
-                    <span>Registered by</span>
+                    <span>{t('Registered by')}</span>
                     <input value={draft.registeredBy} readOnly={Boolean(sessionName)} maxLength={80} onChange={(e) => update({ registeredBy: e.target.value })} />
                   </label>
                   <Problems items={farmIssues} />
@@ -230,8 +234,8 @@ export const OnboardFarmDialog: React.FC<OnboardFarmDialogProps> = ({ onClose, o
                 <>
                   <FilePick
                     id="onboard-outlines"
-                    label="Field outlines"
-                    hint="Google Earth KML or KMZ, or GeoJSON, up to 2 MB. Optional when the field sheet has a latitude and longitude per field."
+                    label={t('Field outlines')}
+                    hint={t('Google Earth KML or KMZ, or GeoJSON, up to 2 MB. Optional when the field sheet has a latitude and longitude per field.')}
                     accept={OUTLINE_SUFFIXES.join(',')}
                     fileName={draft.boundaries?.filename ?? ''}
                     onPick={(file) => pickOutlines(file).catch(() => setFileError(`Could not read ${file.name}`))}
@@ -248,8 +252,8 @@ export const OnboardFarmDialog: React.FC<OnboardFarmDialogProps> = ({ onClose, o
                 <>
                   <FilePick
                     id="onboard-fields"
-                    label="Field sheet"
-                    hint="One row per field: crop, planting date and stage. CSV, up to 2 MB."
+                    label={t('Field sheet')}
+                    hint={t('One row per field: crop, planting date and stage. CSV, up to 2 MB.')}
                     accept=".csv"
                     template="/templates/fields.csv"
                     fileName={csvNames.fieldsCsv}
@@ -258,8 +262,8 @@ export const OnboardFarmDialog: React.FC<OnboardFarmDialogProps> = ({ onClose, o
                   />
                   <FilePick
                     id="onboard-readings"
-                    label="Water readings (optional)"
-                    hint="Water tube readings per field. CSV, up to 2 MB."
+                    label={t('Water readings (optional)')}
+                    hint={t('Water tube readings per field. CSV, up to 2 MB.')}
                     accept=".csv"
                     template="/templates/readings.csv"
                     fileName={csvNames.readingsCsv}
@@ -268,37 +272,37 @@ export const OnboardFarmDialog: React.FC<OnboardFarmDialogProps> = ({ onClose, o
                   />
                   <FilePick
                     id="onboard-inputs"
-                    label="Spray and fertiliser notebook (optional)"
-                    hint="One row per spray or fertiliser round. CSV, up to 2 MB."
+                    label={t('Spray and fertiliser notebook (optional)')}
+                    hint={t('One row per spray or fertiliser round. CSV, up to 2 MB.')}
                     accept=".csv"
                     template="/templates/inputs.csv"
                     fileName={csvNames.inputsCsv}
                     onPick={(file) => pickCsv('inputsCsv')(file).catch(() => setFileError(`Could not read ${file.name}`))}
                     onClear={clearCsv('inputsCsv')}
                   />
-                  <AqSectionLabel>Machines (optional)</AqSectionLabel>
+                  <AqSectionLabel>{t('Machines (optional)')}</AqSectionLabel>
                   <MachinesEditor assets={draft.assets} onChange={(assets) => update({ assets })} />
                 </>
               ) : null}
 
               {step === 'register' ? (
                 <>
-                  <AqSectionLabel>What is still missing</AqSectionLabel>
+                  <AqSectionLabel>{t('What is still missing')}</AqSectionLabel>
                   {missingUnlocks(draft).length ? (
                     <ul className="aq-tw-list">
                       {missingUnlocks(draft).map((m) => (
                         <li key={m.item}>
-                          <b>{m.item}</b> would unlock: {m.unlocks}
+                          <b>{t(m.item)}</b> {my ? 'ဖြင့် ရရှိမည်:' : 'would unlock:'} {t(m.unlocks)}
                         </li>
                       ))}
                     </ul>
                   ) : (
-                    <p className="aq-hint">Nothing. Every file the farm test uses is here.</p>
+                    <p className="aq-hint">{t('Nothing. Every file the farm test uses is here.')}</p>
                   )}
                   <Problems items={problems} />
                   {error ? (
                     <div className="aq-alert is-error" role="alert">
-                      {error}
+                      {t(error)}
                     </div>
                   ) : null}
                 </>

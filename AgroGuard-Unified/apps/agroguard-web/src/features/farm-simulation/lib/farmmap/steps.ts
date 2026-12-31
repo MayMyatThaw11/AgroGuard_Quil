@@ -16,8 +16,8 @@ function mark(flags: readonly (readonly [string, boolean])[]): Step[] {
   });
 }
 
-export const sellSteps = (f: { profile: boolean; listed: boolean; offered: boolean; delivered: boolean; paid: boolean }): Step[] =>
-  mark([['profile', f.profile], ['list', f.listed], ['offer', f.offered], ['deliver', f.delivered], ['paid', f.paid]]);
+export const sellSteps = (f: { profile: boolean; listed: boolean; offered: boolean; chosen: boolean; delivered: boolean; paid: boolean }): Step[] =>
+  mark([['profile', f.profile], ['list', f.listed], ['offer', f.offered], ['chosen', f.chosen], ['deliver', f.delivered], ['paid', f.paid]]);
 
 export const buySteps = (f: { searched: boolean; asked: boolean; selected: boolean; received: boolean }): Step[] =>
   mark([['search', f.searched], ['ask', f.asked], ['select', f.selected], ['receive', f.received]]);

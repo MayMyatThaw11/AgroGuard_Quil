@@ -1,4 +1,4 @@
-import type { OpsAsset, OpsAssetKind, OpsFarm, OpsPaddy, OpsStage } from '../data/ops/types.ts';
+import type { BoundaryState, OpsAsset, OpsAssetKind, OpsFarm, OpsPaddy, OpsStage } from '../data/ops/types.ts';
 import { ApiError } from './apiError.ts';
 import { METERS_PER_UNIT } from './ground/groundSpan.ts';
 
@@ -53,10 +53,10 @@ function cropName(cropId: string | null | undefined, crop: string | null | undef
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-function daysSince(planted: string | null | undefined, today: Date): number {
-  if (!planted) return 0;
+function daysSince(planted: string | null | undefined, today: Date): number | null {
+  if (!planted) return null;
   const start = Date.parse(`${planted}T00:00:00Z`);
-  return Number.isNaN(start) ? 0 : Math.max(0, Math.floor((today.getTime() - start) / 86400000));
+  return Number.isNaN(start) ? null : Math.max(0, Math.floor((today.getTime() - start) / 86400000));
 }
 
 function centroid(ring: [number, number][]): [number, number] {
@@ -64,7 +64,7 @@ function centroid(ring: [number, number][]): [number, number] {
   return [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length];
 }
 
-export function contractToOpsFarm(spec: ContractSpec, farmId: string, today = new Date()): OpsFarm | null {
+export function contractToOpsFarm(spec: ContractSpec, farmId: string, today = new Date(), boundaries: Record<string, BoundaryState> = {}): OpsFarm | null {
   const location = spec.farm.location;
   if (!location) return null;
   const [lat0, lon0] = location;
@@ -82,11 +82,12 @@ export function contractToOpsFarm(spec: ContractSpec, farmId: string, today = ne
       cropName: cropName(parcel.crop_id, parcel.crop),
       stage,
       daysSincePlanting: daysSince(parcel.planted, today),
-      areaHa: parcel.area_ha ?? 0,
+      areaHa: parcel.area_ha,
       rect,
       ripeness: RIPENESS[stage],
       ...(ring ? { ring } : {}),
       ...(parcel.osm ? { osm: parcel.osm } : {}),
+      ...(boundaries[parcel.id] ? { boundary: boundaries[parcel.id] } : {}),
     };
   });
   const byId = new Map(paddies.map((p) => [p.id, p]));
@@ -131,6 +132,22 @@ export function contractToOpsFarm(spec: ContractSpec, farmId: string, today = ne
     paddies,
     assets,
   };
+}
+
+export function areaLine(paddies: readonly { areaHa: number | null }[]): string {
+  const known = paddies.flatMap((p) => (p.areaHa === null ? [] : [p.areaHa]));
+  const unknown = paddies.length - known.length;
+  if (!known.length) return 'area not known';
+  const total = `${known.reduce((sum, ha) => sum + ha, 0).toFixed(1)} ha`;
+  return unknown ? `${total}, area of ${unknown} not known` : total;
+}
+
+export function outlineCredit(paddies: readonly { ring?: [number, number][]; osm?: string }[]): string {
+  const outlines = paddies.filter((p) => p.ring);
+  const osm = outlines.filter((p) => p.osm).length;
+  if (!osm) return 'field outlines given by the farm, not a land survey';
+  const credit = 'field outlines © OpenStreetMap contributors (ODbL)';
+  return osm < outlines.length ? `${credit}, others given by the farm` : credit;
 }
 
 export function farmSpan(farm: OpsFarm): { cx: number; cz: number; span: number } | null {

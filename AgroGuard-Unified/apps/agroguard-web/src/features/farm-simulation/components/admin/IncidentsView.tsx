@@ -11,7 +11,10 @@ import {
 import { useLang } from '../../lib/i18n.ts';
 import { LoadState } from './AdminParts.tsx';
 import { useAction, useLoaded } from './adminHooks.ts';
-import { reasonText, timeText } from './adminText.ts';
+import { alertText, caseState, reasonText, timeText } from './adminText.ts';
+
+type Act = ReturnType<typeof useAction>;
+type RowProps = { board: IncidentBoard; act: Act; onChanged: () => void };
 
 const person = (account: string) => account.replace(/^code:/, '');
 
@@ -31,37 +34,56 @@ function ReviewerSelect({ value, options, onChange }: { value: string; options: 
   );
 }
 
-function SignalRow({ signal, board, onChanged }: { signal: IncidentSignal; board: IncidentBoard; onChanged: () => void }) {
+function SignalRow({ signal, board, act, onChanged }: RowProps & { signal: IncidentSignal }) {
   const my = useLang() === 'my';
+  const { found, covered } = caseState(signal, board.cases);
   const [reviewer, setReviewer] = useState(board.me);
-  const { busy, message, run } = useAction(my);
   return (
     <li>
       <strong>{reasonText(signal.kind, my)}</strong>
       <p className="is-quiet">
-        {signal.farms.map((farm) => farm.farm_id).join(', ')} · {timeText(signal.since, my)}
+        {signal.farms.map((farm) => `${farm.farm_id} (${farm.devices.join(', ')})`).join(', ')} · {my ? 'နောက်ဆုံး' : 'last reading'}{' '}
+        {timeText(signal.since, my)}
       </p>
-      <div className="aq-admin-form">
-        <ReviewerSelect value={reviewer} options={board.reviewers} onChange={setReviewer} />
-        <button
-          type="button"
-          className="wb-button"
-          disabled={busy}
-          onClick={() => void run(() => openIncident(signal.id, reviewer), my ? 'အမှုဖွင့်ပြီး' : 'Case opened', onChanged)}
-        >
-          {my ? 'အမှုဖွင့်ပြီး လယ်ယာများကို အကြောင်းကြားရန်' : 'Open case and ask the farms'}
-        </button>
-      </div>
-      {message ? <p role="status">{message}</p> : null}
+      <p>{alertText(signal.kind, my)}</p>
+      {covered && found ? (
+        <p>
+          {my ? 'အမှုဖွင့်ပြီးသား ဖြစ်သည်။ တာဝန်ခံ' : 'Already in an open case below. Reviewer'}: {person(found.reviewer)}
+        </p>
+      ) : (
+        <div className="aq-admin-form">
+          {found ? null : <ReviewerSelect value={reviewer} options={board.reviewers} onChange={setReviewer} />}
+          <button
+            type="button"
+            className="wb-button"
+            disabled={act.busy}
+            onClick={() =>
+              void act.run(
+                () => openIncident(signal.id, found?.reviewer ?? reviewer),
+                my ? 'အမှုဖွင့်ပြီး လယ်ယာများကို အကြောင်းကြားပြီးပါပြီ' : 'Case saved. The farms have been asked to check.',
+                onChanged
+              )
+            }
+          >
+            {found
+              ? my
+                ? 'ဖွင့်ထားသော အမှုထဲ ထည့်ရန်'
+                : 'Add to the open case'
+              : my
+                ? 'အမှုဖွင့်ပြီး လယ်ယာများကို အကြောင်းကြားရန်'
+                : 'Open case and ask the farms'}
+          </button>
+        </div>
+      )}
     </li>
   );
 }
 
-function CaseRow({ item, board, onChanged }: { item: IncidentCase; board: IncidentBoard; onChanged: () => void }) {
+function CaseRow({ item, board, act, onChanged }: RowProps & { item: IncidentCase }) {
   const my = useLang() === 'my';
   const [note, setNote] = useState('');
   const [reviewer, setReviewer] = useState(item.reviewer);
-  const { busy, message, run } = useAction(my);
+  const { busy, run } = act;
   const text = note.trim();
   return (
     <li>
@@ -91,9 +113,24 @@ function CaseRow({ item, board, onChanged }: { item: IncidentCase; board: Incide
         </ul>
       </details>
       {item.status === 'open' ? (
+        <p>
+          {item.reviewer === board.me
+            ? item.kind.startsWith('low_water')
+              ? my
+                ? 'လယ်ယာမှ လက်ဖြင့်တိုင်းထားသော ရေအမှတ်အသစ် ကောင်းမှသာ ပိတ်နိုင်သည်။'
+                : 'You can close this after the farm sends a new hand measurement that is no longer low.'
+              : my
+                ? 'အာရုံခံကိရိယာတိုင်းမှ တိုင်းတာချက်အသစ် ကောင်းမွန်စွာ ရောက်မှသာ ပိတ်နိုင်သည်။'
+                : 'You can close this after every sensor sends a new, normal reading.'
+            : my
+              ? `${person(item.reviewer)} သာ ပိတ်နိုင်သည်။ သင်လွှဲယူလိုလျှင် တာဝန်ခံတွင် သင့်အမည်ကို ရွေးပြီး အကြောင်းရင်း ရေးပါ။`
+              : `Only ${person(item.reviewer)} can close this. To take it over, choose your name as reviewer and write why.`}
+        </p>
+      ) : null}
+      {item.status === 'open' ? (
         <div className="aq-admin-form">
           <label>
-            {my ? 'မှတ်ချက်' : 'Note'}
+            {reviewer === item.reviewer ? (my ? 'မည်သို့ ဖြေရှင်းခဲ့သနည်း' : 'What was done') : my ? 'ပြောင်းရသည့် အကြောင်းရင်း' : 'Why the reviewer changes'}
             <input className="ops-input" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
           <ReviewerSelect value={reviewer} options={board.reviewers} onChange={setReviewer} />
@@ -120,7 +157,6 @@ function CaseRow({ item, board, onChanged }: { item: IncidentCase; board: Incide
           ) : null}
         </div>
       ) : null}
-      {message ? <p role="status">{message}</p> : null}
     </li>
   );
 }
@@ -128,17 +164,19 @@ function CaseRow({ item, board, onChanged }: { item: IncidentCase; board: Incide
 export function IncidentsView() {
   const my = useLang() === 'my';
   const state = useLoaded(getIncidents);
+  const act = useAction(my);
   const board = state.data;
   return (
     <section>
       <LoadState title={my ? 'လယ်ကွင်း အမှုများ' : 'Field cases'} state={state} />
+      {act.message ? <p role="status">{act.message}</p> : null}
       {board ? (
         <>
           <h3>{my ? 'ယခု သတိပေးချက်များ' : 'Current alerts'}</h3>
           {board.signals.length ? (
             <ul className="aq-admin-list">
               {board.signals.map((signal) => (
-                <SignalRow key={signal.id} signal={signal} board={board} onChanged={state.reload} />
+                <SignalRow key={signal.id} signal={signal} board={board} act={act} onChanged={state.reload} />
               ))}
             </ul>
           ) : (
@@ -148,7 +186,7 @@ export function IncidentsView() {
           {board.cases.length ? (
             <ul className="aq-admin-list">
               {board.cases.map((item) => (
-                <CaseRow key={`${item.id}-${item.revision}`} item={item} board={board} onChanged={state.reload} />
+                <CaseRow key={`${item.id}-${item.revision}`} item={item} board={board} act={act} onChanged={state.reload} />
               ))}
             </ul>
           ) : (

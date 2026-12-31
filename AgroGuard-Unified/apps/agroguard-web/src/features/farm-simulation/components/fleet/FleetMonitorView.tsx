@@ -11,7 +11,7 @@ import {
   type FleetFilter,
   type FleetStatus,
 } from '../../lib/fleetQuery.ts';
-import { rowsToCsv } from '../../lib/fleetExport.ts';
+import { FLEET_CSV_NAME, rowsToCsv } from '../../lib/fleetExport.ts';
 import { applyPanelToggle, type PanelState, type PanelToggle } from '../../lib/panelShortcuts.ts';
 import { usePanelShortcuts } from '../../lib/usePanelShortcuts.ts';
 import { todayUtc } from '../../data/ops/fixture.ts';
@@ -36,7 +36,7 @@ function downloadCsv(csv: string): void {
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'farm-simulation-fleet.csv';
+  link.download = FLEET_CSV_NAME;
   link.click();
   URL.revokeObjectURL(url);
 }
@@ -82,7 +82,7 @@ export const FleetMonitorView: React.FC<FleetMonitorViewProps> = ({ onOpenFarmMa
           onOpenTwin={onOpenTwin}
           onExport={() => {
             downloadCsv(rowsToCsv(filtered));
-            setToast({ title: 'Export ready', message: `${filtered.length.toLocaleString()} fields saved as farm-simulation-fleet.csv` });
+            setToast({ title: 'Export ready', message: `${filtered.length.toLocaleString()} example fields saved as ${FLEET_CSV_NAME}` });
           }}
         />
         <FleetKpiStrip
@@ -116,7 +116,7 @@ export const FleetMonitorView: React.FC<FleetMonitorViewProps> = ({ onOpenFarmMa
                 today={today}
                 onSelect={select}
                 onOpenOps={() => onOpenOps(field?.id)}
-                onTask={(row) => setToast({ title: 'Task proposed', message: `Inlet check for ${row.id} · ${row.coop}. It needs operator approval before any action.` })}
+                onTask={(row) => setToast({ title: 'Example only', message: `No task was sent. ${row.id} is a generated field.` })}
                 onHide={() => togglePanels('right')}
               />
             ) : (

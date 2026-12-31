@@ -1,6 +1,8 @@
 import React from 'react';
 import { Cpu, Leaf, LocateFixed, Map as MapIcon, Satellite, Maximize2, MessageSquarePlus, Minimize2, Radio, RefreshCw, ShieldCheck, WifiOff } from 'lucide-react';
 import type { OpsFarm } from '../../data/ops/types.ts';
+import { areaLine } from '../../lib/contractFarm.ts';
+import { useLang } from '../../lib/i18n.ts';
 import { useOpsStore } from '../../store/opsStore.ts';
 import { FIXTURE_LABEL } from '../../data/ops/fixture.ts';
 import { methodLabel } from './crewMeta.ts';
@@ -12,6 +14,7 @@ interface OpsTopBarProps {
   onBack?: () => void;
   activeMissionCount?: number;
   hasFixture?: boolean;
+  staleNote?: string | null;
 }
 
 export const OpsTopBar: React.FC<OpsTopBarProps> = ({
@@ -21,7 +24,9 @@ export const OpsTopBar: React.FC<OpsTopBarProps> = ({
   onBack,
   activeMissionCount = 0,
   hasFixture = true,
+  staleNote = null,
 }) => {
+  const my = useLang() === 'my';
   const status = useOpsStore((s) => s.planStatus);
   const plan = useOpsStore((s) => s.plan);
   const source = useOpsStore((s) => s.source);
@@ -33,7 +38,6 @@ export const OpsTopBar: React.FC<OpsTopBarProps> = ({
   const toggleGround = useOpsStore((s) => s.toggleGround);
   const located = farm.lat !== undefined && farm.lon !== undefined;
   const toggleImmersive = useOpsStore((s) => s.toggleImmersive);
-  const totalHa = farm.paddies.reduce((sum, p) => sum + p.areaHa, 0);
   const skill = plan?.forecast.backtest?.skill_vs_persistence;
   const organic = /ASOA|ORGANIC/i.test(farm.standard);
 
@@ -52,7 +56,7 @@ export const OpsTopBar: React.FC<OpsTopBarProps> = ({
         <div className="min-w-0">
           <h1>{farm.name}</h1>
           <p>
-            {farm.region} · {farm.paddies.length} paddies · {totalHa.toFixed(1)} ha
+            {farm.region} · {farm.paddies.length} paddies · {areaLine(farm.paddies)}
           </p>
         </div>
       </div>
@@ -62,15 +66,6 @@ export const OpsTopBar: React.FC<OpsTopBarProps> = ({
           <ShieldCheck className="w-3 h-3" />{' '}
           {organic ? 'ASEAN organic (ASOA)' : farm.standard === 'none declared' ? 'No standard declared' : farm.standard.replace(/_/g, ' ')}
         </span>
-        {source === 'live' ? (
-          <span className="ops-chip is-blue" title={liveLabel ?? 'Live contract plan'}>
-            <Radio className="w-3 h-3" /> Live: Open-Meteo + field readings
-          </span>
-        ) : (
-          <span className="ops-chip" title={FIXTURE_LABEL}>
-            Demo fixture
-          </span>
-        )}
         {hasFixture && (
           <button
             type="button"
@@ -86,6 +81,15 @@ export const OpsTopBar: React.FC<OpsTopBarProps> = ({
       <div className="flex-1" />
 
       <div className="ops-topbar-actions">
+        {source === 'fixture' ? (
+          <span className="ops-chip is-amber" title={FIXTURE_LABEL}>
+            {my ? 'နမူနာ အချက်အလက်၊ တကယ့်လယ် မဟုတ်ပါ' : 'Example data, not a real farm'}
+          </span>
+        ) : status === 'ready' ? (
+          <span className={`ops-chip ${staleNote ? 'is-amber' : 'is-blue'}`} title={liveLabel ?? 'Live contract plan'}>
+            <Radio className="w-3 h-3" /> {staleNote ?? 'Live: Open-Meteo + field readings'}
+          </span>
+        ) : null}
         {status === 'loading' && (
           <span className="ops-chip is-blue" role="status">
             <RefreshCw className="w-3 h-3 animate-spin" /> Crew is reading the fields

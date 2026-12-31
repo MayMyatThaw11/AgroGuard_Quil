@@ -1,3 +1,4 @@
+import { AssumptionList, type Assumption } from './AssumptionList';
 import React, { useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { request } from '../lib/api';
@@ -27,6 +28,7 @@ type Result = {
   simulated: boolean;
   yield_basis: { value: number; unit: string; source: YieldSource; period: string | null };
   inputs: { context: ScenarioContext };
+  assumptions: Assumption[];
   rice: Option;
   mixed: Option;
   difference_mmk: number | null;
@@ -506,6 +508,7 @@ export function Hybrid({ context, benchmark, onBrowse }: Props) {
             {result.yield_basis.unit} · {yieldSources[result.yield_basis.source]}
             {result.yield_basis.period && ' · ' + result.yield_basis.period}
           </p>
+          <AssumptionList assumptions={result.assumptions} />
           {[result.rice, result.mixed].map((o, i) => (
             <div key={i}>
               <h4>

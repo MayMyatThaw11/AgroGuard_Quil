@@ -68,6 +68,9 @@ export function basisText(row: SupplyRow, t: Translate, locale: string, referenc
 
 export const bandTone = (band: Band): 'accent' | 'warning' | 'neutral' => (band === 'within' ? 'accent' : band === 'slightly-over' ? 'warning' : 'neutral');
 
+export const pickedKg = (result: SupplyResult | null, picked: ReadonlySet<string>): number =>
+  (result?.groups ?? []).flatMap((group) => group.listings).reduce((sum, row) => sum + (picked.has(row.id) ? row.qty_kg : 0), 0);
+
 export function searchParams(q: SearchQuery): URLSearchParams {
   const params = new URLSearchParams({ produce: q.produce, lat: String(q.lat), lon: String(q.lon), radius_km: String(q.radius) });
   if (q.kg > 0) params.set('kg', String(q.kg));

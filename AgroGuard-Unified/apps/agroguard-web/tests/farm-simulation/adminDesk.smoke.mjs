@@ -43,6 +43,13 @@ try {
   await login('May', 'review');
   await activate(page.getByRole('button', { name: say('IT desk', 'IT လုပ်ငန်းခွင်'), exact: true }));
 
+  await desk.getByRole('heading', { name: say('1 thing needs attention', '1 ခု ဂရုစိုက်ရန် လိုသည်') }).waitFor();
+  assert.equal(await button(say('Needs attention', 'ဂရုစိုက်ရန်')).getAttribute('aria-pressed'), 'true');
+  await shot('attention');
+  await activate(desk.getByRole('button', { name: say('Open Recovery', 'ပြန်လည်ထူထောင်ရေး ဖွင့်ရန်') }));
+  assert.equal(await button(say('Recovery', 'ပြန်လည်ထူထောင်ရေး')).getAttribute('aria-pressed'), 'true');
+  await activate(button(say('Farms', 'လယ်ယာများ')));
+
   const farmRow = desk.locator('.aq-admin-row').filter({ hasText: /farm_a|Synthetic plot/ }).first();
   await farmRow.waitFor();
   assert.equal(await desk.locator('.aq-admin-facts dd').first().innerText(), '2');
@@ -67,7 +74,7 @@ try {
 
   await activate(button(say('Recovery', 'ပြန်လည်ထူထောင်ရေး')));
   await desk.getByText(say('The market is switched off.', 'ဈေးကွက် ပိတ်ထားသည်။'), { exact: false }).waitFor();
-  await desk.getByRole('heading', { name: say('Missing sensor reports', 'ပျောက်နေသော အာရုံခံ တိုင်းတာချက်များ') }).waitFor();
+  await desk.getByText(say('Missing sensor reports', 'ပျောက်နေသော အာရုံခံ တိုင်းတာချက်များ'), { exact: false }).waitFor();
   await shot('recovery');
   await activate(button(say('Field cases', 'လယ်ကွင်း အမှုများ')));
   await desk.getByText(say('No cases yet', 'အမှု မရှိသေးပါ')).waitFor();
@@ -85,8 +92,13 @@ try {
   assert.equal((await asked('review')).status(), 200);
   for (const code of ['a', 'buyer', 'none']) assert.equal((await asked(code)).status(), 403, code);
 
-  await activate(page.getByRole('button', { name: say('Farm map', 'စိုက်ခင်းမြေပုံ'), exact: true }).or(
-    page.getByRole('tab', { name: say('Farm map', 'စိုက်ခင်းမြေပုံ'), exact: true })).first());
+  await page.route('**/admin/recovery', route => route.abort());
+  await activate(button(say('Needs attention', 'ဂရုစိုက်ရန်')));
+  await desk.getByRole('alert').waitFor();
+  assert.equal(await desk.getByText(say('Nothing needs attention', 'ဂရုစိုက်ရန် မရှိပါ'), { exact: true }).count(), 0);
+  await capture(page, [surface, lang, 'admin', 'attention-failed'].join('-'));
+
+  await activate(button(say('Back to farm map', 'စိုက်ခင်းမြေပုံသို့ ပြန်ရန်')));
   await desk.waitFor({ state: 'detached' });
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ surface, lang, farms: 2, region: 'ayeyarwady', refused: 3, errors }));

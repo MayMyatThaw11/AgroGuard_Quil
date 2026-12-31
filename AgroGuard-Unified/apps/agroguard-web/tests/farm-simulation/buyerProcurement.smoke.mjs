@@ -47,7 +47,7 @@ try {
   assert.equal(me.workspace, 'buyer');
   assert.equal(me.buyer_kind ?? null, null);
 
-  await page.getByRole('heading', { name: 'Myanmar produce procurement' }).waitFor();
+  await page.getByRole('heading', { name: 'Buy from Myanmar farms' }).waitFor();
   assert.equal(await page.locator('nav').count(), 0);
 
   // Verify returning buyer can open My orders directly without selecting location, and tabs/selects meet 44px touch target
@@ -90,7 +90,7 @@ try {
   // Place a synthetic bulk preorder
   await page.locator('[data-ui-panel="buyer"] .is-head button').click();
   const form = page.locator('.aq-fm-mk-form');
-  await form.locator('select').first().selectOption('rice');
+  await form.getByRole('radio', { name: /rice/i }).check();
   assert(await form.locator('button').last().isDisabled());
   await form.getByLabel('Paddy or milled rice').selectOption('milled');
   const kgInput = form.locator('input[type=number]').first();

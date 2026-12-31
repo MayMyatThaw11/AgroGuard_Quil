@@ -5,6 +5,7 @@ import type { Epistemic } from '../../lib/farmmap/epistemic.ts';
 import { stepsText, type Step } from '../../lib/farmmap/steps.ts';
 import { useT, type Key } from '../../lib/i18n.ts';
 import { AqButton } from '../aq/aqPrimitives.tsx';
+import { SaleRoad } from './SaleRoad.tsx';
 
 export function MoreRows<T>({ rows, limit = MILLER, children }: { rows: readonly T[]; limit?: number; children: (shown: T[]) => React.ReactNode }) {
   const t = useT();
@@ -25,14 +26,7 @@ export const StepsStrip: React.FC<{ title: string; steps: readonly Step[] }> = (
   return (
     <div className="aq-fm-steps" role="group" aria-label={title}>
       <p className="aq-fm-mk-subhead">{title}</p>
-      <ol className="aq-fm-steps-list">
-        {steps.map((s) => (
-          <li key={s.id} className={`is-${s.state}`} aria-current={s.state === 'next' ? 'step' : undefined}>
-            {s.state === 'done' ? <Check size={13} aria-hidden="true" /> : s.state === 'next' ? <CircleDot size={13} aria-hidden="true" /> : <Circle size={13} aria-hidden="true" />}
-            <span>{t(`farmMap.steps.${s.id}` as Key)}</span>
-          </li>
-        ))}
-      </ol>
+      <SaleRoad label={title} stops={steps.map((s) => ({ ...s, label: t(`farmMap.steps.${s.id}` as Key) }))} />
       <p className="aq-fm-mk-quiet" role="status">{stepsText(steps, t)}</p>
     </div>
   );

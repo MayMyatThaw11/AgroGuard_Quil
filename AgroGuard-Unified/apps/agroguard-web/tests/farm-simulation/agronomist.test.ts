@@ -73,10 +73,12 @@ test('Agronomist: notes about yellow leaves compare NDVI with the stage range', 
   assert.match(low.text, /below/);
 });
 
-test('Agronomist: lesions point to blast and carry high risk', () => {
+test('Agronomist: brown marks list possible causes, name no diagnosis and ask for an agronomist', () => {
   const reply = agronomistReply(note, say('brown lesions on the leaves'), context());
   assert.equal(reply.risk, 'high');
-  assert.match(reply.text, /blast/i);
+  assert.match(reply.text, /several possible causes/i);
+  assert.match(reply.text, /ask an agronomist before treating/i);
+  assert.doesNotMatch(reply.text, /point to|neem|dose/i);
 });
 
 test('Agronomist: dry-field notes use the AWD safe depth from the settings', () => {

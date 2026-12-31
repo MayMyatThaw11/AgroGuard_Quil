@@ -18,8 +18,8 @@ test('Farm to Ops: converts a generated FleetFarm into a valid OpsFarm structure
   for (const paddy of opsFarm.paddies) {
     assert.match(paddy.id, /^PD-\d{2}$/);
     assert.ok(['Tillering', 'Panicle Initiation', 'Flowering', 'Ripening'].includes(paddy.stage));
-    assert.ok(paddy.daysSincePlanting > 0);
-    assert.ok(paddy.areaHa > 0);
+    assert.ok(paddy.daysSincePlanting !== null && paddy.daysSincePlanting > 0);
+    assert.ok(paddy.areaHa !== null && paddy.areaHa > 0);
     assert.ok(paddy.rect.w > 0 && paddy.rect.d > 0);
     assert.ok(paddy.ripeness >= 0 && paddy.ripeness <= 1);
   }
@@ -59,7 +59,7 @@ test('Farm map to Ops: a selected rice farm opens as its own field twin with the
     assert.equal(ops.id, farm.id);
     assert.ok(ops.name.startsWith(farm.name));
     assert.equal(ops.paddies.length, 8);
-    const total = ops.paddies.reduce((sum, p) => sum + p.areaHa, 0);
+    const total = ops.paddies.reduce((sum, p) => sum + (p.areaHa ?? NaN), 0);
     assert.ok(Math.abs(total - farm.area) <= 0.08, `${farm.id}: ${total} vs ${farm.area}`);
     assert.equal(ops.standard, farm.organic ? 'ASEAN_ORGANIC_ASOA' : 'GAP_STANDARD');
   }

@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useState, useEffect } from 'react';
 import { ASEAN_PRESETS, organicPremiumPerHa } from './data/presets';
 import type { AseanPreset, CommitRecord, GoogleEarthLandParcel } from './types';
 import './components/fieldsim/fieldWorkspace.css';
-import { GlobalTopBar } from './components/GlobalTopBar';
+import { FarmMenu } from './components/FarmMenu';
 import { ActivityBar, type ActivityDestination } from './components/ActivityBar';
 import { ScenarioDesk,useCaseSelection } from './components/ScenarioDesk';
 import { Sidebar } from './components/Sidebar';
@@ -26,16 +26,16 @@ import { GoogleEarthImportModal } from './components/GoogleEarthImportModal';
 import { AgentStudio } from './components/AgentStudio';
 import { ChunkBoundary } from './components/ChunkBoundary';
 import { ViewFailed } from './components/ViewFailed';
-import { farmPlace, fieldFeature, type FarmPlace } from './lib/farmIdentity';
+import { askedPlace, farmPlace, fieldFeature, type FarmBookmark, type FarmPlace } from './lib/farmIdentity';
 import { activeSession } from './lib/session';
 import { useFarmList } from './lib/useFarmList';
-import type { FarmBookmark } from './components/farmmap/FarmMapView';
 const FarmMapView = lazy(() => import('./components/farmmap/FarmMapView').then((module) => ({ default: module.FarmMapView })));
 const FarmOpsView = lazy(() => import('./components/ops/FarmOpsView').then((module) => ({ default: module.FarmOpsView })));
 const PaddySettingsView = lazy(() => import('./components/paddy/PaddySettingsView').then((module) => ({ default: module.PaddySettingsView })));
 const FleetMonitorView = lazy(() => import('./components/fleet/FleetMonitorView').then((module) => ({ default: module.FleetMonitorView })));
 const AgronomyView = lazy(() => import('./components/agronomy/AgronomyView').then((module) => ({ default: module.AgronomyView })));
 const WorkflowDAG = lazy(() => import('./components/WorkflowDAG').then((module) => ({ default: module.WorkflowDAG })));
+const AttentionStrip = lazy(() => import('./components/admin/AttentionStrip').then((module) => ({ default: module.AttentionStrip })));
 const AdminPanel = lazy(() => import('./components/admin/AdminPanel').then((module) => ({ default: module.AdminPanel })));
 const TwinWorkspace = lazy(() => import('./components/twin/TwinWorkspace').then((module) => ({ default: module.TwinWorkspace })));
 import { REAL_WORLD_EARTH_PARCELS } from './lib/googleEarth';
@@ -325,6 +325,12 @@ export const App: React.FC = () => {
         void field.select({kind:'own',id:target.id,field:context.parcel_id,contract:target.contract});
       }
     }
+    else if(picked && activeDestination!=='operations'){
+      const mark=farmBookmark.current;
+      const open=!!mark?.open && mark.id===place.farmId && mark.field===place.parcelId;
+      farmBookmark.current={kind:picked.target.kind,id:picked.target.id,contract:picked.target.contract,field:picked.context.parcel_id,open};
+      setMapPlace(place);
+    }
     const dest = destination === 'spatial' ? 'operations' : destination;
     const views = { operations: 'farm-map', agronomy: 'agronomy', explorer: 'editor', workflows: 'workflow',
       agents: 'agents', knowledge: 'vault', tests: 'tests' };
@@ -397,6 +403,7 @@ export const App: React.FC = () => {
   const farmList = useFarmList();
   const session = activeSession();
   const training = !session || session.workspace === 'training';
+  const isIt = session?.workspace === 'it' && session.roles.includes('it');
   const presets = training ? ASEAN_PRESETS : [];
   const picked = field.pending ? null : field.current;
   const place = farmPlace({
@@ -406,7 +413,7 @@ export const App: React.FC = () => {
     inCase: picked && {
       kind: picked.target.kind, farmId: picked.target.id, label: picked.target.label,
       parcelId: picked.context.parcel_id, contract: picked.context.contract_hash,
-    },
+    } || askedPlace(field.asked),
   });
   const feature = fieldFeature(place, picked?.target);
   const farmBookmark = React.useRef<FarmBookmark | null>(null);
@@ -426,9 +433,14 @@ export const App: React.FC = () => {
   };
 
   const pageNames: Record<string, string> = {
-    editor: my ? 'မူကြမ်း' : 'Explorer', workflow: my ? 'လုပ်ငန်းစဉ်များ' : 'Workflows',
-    agents: my ? 'သတိပေးချက်များ' : 'Agents', tests: my ? 'စစ်ဆေးချက်များ' : 'Tests',
-    vault: my ? 'ဒေသနှင့် မှတ်တမ်းများ' : 'Knowledge',
+    editor: my ? 'မူကြမ်း' : 'Drafts', workflow: my ? 'လုပ်ငန်းစဉ်များ' : 'Work plans',
+    agents: my ? 'သတိပေးချက်များ' : 'Alerts', tests: my ? 'စစ်ဆေးချက်များ' : 'Checks',
+    vault: my ? 'ဒေသနှင့် မှတ်တမ်းများ' : 'Records',
+  };
+  const openAdmin = () => {
+    setActiveDestination('operations');
+    setSidebarOpen(false);
+    setActiveView('admin');
   };
   const openTests = () => handleSelectDestination('tests');
   const toggleSidebar = () => setSidebarOpen(open => !open);
@@ -436,58 +448,55 @@ export const App: React.FC = () => {
   const editor = <CodeEditor file={activeFile} lint={report} jump={jump} onReview={openTests}
     onFixLint={handleFixLint} codeText={codeText} setCodeText={setCodeText} />;
 
+  const farmMenu = (
+    <FarmMenu
+      place={place}
+      farmList={farmList}
+      presets={presets}
+      activePreset={activePreset}
+      onSelectPreset={handleSelectPreset}
+      isSimulating={isSimulating}
+      onRunScenario={handleToggleSimulate}
+      runPending={runPending}
+      confirmFarmSwitch={() => {
+        if (!field.dirty.current && codeText === initialDraft.current) return true;
+        if (!window.confirm(my ? 'လယ်ယာပြောင်းပြီး မူကြမ်းများ ဖျက်မလား။' : 'Switch farms and discard unsaved drafts?')) return false;
+        if (field.dirty.current) field.discard();
+        return true;
+      }}
+      onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
+      onExportSnapshot={exportWorkspace}
+      onExportGeoJSON={feature ? () => {
+        const blob = new Blob([JSON.stringify(feature, null, 2)], { type: 'application/geo+json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${place.farmId}_${place.parcelId}.geojson`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } : undefined}
+      onExportAgriScript={() => {
+        const blob = new Blob([codeText], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = activeFile;
+        a.click();
+      }}
+      isSplitView={isSplitView}
+      onToggleSplit={() => setIsSplitView(!isSplitView)}
+      inspectorOpen={inspectorOpen}
+      onToggleInspector={toggleInspector}
+      outputDrawerOpen={outputDrawerOpen}
+      onToggleOutputDrawer={() => setOutputDrawerOpen(!outputDrawerOpen)}
+      theme={theme}
+      onToggleTheme={toggleTheme}
+      onBringFarm={() => setIsGoogleEarthModalOpen(true)}
+    />
+  );
+
   return (
     <div className="flex flex-col h-screen w-screen bg-[var(--surface-sunken)] text-[var(--text-primary)] font-sans-ui overflow-hidden select-none">
-      {/* 1. GLOBAL TOP BAR */}
-      <GlobalTopBar
-        place={place}
-        farmList={farmList}
-        presets={presets}
-        activePreset={activePreset}
-        onSelectPreset={handleSelectPreset}
-        isSimulating={isSimulating}
-        onRunScenario={handleToggleSimulate}
-        runPending={runPending}
-        confirmFarmSwitch={() => {
-          if (!field.dirty.current && codeText === initialDraft.current) return true;
-          if (!window.confirm(my ? 'လယ်ယာပြောင်းပြီး မူကြမ်းများ ဖျက်မလား။' : 'Switch farms and discard unsaved drafts?')) return false;
-          if (field.dirty.current) field.discard();
-          return true;
-        }}
-        activeAgentCount={INITIAL_AI_AGENTS.length}
-        onOpenAgents={() => handleSelectDestination('agents')}
-        onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
-        onExportSnapshot={exportWorkspace}
-        onExportGeoJSON={feature ? () => {
-          const blob = new Blob([JSON.stringify(feature, null, 2)], { type: 'application/geo+json' });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = `${place.farmId}_${place.parcelId}.geojson`;
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
-        } : undefined}
-        onExportAgriScript={() => {
-          const blob = new Blob([codeText], { type: 'text/plain' });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = activeFile;
-          a.click();
-        }}
-        onOpenTour={() => setIsTourOpen(true)}
-        isSplitView={isSplitView}
-        onToggleSplit={() => setIsSplitView(!isSplitView)}
-        inspectorOpen={inspectorOpen}
-        onToggleInspector={toggleInspector}
-        outputDrawerOpen={outputDrawerOpen}
-        onToggleOutputDrawer={() => setOutputDrawerOpen(!outputDrawerOpen)}
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        onOpenGoogleEarth={() => setIsGoogleEarthModalOpen(true)}
-        onOpenPerformance={openTests}
-      />
-
       {!isFullBleed && (
         <ContextToolbar title={pageNames[activeView] ?? 'Decision ledger'} sidebar={sidebarOpen}
           inspector={inspectorOpen} toggleSidebar={pageNames[activeView] ? toggleSidebar : undefined}
@@ -497,6 +506,7 @@ export const App: React.FC = () => {
       <div className="flex flex-1 overflow-hidden relative" data-workbench={!isFullBleed}>
         {/* 2. LEFT ACTIVITY BAR (Hideable with smooth sliding transition) */}
         <ActivityBar
+          farmMenu={farmMenu}
           activeDestination={activeDestination}
           onSelectDestination={dest=>handleSelectDestination(dest)}
           errorCount={report.errors}
@@ -507,11 +517,7 @@ export const App: React.FC = () => {
           onOpenHelp={() => setIsTourOpen(true)}
           onOpenSettings={openPaddySettings}
           settingsActive={activeView === 'paddy-settings'}
-          onOpenAdmin={() => {
-            setActiveDestination('operations');
-            setSidebarOpen(false);
-            setActiveView('admin');
-          }}
+          onOpenAdmin={openAdmin}
           adminActive={activeView === 'admin'}
         />
 
@@ -610,7 +616,7 @@ export const App: React.FC = () => {
                 />
               )}
               {activeView === 'agronomy' && selection==='tools' && <AgronomyView />}
-              {activeView === 'admin' && <section className="wb-page"><AdminPanel /></section>}
+              {activeView === 'admin' && <section className="wb-page"><AdminPanel onBack={() => setActiveView('farm-map')} /></section>}
               {activeView === 'paddy-settings' && <PaddySettingsView onBack={() => returnToOperations()} />}
               {(showSplitEditor || ['farm-map','spatial','presets'].includes(activeView)) && (
                 <Suspense fallback={<div className="aq-root aq-farmmap-loading" role="status">Loading the farm map</div>}>
@@ -620,6 +626,13 @@ export const App: React.FC = () => {
                     onPlace={setMapPlace}
                     onOpenFleet={() => setActiveView('fleet')}
                     onOpenOps={returnToOperations}
+                    notice={isIt ? (
+                      <ChunkBoundary fallback={null}>
+                        <Suspense fallback={null}>
+                          <AttentionStrip onOpen={openAdmin} />
+                        </Suspense>
+                      </ChunkBoundary>
+                    ) : null}
                   />
                 </Suspense>
               )}

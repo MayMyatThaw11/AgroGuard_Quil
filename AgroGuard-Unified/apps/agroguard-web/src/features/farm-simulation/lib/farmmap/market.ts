@@ -83,6 +83,7 @@ export interface Offer {
   needed_by: string;
   price_offer_mmk_kg: number | null;
   buyer_km: number;
+  goods_price_mmk_kg: number | null;
   paid_on?: string;
   buyer_lat?: number;
   buyer_lon?: number;
@@ -193,6 +194,7 @@ export const SMALL_BUYERS: readonly string[] = ['household', 'retail'];
 export interface MyPreorder extends Preorder {
   status: 'open' | 'closed';
   offers: number;
+  sales?: { status: string; disputed_kg?: number; paid_on?: string | null; pickup: Pickup | null; settlement: { outstanding_mmk: number | null; reported_mmk: number } | null }[];
 }
 
 export interface TransportOption {
@@ -215,6 +217,7 @@ export interface Candidate {
   ready_on: string | null;
   farm_town: string | null;
   km: number;
+  goods_price_mmk_kg: number | null;
   farm_lat?: number;
   farm_lon?: number;
   pickup: (Pickup & { fare_mmk?: number }) | null;
@@ -231,9 +234,6 @@ export interface Candidate {
 
 export const sortByLanded = <T extends { landed_low: number | null; km: number }>(rows: readonly T[]): T[] =>
   [...rows].sort((a, b) => (a.landed_low ?? Infinity) - (b.landed_low ?? Infinity) || a.km - b.km);
-
-export const goodsPrice = (row: Pick<Candidate, 'landed_low' | 'transport'>): number | null =>
-  row.landed_low === null || !row.transport.length ? null : row.landed_low - row.transport[0].low_per_kg;
 
 export const confirmDelivery = (offerId: string, body: { received_kg: number; rejected_kg: number; reason?: string }) =>
   request<Candidate>(`${BASE}/offers/${encodeURIComponent(offerId)}/delivery`, json(body));

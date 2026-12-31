@@ -4,11 +4,11 @@ import { fieldInfo, latestHealthUpdate, type AgroguardField, type HealthUpdateSu
 import { getHarvestReference, getRadar, getRisk, getRoadmap, getSatellite, getSummary, type FarmRadar, type FarmRisk, type FarmSatellite, type FarmSummary, type HarvestList, type HarvestReference, type HarvestScore, type MonitoringPaddy, type PersonaPlans, type RiverCell, type Roadmap } from '../../lib/api.ts';
 import { failedText } from '../../lib/apiError.ts';
 import { haversineKm } from '../../lib/farmmap/farmMapRandom.ts';
-import { AWD_SAFE_DEPTH_CM, PAW_SAN_T_HA, advisoryLitres, farmCentroid, nationalHarvest, pawSanHarvest, readAgroguardLocal, todayLine, type OwnStatus, type TodayLine } from '../../lib/farmmap/ownFarms.ts';
+import { AWD_SAFE_DEPTH_CM, PAW_SAN_T_HA, advisoryLitres, farmArea, farmCentroid, nationalHarvest, pawSanHarvest, readAgroguardLocal, todayLine, type OwnStatus, type TodayLine } from '../../lib/farmmap/ownFarms.ts';
 import { browserStorage } from '../../lib/paddySettingsBoot.ts';
 import { PROVENANCE_CLASS, PROVENANCE_LABEL, type ProvenanceLevel } from '../../lib/provenance.ts';
 import { statusLabel } from '../../lib/farmmap/farmMapText.ts';
-import { activeLocale, tr, useT, type Key } from '../../lib/i18n.ts';
+import { activeLocale, tr, useLang, useT, type Key } from '../../lib/i18n.ts';
 import { AqSectionLabel } from '../aq/aqLayout.tsx';
 import { AqBadge, AqButton } from '../aq/aqPrimitives.tsx';
 import { FLOOD_WORD } from '../../lib/farmview/flood.ts';
@@ -154,13 +154,14 @@ export const OwnFarmDetail: React.FC<{ farm: OwnFarmLive; onLink: (fieldId: numb
   }, [farm.fieldId]);
 
   const status = STATUS[farm.status];
-  const area = farm.spec.parcels.reduce((s, p) => s + (p.area_ha ?? 0), 0);
+  const my = useLang() === 'my';
+  const area = farmArea(farm.spec);
   const paddies = farm.monitoring?.paddies ?? [];
   const measured = paddies.find((p) => p.model);
   const assessment = farm.field?.latestAssessment ?? null;
   const decisions = summary?.decisions;
   const charted = paddies.filter((p) => p.model?.band && p.model.band_dates.length > 0);
-  const water = advisoryLitres(local.advisory, farm.fieldId, area);
+  const water = advisoryLitres(local.advisory, farm.fieldId, area ?? 0);
   const harvest = pawSanHarvest(farm.spec);
   const recordedYields = (recorded?.harvests ?? []).filter((h) => !h.voided_at && h.yield.kg_ha_14 !== null);
   const ownYield = recordedYields.length ? { kg: recordedYields[0].yield.kg_ha_14 as number, count: recordedYields.length } : null;
@@ -180,7 +181,7 @@ export const OwnFarmDetail: React.FC<{ farm: OwnFarmLive; onLink: (fieldId: numb
         <h2 className="aq-title">{farm.spec.farm.name ?? farm.id}</h2>
         <p className="aq-meta">{farm.id}{!centre && <> · {t('farmMap.own.noLocation')}</>}</p>
         <p className="aq-meta">
-          {farm.seed ? t('farmMap.own.demoFarm') : t('farmMap.own.yourFarm')} · {t('farmMap.common.parcels', { n: farm.spec.parcels.length })} · {area.toFixed(2)} ha
+          {farm.seed ? t('farmMap.own.demoFarm') : t('farmMap.own.yourFarm')} · {t('farmMap.common.parcels', { n: farm.spec.parcels.length })} · {area === null ? (my ? 'ဧရိယာ မသိရသေးပါ' : 'area not known') : `${area.toFixed(2)} ha`}
           {elev !== null ? ` · ${flood?.elevation?.within_dem_error ? t('farmMap.own.nearSea', { m: elev }) : t('farmMap.own.aboveSea', { m: elev })}` : ''}
         </p>
         <div className="aq-fm-badges">
@@ -242,7 +243,7 @@ export const OwnFarmDetail: React.FC<{ farm: OwnFarmLive; onLink: (fieldId: numb
             {ownYield ? <Tile label={t('farmMap.harvest.yourYield')} value={(ownYield.kg / 1000).toLocaleString(activeLocale(), { maximumFractionDigits: 2 })} unit="t/ha" level="measured" /> : null}
             {national ? <Tile label={t('farmMap.over.harvestNational')} value={span(national.lowT, national.highT)} unit="t" level="modelled" /> : null}
           </div>
-          {water.litres !== null ? <p className="aq-fm-note">{t('farmMap.own.waterNote', { litres: fmt(water.litres), mm: local.advisory?.netDepthMm ?? '?', ha: area.toFixed(2) })}</p> : null}
+          {water.litres !== null ? <p className="aq-fm-note">{t('farmMap.own.waterNote', { litres: fmt(water.litres), mm: local.advisory?.netDepthMm ?? '?', ha: (area ?? 0).toFixed(2) })}</p> : null}
           {ownYield ? <p className="aq-fm-note">{t('farmMap.harvest.yourYieldNote', { n: ownYield.count })}</p> : null}
           {harvest ? <p className="aq-fm-note">{t('farmMap.own.pawSan', { ha: harvest.areaHa, low: PAW_SAN_T_HA[0], high: PAW_SAN_T_HA[1] })}</p> : null}
           {national ? <p className="aq-fm-note">{t('farmMap.own.nationalNote', { ha: national.areaHa, country: yieldRef?.country_name ?? '', year: national.year ?? '?' })}</p> : null}
