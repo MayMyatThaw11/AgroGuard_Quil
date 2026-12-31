@@ -11,13 +11,13 @@ function Palm({ x, y, size }: Place) {
   return (
     <g transform={at(x, y, size)}>
       <g className="aq-palm">
-        <path d="M0 0q3 -21 0 -42" stroke="#6b5a3c" strokeWidth="3" fill="none" />
-        <path d="M0 -42q-10 -14 -24 -2q14.4 -1.6 24 2" fill="#2f7d4c" />
-        <path d="M0 -42q10 -14 24 -2q-14.4 -1.6 -24 2" fill="#3b9159" />
-        <path d="M0 -42q-8 -4 -19 11q11.4 -4.2 19 -11" fill="#256a40" />
-        <path d="M0 -42q8 -4 19 11q-11.4 -4.2 -19 -11" fill="#2f7d4c" />
-        <path d="M0 -42q-3 -20 -10 -21q6 2.2 10 21" fill="#3b9159" />
-        <path d="M0 -42q4 -20 11 -20q-6.6 2 -11 20" fill="#2f7d4c" />
+        <path d="M0 0q3 -21 0 -42" stroke="var(--yangon-palm-trunk)" strokeWidth="3" fill="none" />
+        <path d="M0 -42q-10 -14 -24 -2q14.4 -1.6 24 2" fill="var(--yangon-palm-leaf)" />
+        <path d="M0 -42q10 -14 24 -2q-14.4 -1.6 -24 2" fill="var(--yangon-palm-leaf-light)" />
+        <path d="M0 -42q-8 -4 -19 11q11.4 -4.2 19 -11" fill="var(--yangon-palm-leaf-dark)" />
+        <path d="M0 -42q8 -4 19 11q-11.4 -4.2 -19 -11" fill="var(--yangon-palm-leaf)" />
+        <path d="M0 -42q-3 -20 -10 -21q6 2.2 10 21" fill="var(--yangon-palm-leaf-light)" />
+        <path d="M0 -42q4 -20 11 -20q-6.6 2 -11 20" fill="var(--yangon-palm-leaf)" />
       </g>
     </g>
   );
@@ -26,11 +26,11 @@ function Palm({ x, y, size }: Place) {
 function Pagoda({ x, y, size }: Place) {
   return (
     <g transform={at(x, y, size)}>
-      <path d="M-32 0h64l-6 -7h-52zM-24 -7h48l-5 -6h-38z" fill="#c98d2b" />
-      <path d="M-17 -13c1 -17 9 -18 11 -30l6 -31 6 31c2 12 10 13 11 30z" fill="#ecb548" />
-      <path d="M0 -74l6 31c2 12 10 13 11 30h-11c0 -20 -4 -28 -6 -61z" fill="#d49a33" />
-      <path d="M-9 -38h18M-12 -30h24M-15 -21h30" stroke="#b97d22" strokeWidth="1.6" />
-      <circle cy="-76" r="2.6" fill="#ecb548" />
+      <path d="M-32 0h64l-6 -7h-52zM-24 -7h48l-5 -6h-38z" fill="var(--yangon-pagoda-base)" />
+      <path d="M-17 -13c1 -17 9 -18 11 -30l6 -31 6 31c2 12 10 13 11 30z" fill="var(--yangon-pagoda-gold)" />
+      <path d="M0 -74l6 31c2 12 10 13 11 30h-11c0 -20 -4 -28 -6 -61z" fill="var(--yangon-pagoda-shade)" />
+      <path d="M-9 -38h18M-12 -30h24M-15 -21h30" stroke="var(--yangon-pagoda-line)" strokeWidth="1.6" />
+      <circle cy="-76" r="2.6" fill="var(--yangon-pagoda-gold)" />
     </g>
   );
 }
@@ -38,11 +38,11 @@ function Pagoda({ x, y, size }: Place) {
 function StiltHouse({ x, y, size }: Place) {
   return (
     <g transform={at(x, y, size)}>
-      <path d="M-22 0v-16M-8 0v-16M8 0v-16M22 0v-16" stroke="#6b4a2b" strokeWidth="2.6" />
-      <path d="M-26 -14h52v-20h-52z" fill="#a8713c" />
-      <path d="M-6 -14h12v-15h-12z" fill="#5c3b20" />
-      <path d="M-34 -31l14 -21h40l14 21z" fill="#d8a95c" />
-      <path d="M-24 -41h48" stroke="#b98a41" strokeWidth="2" />
+      <path d="M-22 0v-16M-8 0v-16M8 0v-16M22 0v-16" stroke="var(--yangon-house-post)" strokeWidth="2.6" />
+      <path d="M-26 -14h52v-20h-52z" fill="var(--yangon-house-wall)" />
+      <path d="M-6 -14h12v-15h-12z" fill="var(--yangon-house-door)" />
+      <path d="M-34 -31l14 -21h40l14 21z" fill="var(--yangon-house-roof)" />
+      <path d="M-24 -41h48" stroke="var(--yangon-house-thatch)" strokeWidth="2" />
     </g>
   );
 }
@@ -51,12 +51,12 @@ function Rower({ x, y, size }: Place) {
   return (
     <g transform={at(x, y, size)}>
       <g className="aq-boat">
-        <path d="M-40 -5q40 14 80 0l-9 10h-62z" fill="#7a4a26" />
-        <path d="M20 -1v-19" stroke="#b3402f" strokeWidth="7" strokeLinecap="round" />
-        <path d="M24 -17l12 22" stroke="#4d3520" strokeWidth="2.4" strokeLinecap="round" />
-        <circle cx="20" cy="-27" r="4.4" fill="#8a5a36" />
-        <path d="M8 -27l12 -9 12 9z" fill="#edcf8d" />
-        <path d="M-18 0q9 -9 18 0" fill="#e0a63f" />
+        <path d="M-40 -5q40 14 80 0l-9 10h-62z" fill="var(--yangon-boat)" />
+        <path d="M20 -1v-19" stroke="var(--yangon-rower-shirt)" strokeWidth="7" strokeLinecap="round" />
+        <path d="M24 -17l12 22" stroke="var(--yangon-oar)" strokeWidth="2.4" strokeLinecap="round" />
+        <circle cx="20" cy="-27" r="4.4" fill="var(--yangon-rower-skin)" />
+        <path d="M8 -27l12 -9 12 9z" fill="var(--yangon-rower-hat)" />
+        <path d="M-18 0q9 -9 18 0" fill="var(--yangon-harvest)" />
       </g>
     </g>
   );
@@ -102,7 +102,7 @@ export function DeltaScene({ now, alert }: { now: Pick<YangonNow, 'sky' | 'fx'>;
       <div className="aq-delta" data-alert={alert}>
         <svg viewBox="1200 0 2400 120">
           <g className="aq-land">
-          <path d="M1200 88q240 -10 480 -2t480 4q220 -12 430 -8t430 -6 300 -4 280 -8v60H1200z" fill="#bfded5" />
+          <path d="M1200 88q240 -10 480 -2t480 4q220 -12 430 -8t430 -6 300 -4 280 -8v60H1200z" fill="var(--yangon-hills)" />
           <Palm x={1420} y={98} size={1} />
           <Palm x={1450} y={98} size={0.7} />
           <Pagoda x={1700} y={94} size={0.7} />
@@ -116,18 +116,18 @@ export function DeltaScene({ now, alert }: { now: Pick<YangonNow, 'sky' | 'fx'>;
           <Palm x={3436} y={96} size={0.9} />
           <Palm x={3566} y={98} size={1.25} />
           <StiltHouse x={2340} y={102} size={1.05} />
-          <path d="M1200 98q240 -6 480 2t480 0q240 6 460 -2t560 -4 420 -6v40H1200z" fill="#8ccb93" />
-          <path d="M1200 104q480 4 960 2q330 -4 640 -2t800 -8v10q-450 10 -800 6t-640 2q-480 4 -960 0z" fill="#c9eaea" />
+          <path d="M1200 98q240 -6 480 2t480 0q240 6 460 -2t560 -4 420 -6v40H1200z" fill="var(--yangon-field-far)" />
+          <path d="M1200 104q480 4 960 2q330 -4 640 -2t800 -8v10q-450 10 -800 6t-640 2q-480 4 -960 0z" fill="var(--yangon-river)" />
           <Rower x={3190} y={104} size={1} />
-          <path d="M1200 112q480 4 960 1q330 -4 640 -1t800 -8v18H1200z" fill="#4fa869" />
+          <path d="M1200 112q480 4 960 1q330 -4 640 -1t800 -8v18H1200z" fill="var(--yangon-field-near)" />
           {sky.phase === 'night' || fx.precip !== 'none' ? null : (
-            <path className="aq-birds" d="M2700 30q5 -6 10 0q5 -6 10 0M2736 42q4 -5 8 0q4 -5 8 0M3310 40q5 -6 10 0q5 -6 10 0" stroke="#fff" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+            <path className="aq-birds" d="M2700 30q5 -6 10 0q5 -6 10 0M2736 42q4 -5 8 0q4 -5 8 0M3310 40q5 -6 10 0q5 -6 10 0" stroke="var(--yangon-white)" strokeWidth="2.4" fill="none" strokeLinecap="round" />
           )}
           </g>
           {alert === undefined ? null : (
             <>
-              <path d="M3380 112v-52" stroke="#33454d" strokeWidth="3.4" strokeLinecap="round" />
-              <path d="M3368 78l20 -7 3 9 -20 7z" fill="#2f5f86" />
+              <path d="M3380 112v-52" stroke="var(--yangon-mast)" strokeWidth="3.4" strokeLinecap="round" />
+              <path d="M3368 78l20 -7 3 9 -20 7z" fill="var(--yangon-solar-panel)" />
               <circle className="aq-delta-signal" cx="3380" cy="54" r="6" />
               <path className="aq-delta-wave" d="M3369 48a13 13 0 0 1 22 0M3362 42a21 21 0 0 1 36 0" fill="none" strokeWidth="3" strokeLinecap="round" />
             </>

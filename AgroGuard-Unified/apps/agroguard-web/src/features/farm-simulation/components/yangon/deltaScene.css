@@ -1,26 +1,28 @@
+@import '../../yangon-tokens.css';
+
 .aq-sky-host {
-  --ink: #1d2a30;
+  --ink: var(--yangon-ink);
   position: relative;
   isolation: isolate;
   overflow: hidden;
   color: var(--ink);
 }
 .aq-sky-host:has(> .aq-scene:is([data-phase='night'], [data-phase='sunset'])) {
-  --ink: #fff;
+  --ink: var(--yangon-white);
 }
 .aq-scene {
-  --cloud-fill: #fff;
-  --haze: #e9efee;
-  --grey: #a9bac3;
+  --cloud-fill: var(--yangon-white);
+  --haze: var(--yangon-haze);
+  --grey: var(--yangon-overcast);
   position: absolute;
   z-index: -1;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
 }
-:is([data-rain='heavy'], [data-rain='storm']).aq-scene { --cloud-fill: #ccd7dc; --grey: #7e939f; }
-.aq-scene[data-phase='sunset'] { --cloud-fill: #94588a; --haze: #7d6288; --grey: #54506f; }
-.aq-scene[data-phase='night'] { --cloud-fill: #3b4a70; --haze: #4a567a; --grey: #263050; }
+:is([data-rain='heavy'], [data-rain='storm']).aq-scene { --cloud-fill: var(--yangon-cloud-rain); --grey: var(--yangon-overcast-rain); }
+.aq-scene[data-phase='sunset'] { --cloud-fill: var(--yangon-cloud-sunset); --haze: var(--yangon-haze-sunset); --grey: var(--yangon-overcast-sunset); }
+.aq-scene[data-phase='night'] { --cloud-fill: var(--yangon-cloud-night); --haze: var(--yangon-haze-night); --grey: var(--yangon-overcast-night); }
 [data-theme='dark'] .aq-scene { filter: brightness(0.86); }
 .aq-scene i { position: absolute; }
 .aq-sky,
@@ -29,10 +31,10 @@
   opacity: 0;
   transition: opacity 3s ease-in-out;
 }
-.is-sunrise { background: radial-gradient(circle at 30% 95%, #fff0bd, #ffd3a3 34%, #f7cfc4 58%, #bfdcef 95%); }
-.is-day { background: linear-gradient(#9ed7ef, #e8f6ec 82%); }
-.is-sunset { background: radial-gradient(circle at 84% 92%, #ffdc8a, #f4955f 24%, #8f4f80 52%, #4b3f7a); }
-.is-night { background: linear-gradient(#0f1a3b, #2d4070 88%); }
+.is-sunrise { background: radial-gradient(circle at 30% 95%, var(--yangon-sunrise-1), var(--yangon-sunrise-2) 34%, var(--yangon-sunrise-3) 58%, var(--yangon-sunrise-4) 95%); }
+.is-day { background: linear-gradient(var(--yangon-day-top), var(--yangon-day-bottom) 82%); }
+.is-sunset { background: radial-gradient(circle at 84% 92%, var(--yangon-sunset-1), var(--yangon-sunset-2) 24%, var(--yangon-sunset-3) 52%, var(--yangon-sunset-4)); }
+.is-night { background: linear-gradient(var(--yangon-night-top), var(--yangon-night-bottom) 88%); }
 [data-phase='sunrise'] > .is-sunrise,
 [data-phase='day'] > .is-day,
 [data-phase='sunset'] > .is-sunset,
@@ -50,23 +52,23 @@
   width: 34px;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: #f8c351;
-  box-shadow: 0 0 0 10px rgb(251 220 147 / 45%), 0 0 0 20px rgb(251 220 147 / 20%);
+  background: var(--yangon-sun);
+  box-shadow: 0 0 0 10px var(--yangon-sun-halo), 0 0 0 20px var(--yangon-sun-halo-far);
 }
-[data-phase='sunset'] .aq-sun { background: #ffb24a; }
+[data-phase='sunset'] .aq-sun { background: var(--yangon-sun-low); }
 .aq-moon {
   inset: 24% 15% auto auto;
   width: 24px;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(circle at 34% 40%, #e3dcc0 14%, transparent 15%), radial-gradient(circle at 64% 66%, #e3dcc0 10%, transparent 11%), #f7f0d6;
-  box-shadow: 0 0 0 8px rgb(247 240 214 / 12%);
+  background: radial-gradient(circle at 34% 40%, var(--yangon-moon-crater) 14%, transparent 15%), radial-gradient(circle at 64% 66%, var(--yangon-moon-crater) 10%, transparent 11%), var(--yangon-moon);
+  box-shadow: 0 0 0 8px var(--yangon-moon-halo);
 }
 .aq-star {
   width: 2px;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: #fff;
+  background: var(--yangon-white);
 }
 .aq-cloud {
   inset-inline: 0;
@@ -96,7 +98,7 @@
 :is([data-rain='heavy'], [data-rain='storm']) > .aq-rain { opacity: 0.8; }
 .aq-flash {
   inset: 0;
-  background: #fff;
+  background: var(--yangon-white);
   opacity: 0;
 }
 .aq-delta {
@@ -118,14 +120,14 @@
 [data-phase='sunset'] .aq-land { filter: brightness(0.72) sepia(0.3); }
 [data-phase='night'] .aq-land { filter: brightness(0.5) saturate(0.8); }
 .aq-palm { transform-box: fill-box; transform-origin: 50% 100%; }
-.aq-delta-signal { fill: #12963f; }
-.aq-delta-wave { stroke: #12963f; }
-.aq-delta[data-alert='true'] .aq-delta-signal { fill: #d2620b; }
-.aq-delta[data-alert='true'] .aq-delta-wave { stroke: #d2620b; }
-:is([data-phase='night'], [data-phase='sunset']) > .aq-delta .aq-delta-signal { fill: #55f08c; }
-:is([data-phase='night'], [data-phase='sunset']) > .aq-delta .aq-delta-wave { stroke: #55f08c; }
-:is([data-phase='night'], [data-phase='sunset']) > .aq-delta[data-alert='true'] .aq-delta-signal { fill: #ffa53d; }
-:is([data-phase='night'], [data-phase='sunset']) > .aq-delta[data-alert='true'] .aq-delta-wave { stroke: #ffa53d; }
+.aq-delta-signal { fill: var(--yangon-signal-ok); }
+.aq-delta-wave { stroke: var(--yangon-signal-ok); }
+.aq-delta[data-alert='true'] .aq-delta-signal { fill: var(--yangon-signal-alert); }
+.aq-delta[data-alert='true'] .aq-delta-wave { stroke: var(--yangon-signal-alert); }
+:is([data-phase='night'], [data-phase='sunset']) > .aq-delta .aq-delta-signal { fill: var(--yangon-signal-ok-night); }
+:is([data-phase='night'], [data-phase='sunset']) > .aq-delta .aq-delta-wave { stroke: var(--yangon-signal-ok-night); }
+:is([data-phase='night'], [data-phase='sunset']) > .aq-delta[data-alert='true'] .aq-delta-signal { fill: var(--yangon-signal-alert-night); }
+:is([data-phase='night'], [data-phase='sunset']) > .aq-delta[data-alert='true'] .aq-delta-wave { stroke: var(--yangon-signal-alert-night); }
 @media (prefers-reduced-motion: no-preference) {
   .aq-cloud { animation: aq-drift linear infinite; }
   .aq-palm { animation: aq-sway 3.6s ease-in-out infinite alternate; }
@@ -146,7 +148,7 @@
 @keyframes aq-fall { to { transform: translateY(var(--fall, 64px)); } }
 @keyframes aq-flash { 0%, 93%, 95%, 100% { opacity: 0; } 93.6% { opacity: 0.5; } 95.6% { opacity: 0.32; } }
 .aq-sky-host > :is(.ops-btn, button.ops-btn) {
-  border-color: rgb(29 42 48 / 25%);
-  background: rgb(255 255 255 / 88%);
-  color: #1d2a30;
+  border-color: var(--yangon-button-border);
+  background: var(--yangon-button);
+  color: var(--yangon-ink);
 }

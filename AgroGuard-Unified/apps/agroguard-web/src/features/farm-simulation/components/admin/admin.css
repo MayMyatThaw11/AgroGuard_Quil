@@ -1,11 +1,11 @@
 .aq-it-strip,
 .aq-admin {
-  --it: #2f3a40;
+  --it: var(--yangon-it);
   --accent: var(--it);
 }
 [data-theme='dark'] :is(.aq-it-strip, .aq-admin) {
-  --it: #46545b;
-  --accent: #b9c7ce;
+  --it: var(--yangon-it-dark-theme);
+  --accent: var(--yangon-it-accent);
 }
 .aq-it-strip {
   flex: none;
@@ -17,7 +17,7 @@
   min-height: 164px;
   padding: 12px 16px;
   border-radius: 16px;
-  box-shadow: 0 1px 2px rgb(29 42 48 / 18%), 0 8px 24px rgb(29 42 48 / 16%);
+  box-shadow: 0 1px 2px var(--yangon-card-shadow), 0 8px 24px var(--yangon-card-shadow-far);
   font: 700 1.0625rem/1.4 var(--font-sans);
 }
 .aq-it-strip .aq-delta { inset-block-start: auto; height: 88px; }
@@ -59,11 +59,11 @@
   box-sizing: content-box;
   padding: 5px;
   border-radius: 50%;
-  background: rgb(255 255 255 / 22%);
+  background: var(--yangon-glass);
   transition: background-color 150ms ease-out;
 }
 .aq-it-close:hover { opacity: 1; }
-.aq-it-close:hover svg { background: rgb(255 255 255 / 45%); }
+.aq-it-close:hover svg { background: var(--yangon-glass-hover); }
 .aq-it-close:focus-visible { outline: 3px solid var(--ink); outline-offset: -4px; border-radius: 14px; }
 @media (max-width: 639px) {
   .aq-it-strip {
@@ -101,16 +101,16 @@
   min-height: 44px;
   padding-inline: 12px 16px;
   border-radius: 10px;
-  background: rgb(255 255 255 / 88%);
-  color: #1d2a30;
+  background: var(--yangon-button);
+  color: var(--yangon-ink);
   font-size: 0.9375rem;
   font-weight: 600;
 }
 .aq-admin > header button:hover {
-  background: #fff;
+  background: var(--yangon-white);
 }
 .aq-admin > header button:focus-visible {
-  outline-color: #1d2a30;
+  outline-color: var(--yangon-ink);
 }
 .aq-admin > header .aq-delta {
   inset-block-start: auto;
@@ -193,7 +193,7 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #f5b93b;
+  background: var(--yangon-it-dot);
 }
 .aq-admin-jobs > li[data-tone='error'] h3::before {
   background: var(--status-error);
@@ -201,7 +201,7 @@
 .aq-admin .wb-button.is-primary {
   border-color: var(--it);
   background: var(--it);
-  color: #fff;
+  color: var(--yangon-white);
 }
 .aq-admin-link {
   min-height: 44px;
