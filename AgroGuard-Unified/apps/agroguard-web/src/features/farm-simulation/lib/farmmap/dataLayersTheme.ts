@@ -1,12 +1,14 @@
 import type { ExpressionSpecification, LayerSpecification } from 'maplibre-gl';
 import { ex, getProp, zoomInterp } from './mapExpr.ts';
 import { MAP_COLOR, POI_COLOR, STATUS_COLOR } from './farmMapTheme.ts';
+import { OVERVIEW_ZOOM } from './overviewMap.ts';
+import { SHARE_COLORS, SHARE_STEPS } from './mmFarmland.ts';
 import type { LayerFlags, LayerKey } from './farmMapLayerKeys.ts';
 import type { PoiType } from './farmMapTypes.ts';
 
-export const OVERVIEW_ZOOM = 5.4;
+export { OVERVIEW_ZOOM };
 
-export const PLAIN_SOURCES = ['aq-soil', 'aq-fields', 'aq-bounds', 'aq-canals', 'aq-risk', 'aq-wx', 'aq-temps', 'aq-pois', 'aq-regions', 'aq-route', 'aq-route-pts', 'aq-veh', 'aq-sel', 'aq-own', 'aq-trace', 'aq-sites', 'aq-balance'];
+export const PLAIN_SOURCES = ['aq-soil', 'aq-fields', 'aq-bounds', 'aq-canals', 'aq-risk', 'aq-wx', 'aq-temps', 'aq-pois', 'aq-regions', 'aq-route', 'aq-route-pts', 'aq-veh', 'aq-sel', 'aq-own', 'aq-trace', 'aq-sites', 'aq-balance', 'aq-mm-towns', 'aq-mm-divisions', 'aq-mm-names'];
 
 export interface LayerEntry {
   spec: LayerSpecification;
@@ -45,12 +47,31 @@ const relief = (id: string, source: string, filter: ExpressionSpecification, col
   paint: { 'fill-extrusion-color': color as ExpressionSpecification, 'fill-extrusion-height': height, 'fill-extrusion-base': base, 'fill-extrusion-opacity': opacity, 'fill-extrusion-vertical-gradient': true },
 });
 
-export const HOVER_LAYERS = ['balance-ring', 'farm-pins', 'clusters', 'regions', 'poi-market', 'poi-storage', 'poi-mill', 'poi-water', 'poi-station', 'poi-machine', 'poi-livestock', 'paddies', 'crops', 'own-fill', 'own-point', 'mill-fill', 'mill-point'];
+export const HOVER_LAYERS = ['balance-ring', 'farm-pins', 'clusters', 'regions', 'regions-myanmar', 'poi-market', 'poi-storage', 'poi-mill', 'poi-water', 'poi-station', 'poi-machine', 'poi-livestock', 'paddies', 'crops', 'own-fill', 'own-point', 'mill-fill', 'mill-point', 'mm-names', 'mm-towns'];
 
 const BEFORE = 'road-minor-case';
 const radius = zoomInterp(5, 18, 9, 40, 12, 70);
 const intensity = zoomInterp(5, 0.6, 11, 1.4);
 const density = (...stops: unknown[]) => ex('interpolate', ['linear'], ['heatmap-density'], ...stops);
+const FARMLAND_FROM = 3.9;
+const FARMLAND_TO = 8;
+// Myanmar has its own layer: its picture gives way to the township map, and icon opacity cannot change per country between whole zooms.
+function countryLayers(): LayerEntry[] {
+  const layer = (id: string, maxzoom: number, test: string): LayerEntry => ({ spec: { id, type: 'symbol', source: 'aq-regions', maxzoom, filter: ex(test, getProp('country'), 'Myanmar'), layout: { 'icon-image': getProp('icon'), 'icon-allow-overlap': true, 'icon-ignore-placement': false, 'symbol-sort-key': ex('-', 0, getProp('lat')), 'icon-size': zoomInterp(3, 0.62, 4, 0.8, 5, 1.1) }, paint: { 'icon-opacity': zoomInterp(5, 1, OVERVIEW_ZOOM, 0) } } });
+  return [layer('regions', OVERVIEW_ZOOM, '!='), layer('regions-myanmar', FARMLAND_FROM, '==')];
+}
+function farmlandLayers(): LayerEntry[] {
+  const common = { minzoom: FARMLAND_FROM, maxzoom: FARMLAND_TO };
+  const fade = (value: number) => zoomInterp(7, value, FARMLAND_TO, 0);
+  const share = ex('step', getProp('share'), SHARE_COLORS[0], ...SHARE_STEPS.flatMap((step, i) => [step, SHARE_COLORS[i + 1]]));
+  return [
+    { before: BEFORE, spec: { id: 'mm-towns', type: 'fill', source: 'aq-mm-towns', ...common, paint: { 'fill-color': share, 'fill-opacity': fade(0.88) } } },
+    { before: BEFORE, spec: { id: 'mm-town-lines', type: 'line', source: 'aq-mm-towns', ...common, paint: { 'line-color': '#ffffff', 'line-width': zoomInterp(4, 0.4, 7, 1.2), 'line-opacity': fade(0.75) } } },
+    { before: BEFORE, spec: { id: 'mm-division-lines', type: 'line', source: 'aq-mm-divisions', ...common, layout: { 'line-join': 'round' }, paint: { 'line-color': '#23403c', 'line-width': zoomInterp(4, 1, 7, 2), 'line-opacity': fade(0.9) } } },
+    { before: BEFORE, spec: { id: 'mm-division-on', type: 'line', source: 'aq-mm-divisions', ...common, filter: ex('==', getProp('division'), ''), layout: { 'line-join': 'round' }, paint: { 'line-color': '#b8402a', 'line-width': 3.5, 'line-opacity': fade(1) } } },
+    { spec: { id: 'mm-names', type: 'symbol', source: 'aq-mm-names', ...common, layout: { 'icon-image': getProp('icon'), 'icon-padding': 1, 'icon-size': zoomInterp(4, 0.86, 6, 1.15) }, paint: { 'icon-opacity': fade(1) } } },
+  ];
+}
 export const FIELD_FILL_OPACITY = { map: 0.92, satellite: 0.74 } as const;
 const byStatus = (risk: string, watch: string, ok: string) => ex('match', getProp('status'), 'risk', risk, 'watch', watch, ok);
 const STATUS_FILL = byStatus(STATUS_COLOR.risk, STATUS_COLOR.watch, STATUS_COLOR.ok);
@@ -117,10 +138,10 @@ function pinLayers(): LayerEntry[] {
     ex('format', getProp('id'), { 'text-font': ex('literal', ['Noto Sans Bold']) }, '  ', {}, getProp('name'), { 'text-font': ex('literal', ['Noto Sans Regular']), 'text-color': MAP_COLOR.inkSoft }),
   );
   return [
-    { spec: { id: 'regions', type: 'circle', source: 'aq-regions', maxzoom: OVERVIEW_ZOOM, paint: { 'circle-radius': zoomInterp(1, ex('+', 4, ex('*', 0.7, ex('sqrt', getProp('n')))), 4, ex('+', 14, ex('*', 2.6, ex('sqrt', getProp('n'))))), 'circle-color': MAP_COLOR.white, 'circle-stroke-color': MAP_COLOR.leaf, 'circle-stroke-width': 3, 'circle-opacity': 0.96 } } },
-    { spec: { id: 'regions-n', type: 'symbol', source: 'aq-regions', minzoom: 2.8, maxzoom: OVERVIEW_ZOOM, layout: { 'text-field': ex('concat', ex('to-string', getProp('n')), '\n', getProp('country')), 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-line-height': 1.15, 'text-allow-overlap': true }, paint: { 'text-color': MAP_COLOR.ink } } },
-    { spec: { id: 'clusters', type: 'circle', source: 'aq-farms', filter: isCluster, paint: { 'circle-radius': ex('step', getProp('point_count'), 15, 6, 18, 15, 22), 'circle-color': MAP_COLOR.white, 'circle-stroke-color': MAP_COLOR.leaf, 'circle-stroke-width': 3 } } },
-    { spec: { id: 'clusters-n', type: 'symbol', source: 'aq-farms', filter: isCluster, layout: { 'text-field': getProp('point_count_abbreviated'), 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-allow-overlap': true }, paint: { 'text-color': MAP_COLOR.ink } } },
+    ...countryLayers(),
+    ...farmlandLayers(),
+    { spec: { id: 'clusters', type: 'circle', source: 'aq-farms', minzoom: OVERVIEW_ZOOM, filter: isCluster, paint: { 'circle-radius': ex('step', getProp('point_count'), 15, 6, 18, 15, 22), 'circle-color': MAP_COLOR.white, 'circle-stroke-color': MAP_COLOR.leaf, 'circle-stroke-width': 3 } } },
+    { spec: { id: 'clusters-n', type: 'symbol', source: 'aq-farms', minzoom: OVERVIEW_ZOOM, filter: isCluster, layout: { 'text-field': getProp('point_count_abbreviated'), 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-allow-overlap': true }, paint: { 'text-color': MAP_COLOR.ink } } },
     { spec: { id: 'farm-halo', type: 'circle', source: 'aq-farms', minzoom: OVERVIEW_ZOOM, filter: single, paint: { 'circle-radius': zoomInterp(OVERVIEW_ZOOM, 9, 9, 15, 12, 24, 14, 40), 'circle-color': STATUS_FILL, 'circle-opacity': zoomInterp(OVERVIEW_ZOOM, 0.3, 12, 0.24, 14.5, 0), 'circle-blur': 0.5, 'circle-stroke-color': STATUS_FILL, 'circle-stroke-width': 2, 'circle-stroke-opacity': zoomInterp(OVERVIEW_ZOOM, 0.95, 13, 0.85, 14.5, 0) } } },
     { spec: { id: 'farm-pins', type: 'symbol', source: 'aq-farms', filter: single, layout: { 'icon-image': getProp('icon'), 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-size': zoomInterp(8, 0.8, 13, 1) } } },
     { spec: { id: 'farm-status', type: 'circle', source: 'aq-farms', filter: ex('all', single, ex('!=', getProp('status'), 'ok')), paint: { 'circle-radius': 4.5, 'circle-color': ex('match', getProp('status'), 'risk', STATUS_COLOR.risk, STATUS_COLOR.watch), 'circle-stroke-color': MAP_COLOR.white, 'circle-stroke-width': 2, 'circle-translate': [11, -40], 'circle-translate-anchor': 'viewport' } } },
@@ -145,7 +166,7 @@ function ownLayers(): LayerEntry[] {
     { spec: relief('own-water', 'aq-own', OWN_WATER_FILTER, MAP_COLOR.canalMain, ownWaterHeight, 8, RELIEF_HEIGHT_M.own, 0.7) },
     { spec: { id: 'own-line', type: 'line', source: 'aq-own', filter: ex('==', ['geometry-type'], 'Polygon'), layout: round, paint: { 'line-color': MAP_COLOR.ownLine, 'line-width': zoomInterp(8, 1.5, 16, 4) } } },
     { spec: { id: 'own-point', type: 'circle', source: 'aq-own', filter: ex('==', ['geometry-type'], 'Point'), paint: { 'circle-radius': 9, 'circle-color': color, 'circle-stroke-color': MAP_COLOR.ownLine, 'circle-stroke-width': 3 } } },
-    { spec: { id: 'own-label', type: 'symbol', source: 'aq-own', layout: { 'icon-image': 'aq-pill', 'icon-text-fit': 'both', 'icon-text-fit-padding': [3, 9, 3, 9], 'text-field': OWN_LABEL, 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-justify': 'center', 'text-allow-overlap': true, 'symbol-placement': 'point', 'text-anchor': 'bottom', 'text-offset': [0, -2.2] }, paint: { 'text-color': MAP_COLOR.ink } } },
+    { spec: { id: 'own-label', type: 'symbol', source: 'aq-own', minzoom: OVERVIEW_ZOOM, layout: { 'icon-image': 'aq-pill', 'icon-text-fit': 'both', 'icon-text-fit-padding': [3, 9, 3, 9], 'text-field': OWN_LABEL, 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-justify': 'center', 'text-allow-overlap': true, 'symbol-placement': 'point', 'text-anchor': 'bottom', 'text-offset': [0, -2.2] }, paint: { 'text-color': MAP_COLOR.ink } } },
   ];
 }
 

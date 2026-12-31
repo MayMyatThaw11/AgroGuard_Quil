@@ -1,7 +1,9 @@
 import type { GeoJSONSource } from 'maplibre-gl';
+import { getLang } from '../../i18n.ts';
 import { OVERVIEW_ZOOM } from '../dataLayersTheme.ts';
 import { weatherOf } from '../farmMapWeather.ts';
 import type { ChunkData, CropId, Farm, FarmStatus } from '../farmMapTypes.ts';
+import { SCENE_AT, sceneId } from '../overviewMap.ts';
 import type { ChunkCounts, EngineContext, Filters, InViewCounts } from './engineTypes.ts';
 
 type GeoData = Parameters<GeoJSONSource['setData']>[0];
@@ -109,11 +111,11 @@ export function dataDirty(ctx: EngineContext) {
 export function setRegions(ctx: EngineContext) {
   const { filters } = ctx.state;
   const features = ctx.data.countries
-    .map((c) => ({
-      type: 'Feature',
-      properties: { country: c.country, n: ctx.data.farms.filter((f) => f.country === c.country && passes(filters, f.crop, f.status, f.organic)).length },
-      geometry: { type: 'Point', coordinates: [c.lon, c.lat] },
-    }))
+    .map(({ country }) => {
+      const n = ctx.data.farms.filter((f) => f.country === country && passes(filters, f.crop, f.status, f.organic)).length;
+      const [lon, lat] = SCENE_AT[country];
+      return { type: 'Feature', properties: { country, n, lat, icon: sceneId(country, n, getLang()) }, geometry: { type: 'Point', coordinates: [lon, lat] } };
+    })
     .filter((f) => f.properties.n);
   setSource(ctx, 'aq-regions', features);
 }

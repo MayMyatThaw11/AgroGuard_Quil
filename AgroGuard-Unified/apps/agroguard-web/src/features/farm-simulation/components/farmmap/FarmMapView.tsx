@@ -34,6 +34,7 @@ import { MapControls } from './MapControls.tsx';
 import { Minimap } from './Minimap.tsx';
 import './HarvestWatch.css';
 import { OfflineBanner } from './OfflineBanner.tsx';
+import { DivisionDetail, FarmlandLegend, useTowns } from './MyanmarFarmland.tsx';
 import { FarmsRollup, OverviewPanel } from './OverviewPanel.tsx';
 import { OwnFarmDetail } from './OwnFarmDetail.tsx';
 import { TraceDetail } from './TraceDetail.tsx';
@@ -127,6 +128,11 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
   const [terrain, setTerrain] = useState(false);
   const [cinematic, setCinematic] = useState(true);
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [division, setDivision] = useState<string | null>(null);
+  const openDivision = useCallback((id: string | null) => {
+    setDivision(id);
+    if (id) setPanels((p) => ({ left: p.left && window.matchMedia('(min-width: 1024px)').matches, right: true }));
+  }, []);
   const [panels, setPanels] = useState<PanelState>(() => ({ left: !isPhone(), right: false }));
   useEffect(() => {
     const media = window.matchMedia('(max-width: 639px)');
@@ -154,6 +160,9 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
   const [balanceProduce, setBalanceProduce] = useState<Produce>('tomato');
   const { engine, boot, bootFail, stats, hover } = useFarmMapEngine(mapRef, fogRef, {
     onBalance: (town) => setRingTown(town),
+    onDivision: (id) => {
+      if (!tracing) openDivision(id);
+    },
     onSelect: (target) => {
       setRingTown(null);
       pickRef.current(target, true);
@@ -171,6 +180,9 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
       });
     },
   });
+  useEffect(() => {
+    engine?.showDivision(division);
+  }, [engine, division]);
   const theme = useDocumentTheme();
   useEffect(() => {
     engine?.setTheme(theme === 'dark');
@@ -309,6 +321,7 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
     (target: PickTarget | null, fromMap = false) => {
       setSpot(null);
       setMarketFarm(null);
+      setDivision(null);
       if (target && target.kind !== 'farm' && target.kind !== 'own') {
         setPanels(p => ({ left: p.left && !isPhone(), right: true }));
       }
@@ -359,6 +372,7 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
 
   const hasPicked = useCallback(() => selectionRef.current !== null, []);
   const booted = useFarmMapSync({ engine, boot, layers, view, filters, terrain, cinematic, focus, notify: push, picked: hasPicked });
+  const towns = useTowns(booted ? engine : null);
 
   useEffect(() => {
     const saved = restore.current;
@@ -562,6 +576,7 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
       </>
     );
     if (ringTown && marketOn && !selection) return <RingDetail town={ringTown} produce={balanceProduce} onProduce={setBalanceProduce} onClose={closeRingTown} />;
+    if (division && !selection) return <DivisionDetail id={division} towns={towns} onChange={openDivision} />;
     if (buyerView) return <BuyerMapShell place={buyerPlace} onDirections={planner.openTo} />;
     if (buyerShown) return (
       <DetailSection className="is-head">
@@ -609,6 +624,9 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
       </>
     );
   }, [
+    division,
+    openDivision,
+    towns,
     panels.right,
     tracing,
     trace.corners,
@@ -785,6 +803,7 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
           <AqReopen side="right" label={t('farmMap.view.showDetails')} onClick={() => togglePanels('right')} />
         )}
       </div>
+      {engine && booted && !farmView && view === 'map' ? <FarmlandLegend engine={engine} towns={towns} zoom={stats.zoom} rightOffset={panels.right ? rightWidth + 22 : 56} value={division ?? ''} onChange={openDivision} /> : null}
       {engine ? (
         <MapControls
           engine={engine}

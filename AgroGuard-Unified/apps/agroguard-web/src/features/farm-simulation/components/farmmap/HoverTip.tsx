@@ -1,7 +1,8 @@
 import React from 'react';
 import { getFarmMap } from '../../lib/farmmap/farmMapData.ts';
 import { cropLabel, machineStateLabel, stageLabel, statusLabel } from '../../lib/farmmap/farmMapText.ts';
-import { activeLocale, tr, useT } from '../../lib/i18n.ts';
+import { activeLocale, getLang, tr, useT } from '../../lib/i18n.ts';
+import { DIVISIONS } from '../../lib/farmmap/mmFarmland.ts';
 import type { Poi } from '../../lib/farmmap/farmMapTypes.ts';
 import { agoLabel } from '../../lib/farmmap/farmMapWeather.ts';
 import type { HoverInfo } from '../../lib/farmmap/engine/engineTypes.ts';
@@ -43,6 +44,11 @@ function describe(info: HoverInfo): Copy {
       return { title: tr('farmMap.tip.field', { id: info.id.split('-').pop() ?? '', farm: info.farm }), sub: `${info.stage ? stageLabel(info.stage) : cropLabel(info.crop)} · ${info.area} ha`, extra: tr('farmMap.tip.openFarm') };
     case 'cluster':
       return { title: tr('farmMap.tip.farms', { n: info.n }), sub: tr('farmMap.tip.zoomIn'), extra: null };
+    case 'township': {
+      const my = getLang() === 'my';
+      const division = DIVISIONS.find((d) => d.id === info.division);
+      return { title: (my && info.my) || info.name, sub: my ? `စိုက်ပျိုးမြေ ${info.share}%` : `${info.share}% cropland`, extra: (my ? division?.my : division?.name) ?? null };
+    }
     case 'region':
       return { title: info.country, sub: tr('farmMap.tip.flyIn', { n: info.n }), extra: null };
     case 'chunk': {

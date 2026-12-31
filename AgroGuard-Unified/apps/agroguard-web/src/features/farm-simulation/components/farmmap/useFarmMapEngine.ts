@@ -18,6 +18,7 @@ interface Handlers {
   onSelect: (target: PickTarget | null) => void;
   onChunkError: (key: string) => void;
   onBalance?: (town: string) => void;
+  onDivision?: (division: string) => void;
 }
 
 export function useFarmMapEngine(
@@ -54,6 +55,7 @@ export function useFarmMapEngine(
         onChunkError: (key) => latest.current.onChunkError(key),
         onSelect: (target) => latest.current.onSelect(target),
         onBalance: (town) => latest.current.onBalance?.(town),
+        onDivision: (division) => latest.current.onDivision?.(division),
       });
       setEngine(instance);
     } catch {

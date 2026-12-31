@@ -68,13 +68,13 @@ export function setLang(lang: Lang): void {
   listeners.forEach((listener) => listener());
 }
 
-function subscribe(listener: () => void): () => void {
+export function onLangChange(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
 export function useLang(): Lang {
-  return useSyncExternalStore(subscribe, getLang, () => 'en');
+  return useSyncExternalStore(onLangChange, getLang, () => 'en');
 }
 
 export function useT(): Translate {

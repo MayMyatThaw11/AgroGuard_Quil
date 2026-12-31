@@ -2,8 +2,10 @@ import { Map as MapLibreMap, AttributionControl, setWorkerUrl } from 'maplibre-g
 import type { GeoJSONSource } from 'maplibre-gl';
 import type { FeatureCollection } from 'geojson';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import { onLangChange } from '../../i18n.ts';
 import { basemapStyle } from '../basemapTheme.ts';
 import { basemapImage } from '../basemapImagesTheme.ts';
+import { overviewImage } from '../overviewIcons.ts';
 import { MIN_MAP_ZOOM, clampCenter } from '../aseanLimits.ts';
 import { OVERVIEW_ZOOM, OWN_FILL_COLOR, OWN_WATER_FILTER, PLAIN_SOURCES, buildDataLayers } from '../dataLayersTheme.ts';
 import { DEFAULT_LAYERS } from '../farmMapLayerKeys.ts';
@@ -12,6 +14,7 @@ import { registerMapIcons } from '../iconTheme.ts';
 import { establishing, fly, focusFarm, isPhone, select, setTerrain, viewPadding } from './camera.ts';
 import { retry, retryAll, stream } from './chunkStream.ts';
 import { dataDirty, emitStats, farmsInView, setRegions } from './dataAssembly.ts';
+import { addDivisions, setDivisionNames, shadeTowns, showDivision } from './farmland.ts';
 import { drawFog } from './fogOverlay.ts';
 import { bindEvents } from './interaction.ts';
 import { animateRouteFlow, clearRoute, planRoute, startGuide, stepGuide, stopGuide } from './routing.ts';
@@ -55,9 +58,15 @@ export function createFarmMapEngine(container: HTMLElement, fog: HTMLCanvasEleme
     map, fog, fctx, dpr: Math.min(2, window.devicePixelRatio || 1), cb: callbacks, data: getFarmMap(), chunks: new Map(), state: initialState(),
   };
   map.addControl(new AttributionControl({ compact: true, customAttribution: 'Example farm data · Farm Simulation prototype' }), 'bottom-right');
-  map.setMissingStyleImageResolver((id) => {
-    const image = basemapImage(id);
+  map.setMissingStyleImageResolver(async (id) => {
+    const image = basemapImage(id) ?? (await overviewImage(id));
+    if (stopped) return;
     if (image && !map.hasImage(id)) map.addImage(id, image.data, { pixelRatio: image.pixelRatio });
+  });
+  const offLang = onLangChange(() => {
+    if (!ctx.state.ready) return;
+    setRegions(ctx);
+    setDivisionNames(ctx);
   });
   const bootTimer = setTimeout(() => callbacks.onBootFail(), BOOT_TIMEOUT_MS);
   let unbind: (() => void) | null = null;
@@ -115,6 +124,10 @@ export function createFarmMapEngine(container: HTMLElement, fog: HTMLCanvasEleme
     await registerMapIcons(map);
     if (stopped) return;
     addDataLayers(ctx);
+    // MapLibre does not ask the resolver for background patterns.
+    const sea = await overviewImage('ov-acheik');
+    if (stopped) return;
+    if (sea && !map.hasImage('ov-acheik')) map.addImage('ov-acheik', sea.data, { pixelRatio: sea.pixelRatio });
     paintOwn();
     paintSeason();
     unbind = bindEvents(ctx, () => stream(ctx));
@@ -123,6 +136,7 @@ export function createFarmMapEngine(container: HTMLElement, fog: HTMLCanvasEleme
     setTheme(ctx, ctx.state.dark);
     setView(ctx, ctx.state.view);
     setRegions(ctx);
+    addDivisions(ctx);
     callbacks.onBoot('ready');
     ctx.state.frame = requestAnimationFrame(loop);
     emitStats(ctx, true);
@@ -169,7 +183,9 @@ export function createFarmMapEngine(container: HTMLElement, fog: HTMLCanvasEleme
     select: (farmId) => select(ctx, farmId),
     focusFarm: (farm) => focusFarm(ctx, farm),
     fly: (target, flat) => fly(ctx, target, flat),
-    establishing: () => establishing(ctx),
+    establishing: (area) => establishing(ctx, area),
+    shadeTowns: () => shadeTowns(ctx, () => stopped),
+    showDivision: (id) => showDivision(ctx, id),
     route: (from, to) => planRoute(ctx, from, to),
     clearRoute: () => clearRoute(ctx),
     startGuide: (speed, onProgress) => startGuide(ctx, speed, onProgress),
@@ -183,6 +199,7 @@ export function createFarmMapEngine(container: HTMLElement, fog: HTMLCanvasEleme
       cancelAnimationFrame(ctx.state.frame);
       window.removeEventListener('resize', onResize);
       unbind?.();
+      offLang();
       map.remove();
     },
   };

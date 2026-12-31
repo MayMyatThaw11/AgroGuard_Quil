@@ -1,3 +1,4 @@
+import type { TownProps } from '../mmFarmland.ts';
 import type { FeatureCollection } from 'geojson';
 import type { SeasonView } from '../seasonPlayback.ts';
 import type { LngLat, Map as MapLibreMap } from 'maplibre-gl';
@@ -53,6 +54,7 @@ export type HoverTarget =
   | { kind: 'farm'; id: string }
   | { kind: 'cluster'; n: number }
   | { kind: 'region'; country: string; n: number }
+  | { kind: 'township'; name: string; my: string; division: string; share: number }
   | { kind: 'field'; id: string; farm: string; stage: string | null; area: number; crop: CropId }
   | { kind: 'chunk'; st: ChunkStatus; key: string }
   | { kind: 'poi'; id: string }
@@ -79,6 +81,7 @@ export interface EngineCallbacks {
   onChunkError: (key: string) => void;
   onSelect: (target: PickTarget | null) => void;
   onBalance?: (town: string) => void;
+  onDivision?: (division: string) => void;
 }
 
 export interface RouteStop {
@@ -186,7 +189,9 @@ export interface FarmMapEngine {
   select: (farmId: string | null) => void;
   focusFarm: (farm: Farm) => void;
   fly: (target: FlyTarget, flat?: boolean) => void;
-  establishing: () => void;
+  establishing: (area?: 'asean') => void;
+  showDivision: (id: string | null) => void;
+  shadeTowns: () => Promise<TownProps[]>;
   route: (from: RouteStop, to: RouteStop) => Promise<RouteResult>;
   clearRoute: () => void;
   startGuide: (speedKmh: number, onProgress: (progress: GuideProgress) => void) => void;

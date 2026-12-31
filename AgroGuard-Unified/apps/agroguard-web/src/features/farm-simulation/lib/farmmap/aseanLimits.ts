@@ -21,7 +21,7 @@ export const ASEAN_BOXES: Record<Country, Box> = {
   'Timor-Leste': { w: 124.0, s: -9.6, e: 127.4, n: -8.1 },
 };
 
-export const VIEW_LIMIT: Box = { w: 94, s: -10, e: 134, n: 23 };
+export const VIEW_LIMIT: Box = { w: 94, s: -10, e: 134, n: 26 };
 export const MIN_MAP_ZOOM = 3;
 
 export function inAsean(point: { lat: number; lon: number }): boolean {

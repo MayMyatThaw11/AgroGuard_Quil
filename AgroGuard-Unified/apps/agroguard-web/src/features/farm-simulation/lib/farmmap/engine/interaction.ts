@@ -2,7 +2,7 @@ import type { GeoJSONSource, MapGeoJSONFeature, MapMouseEvent } from 'maplibre-g
 import { HOVER_LAYERS, OVERVIEW_ZOOM } from '../dataLayersTheme.ts';
 import type { CropId } from '../farmMapTypes.ts';
 import { retry } from './chunkStream.ts';
-import { fly } from './camera.ts';
+import { establishing, fly } from './camera.ts';
 import type { ChunkStatus, EngineContext, HoverTarget } from './engineTypes.ts';
 import { emitStats } from './dataAssembly.ts';
 
@@ -18,7 +18,10 @@ function liveLayers(ctx: EngineContext): string[] {
 }
 
 function pick(ctx: EngineContext, event: MapMouseEvent): MapGeoJSONFeature | undefined {
-  return ctx.map.queryRenderedFeatures(event.point, { layers: liveLayers(ctx) })[0];
+  const hits = ctx.map.queryRenderedFeatures(event.point, { layers: liveLayers(ctx) });
+  // A failed map square must stay clickable to retry.
+  const broken = BLOCKED.slice(0, 2).includes(cellAt(ctx, event)?.record.st ?? 'loaded');
+  return hits.find((f) => !(broken && f.layer.id.startsWith('mm-')));
 }
 
 function cellAt(ctx: EngineContext, event: MapMouseEvent) {
@@ -41,7 +44,8 @@ function targetOf(layer: string, p: Props): HoverTarget {
   if (layer === 'own-fill' || layer === 'own-point') return { kind: 'own', farm: text(p, 'farm'), parcel: text(p, 'parcel'), name: text(p, 'name'), label: text(p, 'kind'), status: text(p, 'status') };
   if (layer === 'farm-pins') return { kind: 'farm', id: text(p, 'id') };
   if (layer === 'clusters') return { kind: 'cluster', n: num(p, 'point_count') };
-  if (layer === 'regions') return { kind: 'region', country: text(p, 'country'), n: num(p, 'n') };
+  if (layer === 'mm-towns') return { kind: 'township', name: text(p, 'name'), my: text(p, 'my'), division: text(p, 'division'), share: num(p, 'share') };
+  if (layer.startsWith('regions')) return { kind: 'region', country: text(p, 'country'), n: num(p, 'n') };
   if (layer === 'paddies' || layer === 'crops') {
     const stage = p.stage;
     return { kind: 'field', id: text(p, 'id'), farm: text(p, 'farm'), stage: typeof stage === 'string' ? stage : null, area: num(p, 'area'), crop: text(p, 'crop') as CropId };
@@ -66,7 +70,7 @@ function onHover(ctx: EngineContext, event: MapMouseEvent) {
     return;
   }
   const layer = feature.layer.id;
-  if (layer === 'balance-ring') {
+  if (layer === 'balance-ring' || layer === 'mm-names') {
     setHoverState(ctx, null);
     cb.onHover(null);
     return;
@@ -93,6 +97,11 @@ function onClick(ctx: EngineContext, event: MapMouseEvent) {
     cb.onBalance?.(text(p, 'town'));
     return;
   }
+  if (layer === 'mm-towns' || layer === 'mm-names') {
+    cb.onSelect(null);
+    cb.onDivision?.(text(p, 'division'));
+    return;
+  }
   if (layer === 'clusters') {
     const source = map.getSource('aq-farms') as GeoJSONSource;
     const geometry = feature.geometry;
@@ -101,9 +110,10 @@ function onClick(ctx: EngineContext, event: MapMouseEvent) {
     source.getClusterExpansionZoom(num(p, 'cluster_id')).then((zoom) => map.easeTo({ center, zoom: zoom + 0.6, duration: 900 }));
     return;
   }
-  if (layer === 'regions') {
+  if (layer.startsWith('regions')) {
     const country = ctx.data.countries.find((c) => c.country === text(p, 'country'));
-    if (country) fly(ctx, { center: [country.lon, country.lat], zoom: 6.4 });
+    if (country?.country === 'Myanmar') establishing(ctx);
+    else if (country) fly(ctx, { center: [country.lon, country.lat], zoom: 6.4 });
     return;
   }
   if (layer === 'mill-fill' || layer === 'mill-point') cb.onSelect({ kind: 'mill', id: text(p, 'id') });

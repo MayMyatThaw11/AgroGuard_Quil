@@ -231,3 +231,20 @@ Built and pushed on `farm-simulation` (spec `docs/superpowers/specs/2026-10-23-s
 5. TO VERIFY: ORYZA IR72 rates for local varieties; Kiniry RUE for tropical rice; SOC-to-OM 1.724; WOFOST CRAIRC, K0, CO2; 35 C heat line; blast thresholds; PID gains on a real pump; Cousens I and A (no defaults).
 6. Blender MCP tools are loaded now (reload done): optional interactive polish of the models; the headless script remains the source.
 7. A drain actuator for the PID regime; a photo/aerial boundary segmentation model (needs approval of model, weights, dependency).
+
+## Opening map: ASEAN picture and Myanmar farmland
+
+The farm map opens on Myanmar. The 15 states, regions and union territory are outlined and all 330 townships are shaded by the share of their land that is cropland. Choosing a region opens its main crops and its five townships with the most cropland. The ASEAN button shows the 11 countries as pictures with their example farm counts. Both views draw without internet. They fade into the street map between zoom 4.7 and 8.
+
+| Shown | Source | Licence or terms | Limits |
+|---|---|---|---|
+| Cropland per township | ESA WorldCover 2021 v200, sampled about every 320 m | CC BY 4.0 | Estimated from satellite. Does not say which crop grows |
+| Main crops per region | CSO via MMSIS, table 3.03, 2023-24, sown acres | Confirm rights before commercial use | Tea, coffee, rubber, Virginia tobacco and one cotton type are left out because at least one season failed validation |
+| Township and region borders | geoBoundaries 2019 | CC BY 4.0 | Simplified. A guide only |
+| Country shapes | Natural Earth 1:50m | Public domain | Simplified. A guide only |
+| Burmese township names | Wikidata and `myanmarLocations.ts` | CC0 | Narphan has no Burmese name yet. A Burmese reader still has to check the list |
+
+- 2023-24 is used instead of 2024-25 because the early sesame rows of 2024-25 failed validation. Without them groundnut would wrongly lead in Magway.
+- `township_agricultural_data.csv` is randomly generated and is not used here. MIMU township borders need written permission for online use and are not used either.
+- Rebuild the Myanmar files with [build_mm_townships.py](../apps/agroguard-web/scripts/build_mm_townships.py). Its header lists the inputs.
+- Checks: `overview_map.test.ts`, `myanmar_farmland.test.ts` and `myanmarFarmland.smoke.mjs`.
