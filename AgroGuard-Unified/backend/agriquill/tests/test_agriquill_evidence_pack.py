@@ -1,5 +1,9 @@
+import csv
 import hashlib
+import html
+import io
 import json
+import re
 from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
@@ -183,3 +187,83 @@ def test_example_history_is_labelled_and_never_a_verified_shipment(monkeypatch):
     }
     assert "EXAMPLE DATA" in evidence_pack.to_csv(pack).splitlines()[1]
     assert "EXAMPLE DATA" in evidence_pack.to_html(pack)
+
+
+SECTIONS = ("inputs", "certificates", "fumigations", "lots", "harvests", "gate_history")
+
+
+def test_csv_and_html_carry_the_same_rows_as_the_pack_on_screen():
+    lots.void("farm_e", "L1", "typed twice", "Ann")
+    pack = evidence_pack.build("farm_e", "p1", date(2026, 6, 1), date(2026, 12, 31))
+    table = [tuple(r) for r in csv.reader(io.StringIO(evidence_pack.to_csv(pack)))][2:]
+    page = evidence_pack.to_html(pack)
+    cells = [
+        tuple(html.unescape(c) for c in re.findall(r"<td>(.*?)</td>", row, re.S))
+        for row in re.findall(r"<tr>(<td>.*?)</tr>", page, re.S)
+    ]
+    assert table == cells
+    for name in SECTIONS:
+        seen = {section for section, _, _ in table if section.startswith(f"{name}[")}
+        assert len(seen) == len(pack[name]) == pack["coverage"]["sections"][name]["rows"]
+    assert ("lots[0]", "void_reason", "typed twice") in table
+
+
+def test_a_typed_formula_never_runs_when_the_csv_is_opened():
+    row = {
+        "farm_id": "farm_e",
+        "field": "p1",
+        "applied_at": "2026-07-05T08:00:00+06:30",
+        "product": '=HYPERLINK("http://x","y")',
+        "kind": "spray",
+    }
+    _INPUTS.put("input", "farm_e|p1|x", row, "test", "sha256:y", None)
+    text = evidence_pack.to_csv(evidence_pack.build("farm_e", "p1"))
+    values = [r[2] for r in csv.reader(io.StringIO(text))]
+    assert any("HYPERLINK" in v for v in values)
+    assert not [v for v in values if v.startswith(("=", "+", "-", "@"))]
+
+
+def during(monkeypatch, act):
+    real = evidence_pack.harvests.farm_harvests
+
+    def read(*args, **kwargs):
+        act()
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(evidence_pack.harvests, "farm_harvests", read)
+
+
+def heavier(mass):
+    lots.correct("farm_e", "L1", {"mass_kg": mass}, lambda lot: lot, "scale was off", "Ann")
+
+
+def test_a_correction_during_the_export_gives_one_complete_revision(monkeypatch):
+    left = [2500.0]
+    during(monkeypatch, lambda: left and heavier(left.pop()))
+    pack = evidence_pack.build("farm_e", "p1")
+    assert pack["coverage"]["complete"] is True
+    assert [x["mass_kg"] for x in pack["lots"]] == [2500.0]
+    for text in (evidence_pack.to_csv(pack), evidence_pack.to_html(pack)):
+        assert "2500.0" in text and "scale was off" in text and "INCOMPLETE" not in text
+
+
+def test_records_that_keep_changing_make_every_format_say_incomplete(monkeypatch):
+    masses = iter(range(100, 200))
+    during(monkeypatch, lambda: heavier(float(next(masses))))
+    pack = evidence_pack.build("farm_e", "p1")
+    assert pack["coverage"]["complete"] is False
+    assert pack["coverage"]["label"].startswith("INCOMPLETE: records changed")
+    assert "INCOMPLETE" in evidence_pack.to_csv(pack).splitlines()[1]
+    assert "INCOMPLETE" in evidence_pack.to_html(pack)
+    receipt = pack.pop("receipt")
+    body = json.dumps(pack, sort_keys=True, default=str).encode("utf-8")
+    assert receipt["pack_sha256"] == "sha256:" + hashlib.sha256(body).hexdigest()
+
+
+def test_changes_on_another_farm_do_not_disturb_an_export(monkeypatch):
+    live.register("farm_f", CONTRACT.replace("farm_e", "farm_f"), "Ann")
+    lot = {"parcels": ["p1"], "harvested_on": "2026-10-10", "mass_kg": 1.0, "certifier": None}
+    names = iter(range(100))
+    during(monkeypatch, lambda: lots.record("farm_f", {**lot, "id": f"X{next(names)}"}, "Ann"))
+    assert evidence_pack.build("farm_e", "p1")["coverage"]["complete"] is True
+    assert next(names) == 1

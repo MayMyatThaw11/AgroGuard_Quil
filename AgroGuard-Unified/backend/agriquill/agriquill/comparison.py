@@ -72,6 +72,40 @@ class Worksheet(Inputs):
         return self
 
 
+def assumptions(sheet: Worksheet, basis: dict) -> list[dict]:
+    animal = sheet.enterprise
+    per = "MMK/bird" if animal.kind == "poultry" else "MMK/kg"
+    rows = [
+        ("usable_ha", sheet.usable_ha, "ha"),
+        ("rice_cycles", sheet.rice_cycles, "cycles"),
+        ("paddy_price", sheet.paddy_price_mmk_kg, "MMK/kg"),
+        *((name, value, "MMK") for name, value in sheet.costs_mmk.model_dump().items()),
+        ("exclusive_ha", animal.exclusive_ha, "ha"),
+        ("cycles", animal.cycles, "cycles"),
+        ("stocked_per_cycle", animal.stocked_per_cycle, "animals"),
+        ("survival_pct", animal.survival_pct, "%"),
+        ("enterprise_price", animal.price_mmk_per_unit, per),
+        ("stock", animal.stock_mmk, "MMK"),
+        ("feed", animal.feed_mmk, "MMK"),
+        ("extra", animal.extra_mmk, "MMK"),
+    ]
+    if animal.kind != "poultry":
+        rows.append(("harvest_kg", animal.harvest_kg, "kg"))
+        rows.append(("salinity_ppt", animal.salinity_ppt, "ppt"))
+    return [{"key": "yield", **basis, "uncertainty": None}] + [
+        {
+            "key": key,
+            "value": value,
+            "unit": unit,
+            "source": "not_entered" if value is None else "entered",
+            "period": f"{sheet.start}/{sheet.end}",
+            "estimated": True,
+            "uncertainty": None,
+        }
+        for key, value, unit in rows
+    ]
+
+
 def calculate(sheet: Worksheet, yield_t_ha: float):
     enterprise = sheet.enterprise
     unit = "bird" if enterprise.kind == "poultry" else "kg"

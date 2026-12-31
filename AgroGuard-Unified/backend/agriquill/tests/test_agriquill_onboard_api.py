@@ -347,3 +347,98 @@ def test_onboarding_again_never_drops_a_field_or_herd_added_later():
     assert "East-1" in again.json()["detail"]
     assert "ducks-1" in again.json()["detail"]
     assert live.load(FARM)[0] == kept
+
+
+PUMP = {"id": "P-01", "kind": "pump", "label": "Pump 1", "serves": ["North-field"]}
+GATE = {"id": "G-01", "kind": "gate", "label": "Gate 1", "serves": ["South-plot"]}
+
+
+def devices() -> list[str]:
+    return [a["id"] for a in live.load(FARM)[1]["contract"]["assets"]]
+
+
+def test_a_repeated_device_row_stores_nothing_and_the_corrected_retry_stores_it_once():
+    refused = onboard_farm(body(assets=[PUMP, GATE, PUMP]))
+    assert refused.status_code == 422
+    assert "two assets are both named P-01" in refused.json()["detail"]
+    assert live.load(FARM) is None
+    for _ in range(3):
+        assert onboard_farm(body(assets=[PUMP, GATE])).status_code == 200
+        assert sorted(devices()) == ["G-01", "P-01"]
+
+
+def test_onboarding_again_never_drops_a_device_or_a_rule_set_by_hand():
+    assert onboard_farm(body(assets=[PUMP, GATE])).status_code == 200
+    kept = live.load(FARM)[0]
+    fewer = onboard_farm(body(assets=[PUMP]))
+    assert fewer.status_code == 422 and "G-01" in fewer.json()["detail"]
+    assert live.load(FARM)[0] == kept
+
+    edited = kept.replace("percolation: 3 mm/day", "percolation: 6 mm/day")
+    assert edited != kept
+    live.register(FARM, edited, "Ann")
+    again = onboard_farm(body(assets=[PUMP, GATE]))
+    assert again.status_code == 422 and "rules" in again.json()["detail"]
+    assert live.load(FARM)[0] == edited
+
+
+def boundaries(headers: dict[str, str] = ANN) -> dict[str, Any]:
+    response = client.get(f"{BASE}/contracts/{FARM}", headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()["boundaries"]
+
+
+def review(sha: str, headers: dict[str, str] = ANN, parcel: str = "North-field", by: str = "Ann"):
+    return client.post(
+        f"{BASE}/farms/{FARM}/parcels/{parcel}/boundary-review",
+        json={"boundary_sha256": sha, "reviewed_by": by},
+        headers=headers,
+    )
+
+
+def test_every_area_names_its_source_and_whether_the_outline_was_reviewed():
+    assert onboard_farm(body()).status_code == 200
+    before = boundaries()
+    assert before["North-field"]["area_source"] == "stated"
+    assert before["North-field"]["state"] == "not_reviewed"
+    assert before["North-field"]["reviewed_by"] is None
+    assert before["South-plot"] == {
+        "area_source": None,
+        "state": "no_boundary",
+        "boundary_sha256": None,
+        "origin": None,
+        "reviewed_by": None,
+        "reviewed_at": None,
+    }
+
+    sha = before["North-field"]["boundary_sha256"]
+    assert review(sha, CREW, by="Cid").status_code == 403
+    assert review("sha256:other").status_code == 409
+    assert review(sha, parcel="South-plot").status_code == 409
+    assert review(sha, parcel="Nowhere").status_code == 404
+    assert boundaries() == before
+    assert review(sha).status_code == 200
+    after = boundaries()["North-field"]
+    assert (after["state"], after["reviewed_by"]) == ("reviewed", "Ann")
+    assert review(sha).status_code == 200
+    assert boundaries()["North-field"]["reviewed_at"] == after["reviewed_at"]
+
+
+def test_a_review_ends_when_the_outline_changes():
+    assert onboard_farm(body()).status_code == 200
+    assert review(boundaries()["North-field"]["boundary_sha256"]).status_code == 200
+    moved = live.load(FARM)[0].replace("16.729", "16.7295")
+    live.register(FARM, moved, "Ann")
+    now = boundaries()["North-field"]
+    assert now["state"] == "not_reviewed" and now["reviewed_by"] is None
+
+
+def test_an_area_from_a_field_sheet_is_not_shown_as_measured():
+    sheet = FIELDS.replace("rice_fish,,2026-08-05,,,", "rice_fish,,2026-08-05,,2,acre")
+    assert onboard_farm(body(fields_csv=sheet)).status_code == 200
+    unsized = FIELDS.replace("Tillering,2.9,acre", "Tillering,,")
+    assert onboard_farm(body(fields_csv=unsized)).status_code == 200
+    assert boundaries()["North-field"]["area_source"] == "boundary"
+    assert onboard_farm(body(fields_csv=sheet)).status_code == 200
+    plot = boundaries()["South-plot"]
+    assert (plot["area_source"], plot["state"]) == ("stated", "no_boundary")

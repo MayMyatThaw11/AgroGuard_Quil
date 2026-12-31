@@ -24,13 +24,15 @@ def isolated(tmp_path: Path) -> Iterator[None]:
     settings.data_dir, settings.ledger_path = saved
 
 
-def build(root: Path, name: str, my: dict[str, str], **versions: str) -> Path:
+def build(
+    root: Path, name: str, my: dict[str, str], group: str = "closed test group", **versions: str
+) -> Path:
     folder = root / "releases" / name
     (folder / "language").mkdir(parents=True)
     (folder / "language" / "en.json").write_text(json.dumps(EN), "utf-8")
     (folder / "language" / "my.json").write_text(json.dumps(my), "utf-8")
     parts = {part: "1" for part in release.PARTS} | versions
-    release.write_manifest(folder, name, parts, "closed test group")
+    release.write_manifest(folder, name, parts, group)
     return folder
 
 
@@ -152,3 +154,68 @@ def test_a_nested_file_named_like_the_manifest_is_still_checked(tmp_path):
     (folder / "language").mkdir()
     (folder / "language" / "manifest.json").write_text("{}", "utf-8")
     assert "language/manifest.json" in release._files(folder)
+
+
+def test_each_release_records_what_changed_and_who_received_it(tmp_path):
+    build(tmp_path, "r1", MY, "office phones")
+    build(tmp_path, "r2", MY, "Pathein pilot, 12 phones", language="2")
+    build(tmp_path, "r3", MY, "Bago pilot, 8 phones", language="2", rules="7")
+    for name in ("r1", "r2", "r3"):
+        release.activate(tmp_path, name, "it")
+    seen = {
+        e["payload"]["release"]: (e["payload"]["changed"], e["payload"]["test_group"])
+        for e in release.history(tmp_path)
+    }
+    assert seen == {
+        "r1": (list(release.PARTS), "office phones"),
+        "r2": (["language"], "Pathein pilot, 12 phones"),
+        "r3": (["rules"], "Bago pilot, 8 phones"),
+    }
+    release.rollback(tmp_path, "it", "wrong rule")
+    last = release.history(tmp_path)[-1]["payload"]
+    assert (last["left"], last["changed"], last["test_group"]) == (
+        "r3",
+        ["rules"],
+        "Bago pilot, 8 phones",
+    )
+
+
+def test_a_release_without_a_named_test_group_is_refused(tmp_path):
+    folder = build(tmp_path, "r1", MY, " ")
+    assert release.check(folder) == ["the test group is missing"]
+
+
+def test_the_admin_view_shows_the_rollback_and_never_creates_a_release(tmp_path):
+    root = store.data_path("release")
+    assert release.view() == {"state": "off", "reason": "no_release_recorded", "rows": []}
+    assert not root.exists()
+    build(root, "r1", MY)
+    build(root, "r2", MY, language="2")
+    build(root, "r3", {"water": ""}, language="3")
+    release.activate(root, "r1", "code:Admin")
+    release.activate(root, "r2", "code:Admin")
+    with pytest.raises(release.ReleaseRefused):
+        release.activate(root, "r3", "code:Admin")
+    release.rollback(root, "code:Admin", "Burmese words are missing")
+    view = release.view()
+    assert (view["current"], view["paused"]) == ("r1", True)
+    assert [r["event"] for r in view["rows"]] == [
+        "release_rolled_back",
+        "release_refused",
+        "release_activated",
+        "release_activated",
+    ]
+    assert view["rows"][0]["reason"] == "Burmese words are missing"
+    assert view["rows"][0]["left"] == "r2" and view["rows"][0]["actor"] == "code:Admin"
+    assert view["rows"][1]["problems"] == ["language/my.json has no words for: save, water"]
+
+
+def test_a_damaged_release_can_still_be_rolled_back(tmp_path):
+    build(tmp_path, "r1", MY)
+    broken = build(tmp_path, "r2", MY, language="2")
+    release.activate(tmp_path, "r1", "it")
+    release.activate(tmp_path, "r2", "it")
+    (broken / "manifest.json").write_text("not json", "utf-8")
+    assert release.rollback(tmp_path, "it", "files are damaged")["release"] == "r1"
+    last = release.history(tmp_path)[-1]["payload"]
+    assert (last["changed"], last["test_group"]) == (None, None)

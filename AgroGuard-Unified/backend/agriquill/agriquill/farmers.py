@@ -34,7 +34,9 @@ COUNT_THRESHOLDS = {"blast_consecutive_days", "harvest_dry_days", "harvest_early
 THRESHOLD_STATUS = "TO VERIFY against local extension guidance before field use"
 
 
-def lift_volume_m3(area_ha: float, lift_cm: float) -> float:
+def lift_volume_m3(area_ha: float | None, lift_cm: float) -> float | None:
+    if area_ha is None:
+        return None
     return round(area_ha * 10_000 * max(lift_cm, 0.0) / 100, 0)
 
 
@@ -110,7 +112,7 @@ class PaddyState:
     crop_id: str
     stage: str
     days_since_planting: int
-    area_ha: float
+    area_ha: float | None
     water_depth_cm: Sequence[float]
     ndvi: Sequence[float]
     salinity_ds_m: Sequence[float] = ()
@@ -302,6 +304,11 @@ def _water_steward(plan: _Planner) -> list[str]:
                     if paddy.stage == "Flowering":
                         target = min(target, plan.t["flowering_max_depth_cm"])
                     volume_m3 = lift_volume_m3(paddy.area_ha, target - p50[when])
+                    volume = (
+                        "water volume not known because this field has no recorded area"
+                        if volume_m3 is None
+                        else f"about {volume_m3:.0f} m3"
+                    )
                     action = (
                         "Run the intake pump and open the inlet the day before"
                         if pump
@@ -312,7 +319,7 @@ def _water_steward(plan: _Planner) -> list[str]:
                         "water_steward",
                         f"Re-flood {paddy.id} to {target:.0f} cm",
                         f"Forecast median reaches {p50[breach]:.1f} cm on day {breach + 1}. "
-                        f"{action}; about {volume_m3:.0f} m3.",
+                        f"{action}; {volume}.",
                         paddy_id=paddy.id,
                         asset_id=pump.id if pump else inlet.id if inlet else None,
                         day_offset=when,
@@ -323,7 +330,7 @@ def _water_steward(plan: _Planner) -> list[str]:
                             f"p50 day {breach + 1}: {p50[breach]:.1f} cm",
                             f"floor {floor:.0f} cm ({paddy.stage})",
                             f"re-flood target {target:.0f} cm",
-                            f"estimated volume {volume_m3:.0f} m3",
+                            volume.replace("about", "estimated volume"),
                             *([] if pump else [f"no pump registered for {paddy.id}"]),
                         ],
                     )

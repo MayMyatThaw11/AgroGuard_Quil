@@ -58,7 +58,7 @@ def _price(raw: Any) -> dict[str, Any]:
     out: dict[str, Any] = {"kind": kind}
     key = "plus_pct" if kind == "town-plus" else "mmk_kg"
     if raw.get(key) not in (None, ""):
-        out[key] = int(raw[key])
+        out[key] = int(raw[key]) if key == "plus_pct" else market.price_mmk(raw[key], key)
     return out
 
 

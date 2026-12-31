@@ -417,3 +417,59 @@ def test_a_sensor_added_to_an_open_case_reaches_the_farm(monkeypatch):
     followups.resolve("farm_a", first["id"], "Battery changed", "Ann")
     [case] = incidents.cases()
     assert case["followups"]["farm_a"] == {"status": "open", "evidence": "Battery changed"}
+
+
+def test_field_cases_never_load_a_whole_sensor_history(monkeypatch):
+    for hours in range(20, 30):
+        reading("farm_a", hours, 1)
+    reading("farm_b", 60, 1)
+
+    def whole_history(*_args):
+        raise AssertionError("the whole history was read")
+
+    monkeypatch.setattr(telemetry, "series", whole_history)
+    assert [s["kind"] for s in signals()] == ["sensor_failure", "sensor_failure"]
+
+
+def stored_case(change) -> str:
+    for farm in ("farm_a", "farm_b"):
+        reading(farm, 20, 1)
+    case = open_case(signals()[0]["id"]).json()["id"]
+    incidents._STORE.update("incident", case, change, "test")
+    return case
+
+
+def test_a_farm_that_was_never_asked_is_shown_as_not_sent():
+    def lose(old: dict) -> dict:
+        return {**old, "followups": {"farm_a": old["followups"]["farm_a"]}}
+
+    stored_case(lose)
+    [case] = incidents.cases()
+    assert case["followups"]["farm_b"] == {"status": "missing", "evidence": None}
+    assert case["followups"]["farm_a"]["status"] == "open"
+    open_case(signals()[0]["id"])
+    [case] = incidents.cases()
+    assert case["followups"]["farm_b"]["status"] == "open"
+    assert len(followups.listing("farm_b")) == 1
+
+
+def test_a_case_saved_before_sensors_had_their_own_tasks_still_opens():
+    def older(old: dict) -> dict:
+        ids = {farm: next(iter(sent.values())) for farm, sent in old["followups"].items()}
+        return {**old, "followups": ids}
+
+    stored_case(older)
+    [case] = incidents.cases()
+    assert {r["status"] for r in case["followups"].values()} == {"open"}
+    open_case(signals()[0]["id"])
+    assert len(followups.listing("farm_a")) == 1
+
+
+def test_a_farm_added_by_someone_else_keeps_its_task():
+    for farm in ("farm_a", "farm_b"):
+        reading(farm, 20, 1)
+    case = open_case(signals()[0]["id"]).json()["id"]
+    stored = incidents._STORE.get("incident", case)["payload"]
+    behind = {**stored, "followups": {}, "farms": [stored["farms"][0]]}
+    after = incidents._issue(behind)
+    assert set(after["followups"]) == {"farm_a", "farm_b"}

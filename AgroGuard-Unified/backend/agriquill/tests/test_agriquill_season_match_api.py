@@ -6,6 +6,7 @@ from .test_agriquill_market_api import (  # noqa: F401
     FARMER_B,
     client,
     isolated,
+    profile_for,
 )
 
 PROFILE = {
@@ -196,6 +197,7 @@ def test_supply_search_is_for_buyers_and_hides_points_and_owners() -> None:
             "town": "Hmawbi",
             "lat": 17.1,
             "lon": 96.05,
+            "producer_id": profile_for(),
             "ask_mmk_kg": 1500,
             "visible_to_buyers": True,
         },
@@ -234,6 +236,7 @@ def test_outlook_towns_route_lists_towns_with_data() -> None:
             "town": "Hmawbi",
             "lat": 17.1,
             "lon": 96.05,
+            "producer_id": profile_for(),
         },
         headers=FARMER,
     )

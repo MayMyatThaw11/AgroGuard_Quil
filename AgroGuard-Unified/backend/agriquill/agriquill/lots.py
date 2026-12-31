@@ -82,6 +82,19 @@ def check_listing(tx: RecordTransaction, listing: Mapping[str, Any]) -> None:
         raise ValueError(f"this lot cannot be sold yet: {problem}")
     if lot.get("form") and lot["form"] != listing["form"]:
         raise ValueError(f"this lot is {lot['form']} rice")
+    if not lot.get("form") and not lot.get("mill") and listing["form"] == "milled":
+        raise ValueError("no milling was recorded for this lot")
+    grown = {
+        option["id"] for crop in lot.get("crops") or [] if (option := cropvalue.crop_option(crop))
+    }
+    if grown and listing["produce"] not in grown:
+        raise ValueError(f"this lot is {' and '.join(sorted(grown))}")
+    if listing["producer_id"]:
+        from .producers import PRODUCER
+
+        profile = tx.get(PRODUCER, listing["producer_id"]) or {}
+        if profile.get("contract_id") not in (None, lot["farm_id"]):
+            raise ValueError("this lot belongs to another farm than the chosen profile")
     listed = {**(lot.get("listed") or {}), listing["id"]: listing["qty_kg"]}
     if balance({**lot, "listed": listed})["free_kg"] < 0:
         from .market import AllocationConflict
@@ -119,7 +132,8 @@ def derive(farm_id: str, body: dict[str, Any], by: str) -> dict[str, Any]:
         raise ValueError("give the reason for the lost kg")
     taken = [_kg(p.get("kg"), "source kg") for p in parents]
     made = [_kg(c.get("mass_kg"), "lot mass_kg") for c in children]
-    if not made or abs(sum(taken) - sum(made) - loss) > MASS_ROUNDING_KG:
+    gap = round(sum(taken) - sum(made) - loss, 3)
+    if not made or not 0 <= gap <= MASS_ROUNDING_KG:
         raise ValueError("source kg must add up to the new lots plus the loss")
     ids = [str(c.get("id") or "") for c in children]
     if any(not re.fullmatch(LOT_ID, i) for i in ids) or len(set(ids)) != len(ids):
@@ -157,6 +171,7 @@ def derive(farm_id: str, body: dict[str, Any], by: str) -> dict[str, Any]:
                 "harvested_on": max(x["harvested_on"] for x in rows),
                 "mass_kg": kg,
                 "certifier": rows[0].get("certifier"),
+                "crops": sorted({c for x in rows for c in x.get("crops") or []}),
                 "form": form,
                 "moisture": rows[0]["moisture"] if same else [],
                 "mill": rows[0].get("mill") if same else None,
@@ -228,6 +243,11 @@ def _spec(farm_id: str, parcels: list[str]) -> dict[str, Any]:
     return spec
 
 
+def _crops(spec: dict[str, Any], parcels: list[str]) -> list[str]:
+    named = {p.get("crop") or p.get("crop_id") for p in spec["parcels"] if p["id"] in parcels}
+    return sorted(str(crop) for crop in named if crop)
+
+
 def _estimate(spec: dict[str, Any], parcels: list[str]) -> dict[str, Any]:
     estimate = estimate_kg(spec, parcels)
     limit = estimate["kg"] * (1 + MASS_TOLERANCE) if estimate["kg"] else None
@@ -235,7 +255,8 @@ def _estimate(spec: dict[str, Any], parcels: list[str]) -> dict[str, Any]:
 
 
 def record(farm_id: str, lot: dict[str, Any], by: str) -> dict[str, Any]:
-    estimate = _estimate(_spec(farm_id, lot["parcels"]), lot["parcels"])
+    spec = _spec(farm_id, lot["parcels"])
+    estimate = _estimate(spec, lot["parcels"])
 
     def merge(old: Any) -> dict[str, Any]:
         if old is not None:
@@ -261,6 +282,9 @@ def record(farm_id: str, lot: dict[str, Any], by: str) -> dict[str, Any]:
                 "recorded_by": by,
                 "recorded_at": now_iso(),
                 "estimate": estimate,
+                "crops": old["crops"]
+                if old and "crops" in old and old["parcels"] == lot["parcels"]
+                else _crops(spec, lot["parcels"]),
             }
         )
 
@@ -299,16 +323,20 @@ def correct(
     by: str,
 ) -> dict[str, Any]:
     editable(changes, EDITABLE)
-    estimate = None
+    remade: dict[str, Any] = {}
     if "parcels" in changes:
-        estimate = _estimate(_spec(farm_id, changes["parcels"]), changes["parcels"])
+        spec = _spec(farm_id, changes["parcels"])
+        remade = {
+            "estimate": _estimate(spec, changes["parcels"]),
+            "crops": _crops(spec, changes["parcels"]),
+        }
 
     def fix(old: dict[str, Any]) -> dict[str, Any]:
         out = {**old, **check({**old, **changes})}
         if out["mass_kg"] != old["mass_kg"]:
             _own_mass(old)
             _unused(old)
-        return {**out, "estimate": estimate} if estimate else out
+        return {**out, **remade}
 
     row = correct_record(_STORE, "lot", _key(farm_id, lot_id), farm_id, lot_id, fix, reason, by)
     return with_flags(row)

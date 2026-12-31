@@ -32,6 +32,16 @@ class OfficialRelease(BaseModel):
     source_url: str = Field(pattern=r"^https://", max_length=500)
 
 
+class FarmReturn(BaseModel):
+    farm_id: str = Field(min_length=1, max_length=100)
+    kind: Literal["farm", "resale"]
+    period: str = Field(pattern=r"^\d{4}(-\d{2}/\d{4}-\d{2})?$")
+    price_basis: Literal["current", "constant"]
+    output_mmk: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    intermediate_mmk: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    source: str = Field(min_length=1, max_length=200)
+
+
 class ParcelPlan(BaseModel):
     farm_id: str = Field(min_length=1, max_length=100)
     parcel: str = Field(min_length=1, max_length=60)
@@ -67,6 +77,8 @@ def _call(fn: Callable[..., Any], *args: Any) -> Any:
         return fn(*args)
     except reports.UnknownFarm as exc:
         raise HTTPException(404, f"{exc.args[0]} was not found") from exc
+    except reports.ReportBusy as exc:
+        raise HTTPException(503, str(exc), headers={"Retry-After": "5"}) from exc
     except incidents.UnknownCase as exc:
         raise HTTPException(404, str(exc)) from exc
     except incidents.NotReviewer as exc:
@@ -89,12 +101,12 @@ def build(
     def report(
         since: date | None = None, until: date | None = None, caller: Any = it
     ) -> dict[str, Any]:
-        return reports.country_report(people(), _day(since), _day(until))
+        return _call(reports.country_report, people(), _day(since), _day(until))
 
     @router.get("/admin/report/export")
     def export(since: date | None = None, until: date | None = None, caller: Any = it) -> Response:
         return Response(
-            reports.export_csv(people(), _day(since), _day(until)),
+            _call(reports.export_csv, people(), _day(since), _day(until)),
             media_type="text/csv; charset=utf-8",
             headers={"Content-Disposition": 'attachment; filename="farm-report.csv"'},
         )
@@ -116,12 +128,16 @@ def build(
         caller: Any = it,
     ) -> dict[str, Any]:
         return reports.national_accounts(
-            period, [], reports.enrolled(), price_basis, series, _day(as_of)
+            period, reports.returns(), reports.enrolled(), price_basis, series, _day(as_of)
         )
 
     @router.post("/admin/national-accounts/releases")
     def release(req: OfficialRelease, caller: Any = it) -> dict[str, Any]:
         return _call(reports.import_release, req.model_dump(mode="json"), str(caller.account))
+
+    @router.post("/admin/national-accounts/returns")
+    def farm_return(req: FarmReturn, caller: Any = it) -> dict[str, Any]:
+        return _call(reports.record_return, req.model_dump(), str(caller.account))
 
     @router.get("/admin/harvest-outlook")
     def outlook_list(caller: Any = it) -> dict[str, Any]:

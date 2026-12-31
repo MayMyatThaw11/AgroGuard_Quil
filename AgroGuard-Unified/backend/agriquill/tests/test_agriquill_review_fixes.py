@@ -18,6 +18,7 @@ from .test_agriquill_market_api import (  # noqa: F401
     offer_flow,
     post_listing,
     post_preorder,
+    profile_for,
     select_offer,
 )
 
@@ -113,6 +114,7 @@ def test_town_balance_centre_is_rounded_to_about_a_kilometre() -> None:
         "town": "Hmawbi",
         "lat": 17.12345,
         "lon": 96.54321,
+        "producer_id": profile_for(FARMER, 17.12345, 96.54321),
     }
     assert client.post(f"{BASE}/listings", json=body, headers=FARMER).status_code == 201
     [row] = market.towns_balance("tomato", READY)
@@ -232,6 +234,7 @@ def test_bad_inputs_are_422_not_500() -> None:
         "town": "Hmawbi",
         "lat": 17.1,
         "lon": 96.05,
+        "producer_id": profile_for(),
         "area_ha": "inf",
     }
     assert client.post(f"{BASE}/listings", json=body, headers=FARMER).status_code == 422

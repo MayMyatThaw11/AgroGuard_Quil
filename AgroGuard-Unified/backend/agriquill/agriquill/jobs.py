@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager, contextmanager
 from datetime import UTC, datetime
 from typing import Any
 
-from . import knowledge, sitecontext, vault
+from . import knowledge, outages, sitecontext, vault
 from .config import get_settings
 from .data import ecocrop, fao_pack, farm_sites, regions
 from .ledger import get_ledger
@@ -290,7 +290,7 @@ async def scheduler(interval_s: float, names: list[str]) -> None:
 @asynccontextmanager
 async def background() -> AsyncIterator[None]:
     settings = get_settings()
-    tasks = []
+    tasks = [asyncio.create_task(outages.watch())]
     if settings.job_interval_s > 0:
         data_jobs = [n for n in JOBS if n != WATCH_JOB]
         tasks.append(asyncio.create_task(scheduler(settings.job_interval_s, data_jobs)))
@@ -301,3 +301,4 @@ async def background() -> AsyncIterator[None]:
     finally:
         for task in tasks:
             task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)

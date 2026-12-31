@@ -105,7 +105,12 @@ def book_pickup(farmer: str, offer_id: str) -> dict[str, Any]:
         "fare_mmk": fare_mmk(km),
         "fare_status": FARE_STATUS,
     }
-    _STORE.update(PICKUP, offer_id, lambda _old: booking, URL)
+    with _STORE.transaction() as tx:
+        if old := tx.get(PICKUP, offer_id):
+            return old
+        if market.live_offer(tx.get(market.OFFER, offer_id))["status"] != "selected":
+            raise NotSelected("this sale ended before the pickup was booked")
+        tx.put(PICKUP, offer_id, booking, URL)
     return booking
 
 

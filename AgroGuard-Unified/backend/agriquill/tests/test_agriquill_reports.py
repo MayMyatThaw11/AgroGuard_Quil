@@ -1,6 +1,8 @@
 import csv
 import io
 import json
+import threading
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -344,3 +346,118 @@ def test_outlook_leaves_out_a_crop_weighed_before_the_window():
     harvest("farm_a", 9000, day=reports.now_iso()[:10])
     [row] = get("/admin/harvest-outlook").json()["outlooks"]
     assert row["now"]["observed_t"] == 0 and row["now"]["expected_t"] == 55
+
+
+def test_a_correction_moves_the_farm_region_and_country_by_the_same_amount():
+    live.register("farm_d", text("farm_d"), "tester")
+    place("farm_a")
+    place("farm_b")
+    place("farm_d", "bago")
+    for farm, kg in (("farm_a", 4000), ("farm_b", 700), ("farm_d", 1000)):
+        harvest(farm, kg)
+
+    def seen() -> dict[str, float]:
+        report = get("/admin/report").json()
+        [country] = report["countries"]
+        blocks = {"all": report["totals"], "MM": country["totals"]}
+        for region in country["regions"]:
+            blocks[region["region"]] = region["totals"]
+            blocks |= {f["farm_id"]: f for f in region["farms"]}
+        return {name: block["harvest_kg"]["rice_lowland"] for name, block in blocks.items()}
+
+    before = seen()
+    harvests.correct(
+        "farm_a", "F-01~2026-01-10", {"fresh_kg": 3600}, lambda row: row, "scale", "tester"
+    )
+    after = seen()
+    moved = {name: before[name] - after[name] for name in before if before[name] != after[name]}
+    assert moved == {"all": 400, "MM": 400, "ayeyarwady": 400, "farm_a": 400}
+    assert after["all"] == 5300 and after["bago"] == 1000
+
+
+def test_country_reports_run_one_at_a_time_and_a_long_queue_is_told_to_wait(monkeypatch):
+    running, most = [], []
+    real = reports._farm_row
+
+    def slow(*args):
+        running.append(1)
+        most.append(len(running))
+        time.sleep(0.02)
+        running.pop()
+        return real(*args)
+
+    monkeypatch.setattr(reports, "_farm_row", slow)
+    codes: list[int] = []
+    jobs = [
+        threading.Thread(target=lambda path=path: codes.append(get(path).status_code))
+        for path in ("/admin/report", "/admin/report/export", "/admin/report")
+    ]
+    for job in jobs:
+        job.start()
+    for job in jobs:
+        job.join()
+    assert codes == [200, 200, 200] and max(most) == 1
+    monkeypatch.setattr(reports, "SCAN_WAIT_S", 0.01)
+    with reports._SCAN:
+        busy = get("/admin/report")
+    assert busy.status_code == 503 and busy.headers["Retry-After"] == "5"
+    assert get("/admin/report").status_code == 200
+
+
+def test_farm_detail_lists_its_parcels_and_location():
+    detail = get("/admin/report/farms/farm_a").json()
+    assert detail["location"] == [16.7, 95.6]
+    assert get("/admin/report/farms/farm_c").json()["location"] is None
+    [parcel] = detail["parcel_list"]
+    assert parcel == {"id": "F-01", "area_ha": 1.0, "crop_id": "rice_lowland"}
+
+
+def give(farm: str, output: float | None, inputs: float | None, headers=ADMIN, **extra):
+    body = {
+        "farm_id": farm,
+        "kind": "farm",
+        "period": PERIOD,
+        "price_basis": "current",
+        "output_mmk": output,
+        "intermediate_mmk": inputs,
+        "source": "synthetic account book",
+        **extra,
+    }
+    return client.post(f"{BASE}/admin/national-accounts/returns", headers=headers, json=body)
+
+
+def national() -> dict:
+    return get(f"/admin/national-accounts?period={PERIOD}").json()
+
+
+def test_entered_farm_accounts_give_18_million_for_two_of_three_farms():
+    assert national()["farms"]["value_mmk"] is None
+    give("farm_a", 18e6, 7e6)
+    give("farm_b", 12e6, 5e6)
+    give("farm_c", 9e6, None)
+    give("farm_a", 18e6, 7e6)
+    give("farm_a", 30e6, 0, kind="resale")
+    give("farm_c", 90e6, 0, period="2024-04/2025-03")
+    give("farm_c", 90e6, 0, price_basis="constant")
+    result = national()
+    assert result["farms"]["value_mmk"] == 18_000_000
+    assert (result["farms"]["complete_farms"], result["farms"]["enrolled_farms"]) == (2, 3)
+    assert result["farms"]["excluded"] == [{"farm_id": "farm_c", "reason": "incomplete_return"}]
+    assert result["share_pct"] is None and result["national_estimate"] is None
+
+
+def test_a_corrected_farm_account_replaces_the_earlier_one_and_keeps_both():
+    first = give("farm_a", 18e6, 7e6).json()
+    again = give("farm_a", 18e6, 7e6).json()
+    fixed = give("farm_a", 15e6, 7e6).json()
+    assert (first["revision"], again["revision"], fixed["revision"]) == (1, 1, 2)
+    assert national()["farms"]["value_mmk"] == 8_000_000
+    assert [r["output_mmk"] for r in reports.returns()] == [18e6, 15e6]
+
+
+def test_farm_accounts_are_checked_and_only_it_enters_them():
+    assert give("missing", 1, 1).status_code == 404
+    assert give("farm_a", -1, 1).status_code == 422
+    for headers in (FARMER, BUYER, MANAGER):
+        assert give("farm_a", 1, 1, headers).status_code == 403
+    assert reports.returns() == []

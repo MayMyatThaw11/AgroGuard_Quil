@@ -4,7 +4,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import Field
 
-from ..comparison import Amount, Inputs, Worksheet, calculate
+from ..comparison import Amount, Inputs, Worksheet, assumptions, calculate
 from .scenario import ScenarioContext, verify_context
 
 
@@ -48,15 +48,17 @@ def evaluate(body: Compare):
         edited = transfer.override is not None
         value = transfer.override if edited else row["yield_tonnes_per_ha"]
         source = "edited_regional_record" if edited else "regional_record"
+    basis = {
+        "value": value,
+        "unit": "t/ha",
+        "source": source,
+        "period": row["reporting_period"] if row else None,
+        "estimated": True,
+    }
     return {
         **calculate(body.worksheet, value),
-        "yield_basis": {
-            "value": value,
-            "unit": "t/ha",
-            "source": source,
-            "period": row["reporting_period"] if row else None,
-            "estimated": True,
-        },
+        "yield_basis": basis,
+        "assumptions": assumptions(body.worksheet, basis),
         "revision": body.revision,
         "inputs": body,
         "benchmark": row,

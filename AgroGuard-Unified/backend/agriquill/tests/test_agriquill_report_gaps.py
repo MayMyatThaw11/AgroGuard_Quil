@@ -1,12 +1,15 @@
 import sqlite3
+import threading
+import time
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
 import pytest
 
-from agriquill import store, telemetry
+from agriquill import cache, store, telemetry
 from agriquill.config import get_settings
 from agriquill.data import weather
 
@@ -113,6 +116,62 @@ def test_a_slow_old_forecast_cannot_replace_a_newer_one(monkeypatch):
     kept = weather._RECORDS.get("openmeteo_hourly", key)
     assert kept["sha256"] == "new" and kept["payload"]["hourly"]["precipitation"][0] == 5.0
     assert out["hourly"]["precipitation"][0] == 5.0
+
+
+def test_many_farms_in_one_place_make_one_forecast_request():
+    requests: list[str] = []
+    running: list[int] = []
+    peak: list[int] = []
+    gate = threading.Lock()
+
+    def provider(request: httpx.Request) -> httpx.Response:
+        with gate:
+            requests.append(str(request.url))
+            running.append(1)
+            peak.append(len(running))
+        time.sleep(0.05)
+        with gate:
+            running.pop()
+        return answer(4.0)
+
+    with (
+        httpx.Client(transport=httpx.MockTransport(provider)) as client,
+        ThreadPoolExecutor(24) as pool,
+    ):
+        outs = list(
+            pool.map(
+                lambda i: weather.fetch_hourly(16.7 + (i % 3) * 0.1, 95.6, client=client),
+                range(48),
+            )
+        )
+    assert len(requests) == 3 and len(set(requests)) == 3 and max(peak) <= 3
+    assert {out["hourly"]["precipitation"][0] for out in outs} == {4.0}
+
+
+def test_an_outage_is_asked_about_once_and_the_old_issue_keeps_its_own_time(monkeypatch):
+    requests: list[int] = []
+    status = [200]
+
+    def provider(_: httpx.Request) -> httpx.Response:
+        requests.append(status[0])
+        return answer(4.0) if status[0] == 200 else httpx.Response(503)
+
+    clock = [1000.0]
+    monkeypatch.setattr(cache, "monotonic", lambda: clock[0])
+    with httpx.Client(transport=httpx.MockTransport(provider)) as client:
+        first = weather.fetch_hourly(16.7, 95.6, client=client)
+        with weather._RECORDS.transaction() as tx:
+            tx.conn.execute("UPDATE records SET expires_at = 1 WHERE source = 'openmeteo_hourly'")
+        status[0] = 503
+        during = [weather.fetch_hourly(16.7, 95.6, client=client) for _ in range(20)]
+        assert requests == [200, 503]
+        assert all(out["stale"] and "unavailable" in out["stale_reason"] for out in during)
+        assert len({out["source"]["retrieved_at"] for out in during}) == 1
+        assert during[0]["source"]["sha256"] == first["source"]["sha256"]
+        status[0] = 200
+        clock[0] += cache.FAILURE_HOLD_S + 1
+        assert weather.fetch_hourly(16.7, 95.6, client=client)["stale"] is False
+        assert requests == [200, 503, 200]
 
 
 def test_an_unreadable_weather_cache_blocks_neither_weather_nor_a_field_reading(tmp_path):

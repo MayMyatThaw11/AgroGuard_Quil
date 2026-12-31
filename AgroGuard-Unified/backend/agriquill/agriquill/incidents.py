@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterable, Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from . import farmers, followups, jobs, live, obs, reports, telemetry
+from . import farmers, followups, jobs, live, obs, outages, release, reports, telemetry
 from .config import get_settings
 from .ledger import get_ledger
 from .store import RecordCache, RecordConflict, now_iso, record_id
@@ -56,11 +56,31 @@ def _fresh(row: Mapping[str, Any], now: datetime) -> bool:
     return now - _seen(row) <= timedelta(hours=hours)
 
 
+def _last(device: str, by_hand: bool, since: datetime, limit: int) -> list[dict[str, Any]]:
+    match = "LIKE" if by_hand else "NOT LIKE"
+    args = (device, METRIC, since.isoformat(), limit)
+    conn, lock = telemetry._conn()
+    with lock:
+        rows = conn.execute(
+            "SELECT value, source, observed_at FROM readings WHERE device_id=? AND metric=? "
+            f"AND observed_at>=? AND source {match} 'manual%' ORDER BY observed_at DESC LIMIT ?",
+            args,
+        ).fetchall()
+        sent = conn.execute(
+            "SELECT payload FROM field_readings WHERE device_id=? AND metric=? AND observed_at>=? "
+            f"AND json_extract(payload,'$.source') {match} 'manual%' "
+            "ORDER BY observed_at DESC, rowid DESC LIMIT ?",
+            args,
+        ).fetchall()
+    found = [dict(r) for r in reversed(rows)] + [json.loads(r["payload"]) for r in reversed(sent)]
+    return sorted(found, key=lambda r: r["observed_at"])[-limit:]
+
+
 def _device_state(device: str, now: datetime) -> dict[str, Any]:
-    rows = telemetry.series(device, METRIC, (now - timedelta(days=HISTORY_DAYS)).isoformat())
-    sensed = [r for r in rows if not r["source"].startswith("manual")]
-    manual = [r for r in rows if r["source"].startswith("manual")]
-    values = [r["value"] for r in sensed[-telemetry.STUCK_READINGS :]]
+    since = now - timedelta(days=HISTORY_DAYS)
+    sensed = _last(device, False, since, telemetry.STUCK_READINGS)
+    manual = _last(device, True, now - timedelta(hours=telemetry.STALE_AFTER_H["manual"]), 1)
+    values = [r["value"] for r in sensed]
     stuck = len(values) == telemetry.STUCK_READINGS and max(values) - min(values) < 0.05
     problem = None
     if sensed and not _fresh(sensed[-1], now):
@@ -175,8 +195,16 @@ def _merge(old: dict[str, Any], signal: Mapping[str, Any], actor: str) -> dict[s
     }
 
 
+def _sent(case: Mapping[str, Any]) -> dict[str, dict[str, str]]:
+    devices = {farm["farm_id"]: farm["devices"] for farm in case["farms"]}
+    return {
+        farm: dict(ids) if isinstance(ids, dict) else dict.fromkeys(devices.get(farm, ()), ids)
+        for farm, ids in case["followups"].items()
+    }
+
+
 def _issue(case: dict[str, Any]) -> dict[str, Any]:
-    issued: dict[str, dict[str, str]] = {f: dict(d) for f, d in case["followups"].items()}
+    issued = _sent(case)
     for farm in case["farms"]:
         farm_id = farm["farm_id"]
         known = issued.setdefault(farm_id, {})
@@ -198,15 +226,14 @@ def _issue(case: dict[str, Any]) -> dict[str, Any]:
         known.update(dict.fromkeys(new, row["id"]))
     if issued == case["followups"]:
         return case
-    saved, _ = _STORE.update(
-        "incident",
-        case["id"],
-        lambda old: {
-            **old,
-            "followups": {f: {**d, **old["followups"].get(f, {})} for f, d in issued.items()},
-        },
-        "agriquill:incident",
-    )
+
+    def keep(old: dict[str, Any]) -> dict[str, Any]:
+        stored = _sent(old)
+        for farm_id, ids in issued.items():
+            stored[farm_id] = {**ids, **stored.get(farm_id, {})}
+        return {**old, "followups": stored}
+
+    saved, _ = _STORE.update("incident", case["id"], keep, "agriquill:incident")
     return dict(saved)
 
 
@@ -254,10 +281,15 @@ def open_case(signal_id: str, reviewer: str, actor: str, reviewers: set[str]) ->
 def _view(case: Mapping[str, Any]) -> dict[str, Any]:
     replies = {}
     timeline = list(case["timeline"])
-    for farm_id, sent in sorted(case["followups"].items()):
+    issued = _sent(case)
+    for farm in sorted(case["farms"], key=lambda f: str(f["farm_id"])):
+        farm_id = farm["farm_id"]
+        sent = issued.get(farm_id, {})
         wanted = set(sent.values())
         rows = [r for r in followups.listing(farm_id) if r["id"] in wanted]
-        states = {r["status"] for r in rows} | ({"missing"} if len(rows) < len(wanted) else set())
+        states = {r["status"] for r in rows}
+        if len(rows) < len(wanted) or not set(farm["devices"]) <= set(sent):
+            states.add("missing")
         replies[farm_id] = {
             "status": next(s for s in ("missing", "open", "done") if s in states),
             "evidence": "; ".join(r["evidence"] for r in rows if r["evidence"]) or None,
@@ -451,6 +483,7 @@ def recovery(breakers: Iterable[Any]) -> dict[str, Any]:
             {"name": b.name, "affects": SERVICE_USE.get(b.name, b.name), **b.state()}
             for b in breakers
         ],
+        "uploads": {"outages": [], "photos_waiting": [], **_section(outages.view)},
         "feeds": _section(lambda: {"rows": feed_rows()}),
         "gaps": _section(lambda: {"rows": gap_rows(), "every_min": telemetry.REPORT_EVERY_S // 60}),
         "rejected": _section(
@@ -461,4 +494,5 @@ def recovery(breakers: Iterable[Any]) -> dict[str, Any]:
             }
         ),
         "jobs": _section(lambda: {"rows": jobs.problems()}),
+        "releases": {"current": None, "paused": False, **_section(release.view)},
     }

@@ -259,7 +259,7 @@ def listing() -> list[dict[str, Any]]:
                 "name": spec["farm"]["name"],
                 "location": spec["farm"]["location"],
                 "parcels": len(spec["parcels"]),
-                "area_ha": round(sum(p.get("area_ha") or 0 for p in spec["parcels"]), 2),
+                "area_ha": _total_area(spec),
                 "herds": len(spec.get("herds", [])),
                 "osm": [p["osm"] for p in spec["parcels"] if p.get("osm")],
                 "valid": loaded[1]["is_valid"],
@@ -357,7 +357,7 @@ def capture_plots(farm_id: str, include_crop: bool = False) -> dict[str, Any]:
             if include_crop and parcel.get("crop_id"):
                 plot["crop_id"] = parcel["crop_id"]
             plots.append(plot)
-    return {"farm_id": farm_id, "plots": plots}
+    return {"farm_id": farm_id, "name": spec.get("farm", {}).get("name"), "plots": plots}
 
 
 def _paddy_depth(
@@ -510,12 +510,15 @@ def _protect_animals(tasks: list[dict[str, Any]], herds: list[dict[str, Any]]) -
         names = ", ".join(f"{h['kind']} {h['id']}" for h in animals)
         if actuation.get("command") == "spray":
             task["blocked_reason"] = f"ANIMALS_PRESENT: move or protect {names} before spraying"
-        elif (
-            actuation.get("target") == "sluice_gate"
-            and "Drain" in task["title"]
-            and any(h["kind"] in contract.WATER_ANIMALS for h in animals)
+        elif actuation.get("target") == "sluice_gate" and any(
+            h["kind"] in contract.WATER_ANIMALS for h in animals
         ):
-            task["blocked_reason"] = f"ANIMALS_PRESENT: harvest or move {names} before draining"
+            task["blocked_reason"] = (
+                f"ANIMALS_PRESENT: harvest or move {names} before draining"
+                if "Drain" in task["title"]
+                else f"ANIMALS_PRESENT: check the outlet screen and the water depth for {names} "
+                "before opening"
+            )
 
 
 def _days_since(planted: Any, today: date) -> int | None:
@@ -523,6 +526,11 @@ def _days_since(planted: Any, today: date) -> int | None:
         return (today - date.fromisoformat(str(planted))).days
     except ValueError:
         return None
+
+
+def _rain_gaps(hourly: dict[str, list[Any]]) -> list[str]:
+    pairs = zip(hourly["time"], hourly["precipitation"], strict=True)
+    return sorted({stamp[:10] for stamp, rain in pairs if rain is None})
 
 
 def build_live(farm_id: str, client: Any = None) -> dict[str, Any]:
@@ -546,7 +554,20 @@ def build_live(farm_id: str, client: Any = None) -> dict[str, Any]:
     now_index = _index_at(hourly["time"], now_stamp)
     future = {k: v[now_index:] for k, v in hourly.items()}
     past = {k: v[:now_index] for k, v in hourly.items()}
-    past_days = [d for d in weather.daily_from_hourly(past) if d["hours"] == 24]
+    last_gap = max(_rain_gaps(past), default="")
+    past_days = [
+        d for d in weather.daily_from_hourly(past) if d["hours"] == 24 and d["date"] > last_gap
+    ]
+    ends = next(iter(_rain_gaps(future)), None)
+    if ends:
+        keep = _index_at(future["time"], ends)
+        future = {k: v[:keep] for k, v in future.items()}
+        gaps.append(missing("weather.days", f"rain is not reported from {ends} on"))
+    if not future["time"]:
+        if not ends:
+            last = hourly["time"][-1] if hourly["time"] else "unknown"
+            gaps.append(missing("weather.days", f"the saved forecast ended at {last}"))
+        return {"farm_id": farm_id, "status": "NO_WEATHER", "missing": gaps, "tasks": []}
     onsite = _onsite_wind(spec, future)
     future_days = weather.daily_from_hourly(future)
     today = date.fromisoformat(now_stamp[:10])
@@ -584,7 +605,7 @@ def build_live(farm_id: str, client: Any = None) -> dict[str, Any]:
                 crop_id,
                 str(parcel.get("stage") or ""),
                 days,
-                float(parcel.get("area_ha") or 0.0),
+                parcel.get("area_ha"),
                 series,
                 [],
                 (),
@@ -783,6 +804,32 @@ def risk(farm_id: str) -> dict[str, Any]:
     return {"farm_id": farm_id, **out}
 
 
+def approval_block(
+    farm_id: str, target: str, title: str | None = None, paddy_id: str | None = None
+) -> dict[str, str] | None:
+    try:
+        current = build_live(farm_id)
+    except KeyError:
+        return None
+    except (ContractRejected, ValueError) as exc:
+        return {"code": "REJECTED_PLAN_NOT_READY", "detail": f"the farm plan failed: {exc}"}
+    if current["status"] != "OK":
+        return {
+            "code": "REJECTED_PLAN_NOT_READY",
+            "detail": "there is no current weather for this farm, so its plan cannot be checked",
+        }
+    tasks = [t for t in current["tasks"] if (t["actuation"] or {}).get("target") == target]
+    if title is not None:
+        tasks = [t for t in tasks if t["title"] == title and t["paddy_id"] == paddy_id]
+        if not tasks:
+            return {
+                "code": "REJECTED_PLAN_CHANGED",
+                "detail": "this task is no longer in the farm plan; refresh the plan first",
+            }
+    reason = next((t["blocked_reason"] for t in tasks if t["blocked_reason"]), None)
+    return {"code": "REJECTED_TASK_BLOCKED", "detail": reason} if reason else None
+
+
 def radar(farm_id: str, days: int = 60) -> dict[str, Any]:
     loaded = load(farm_id)
     if loaded is None or loaded[1]["contract"] is None:
@@ -824,7 +871,7 @@ def summary(farm_id: str, client: Any = None) -> dict[str, Any]:
             "sha256": f"sha256:{verdict['sha256']}",
             "standard": spec.get("farm", {}).get("standard"),
             "parcels": len(spec.get("parcels", [])),
-            "area_ha": round(sum(p.get("area_ha") or 0 for p in spec.get("parcels", [])), 2),
+            "area_ha": _total_area(spec),
             "to_verify": sum(1 for d in verdict["diagnostics"] if d["code"] == "AGRI-W020"),
         },
         "monitoring": status.get("coverage"),
@@ -927,10 +974,13 @@ def proposal(proposal_id: str) -> dict[str, Any] | None:
     return found["payload"] if found else None
 
 
-def _area(spec: dict[str, Any], paddy_id: str | None) -> float:
-    return float(
-        next((p.get("area_ha") or 0.0 for p in spec["parcels"] if p["id"] == paddy_id), 0.0)
-    )
+def _total_area(spec: dict[str, Any]) -> float | None:
+    areas = [p.get("area_ha") for p in spec.get("parcels", [])]
+    return round(sum(areas), 2) if areas and all(areas) else None
+
+
+def _area(spec: dict[str, Any], paddy_id: str | None) -> float | None:
+    return next((p.get("area_ha") for p in spec["parcels"] if p["id"] == paddy_id), None)
 
 
 def score_outcomes(farm_id: str) -> list[dict[str, Any]]:

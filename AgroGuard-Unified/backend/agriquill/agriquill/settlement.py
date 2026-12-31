@@ -71,6 +71,10 @@ def statement(actor: str, offer_id: str) -> dict[str, Any]:
         return _statement(tx, offer, _entries(tx, offer_id))
 
 
+def _same_reference(a: str, b: str) -> bool:
+    return "".join(a.split()).casefold() == "".join(b.split()).casefold()
+
+
 def _amount(raw: Any) -> int:
     if isinstance(raw, bool) or not isinstance(raw, int) or not 0 < raw <= MAX_MMK:
         raise ValueError("mmk must be a whole amount above zero")
@@ -80,10 +84,14 @@ def _amount(raw: Any) -> int:
 def _reversed(
     entries: list[dict[str, Any]], reference: str, target: str, side: str
 ) -> dict[str, Any]:
-    original = next((e for e in entries if e["reference"] == target), None)
+    original = next((e for e in entries if _same_reference(e["reference"], target)), None)
     if original is None or original["kind"] == "reversal":
         raise ValueError("reverses must name an earlier payment or credit reference")
-    if any(e.get("reverses") == target and e["reference"] != reference for e in entries):
+    if any(
+        e.get("reverses") == original["reference"]
+        and not _same_reference(e["reference"], reference)
+        for e in entries
+    ):
         raise market.AllocationConflict("that entry was already reversed")
     if side == "buyer" and original["status"] != "reported":
         raise PermissionError("only the farmer can reverse a confirmed entry")
@@ -109,18 +117,19 @@ def record(actor: str, offer_id: str, body: dict[str, Any]) -> dict[str, Any]:
             raise PermissionError("only the farmer can give a credit")
         target = str(body.get("reverses") or "").strip() or None
         if kind == "reversal":
-            amount = _reversed(entries, reference, target or "", side)["mmk"]
+            original = _reversed(entries, reference, target or "", side)
+            target, amount = original["reference"], original["mmk"]
         else:
             target, amount = None, _amount(body.get("mmk"))
         status = "confirmed" if side == "farmer" or kind == "reversal" else "reported"
         same = {"kind": kind, "mmk": amount, "reverses": target}
-        old = next((e for e in entries if e["reference"] == reference), None)
+        old = next((e for e in entries if _same_reference(e["reference"], reference)), None)
         if old:
             if any(old[k] != v for k, v in same.items()):
                 raise market.AllocationConflict(
                     "this reference is already recorded with other details"
                 )
-            if any(e.get("reverses") == reference for e in entries):
+            if any(e.get("reverses") == old["reference"] for e in entries):
                 raise market.AllocationConflict(
                     "this reference was reversed. Give the payment a new reference"
                 )

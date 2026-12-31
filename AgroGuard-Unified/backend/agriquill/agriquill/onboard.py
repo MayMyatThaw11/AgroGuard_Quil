@@ -286,13 +286,62 @@ def add_parcels(farm_id: str, rings: dict[str, list[list[float]]], added_by: str
     return {**out, "added": list(rings)}
 
 
+def _rules(block: dict[str, Any] | None) -> Any:
+    return (block or {}).get("terms") or {}
+
+
+def boundary_states(farm_id: str, spec: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    out = {}
+    for parcel in spec["parcels"]:
+        ring, area = parcel.get("boundary"), parcel.get("area_ha")
+        sha = sha256(json.dumps(ring).encode()) if ring else None
+        found = _INPUTS.get("boundary_review", f"{farm_id}|{parcel['id']}") if ring else None
+        kept = found["payload"] if found and found["payload"]["boundary_sha256"] == sha else {}
+        measured = ring and area == parcel.get("boundary_area_ha")
+        out[parcel["id"]] = {
+            "area_source": None if area is None else "boundary" if measured else "stated",
+            "state": "reviewed" if kept else "not_reviewed" if ring else "no_boundary",
+            "boundary_sha256": sha,
+            "origin": (parcel.get("osm") or "farm") if ring else None,
+            "reviewed_by": kept.get("reviewed_by"),
+            "reviewed_at": kept.get("reviewed_at"),
+        }
+    return out
+
+
+class BoundaryChanged(ValueError):
+    pass
+
+
+def review_boundary(farm_id: str, parcel_id: str, sha: str, reviewer: str) -> dict[str, Any]:
+    now = boundary_states(farm_id, _spec(farm_id))[parcel_id]
+    if sha != now["boundary_sha256"]:
+        raise BoundaryChanged(f"The outline of {parcel_id} has changed. Look at it again.")
+    if now["state"] == "reviewed":
+        return now
+    payload = {"boundary_sha256": sha, "reviewed_by": reviewer, "reviewed_at": now_iso()}
+    digest = sha256(json.dumps(payload, sort_keys=True).encode())
+    _INPUTS.put(
+        "boundary_review",
+        f"{farm_id}|{parcel_id}",
+        payload,
+        f"agriquill:boundary-review/{farm_id}",
+        digest,
+        None,
+    )
+    get_ledger(get_settings().ledger_path).append(
+        "boundary_reviewed", {"farm_id": farm_id, "parcel": parcel_id, **payload}
+    )
+    return boundary_states(farm_id, _spec(farm_id))[parcel_id]
+
+
 def register_onboarded(farm_id: str, text: str, registered_by: str) -> dict[str, Any]:
     def transform(_: str, verdict: dict[str, Any]) -> str:
         before = verdict["contract"] or {}
         after = contract.verify(text)["contract"] or {}
         dropped = [
             row["id"]
-            for kind in ("parcels", "herds")
+            for kind in ("parcels", "herds", "assets")
             for row in before.get(kind, [])
             if row["id"] not in {r["id"] for r in after.get(kind, [])}
         ]
@@ -300,6 +349,17 @@ def register_onboarded(farm_id: str, text: str, registered_by: str) -> dict[str,
             raise ValueError(
                 f"{farm_id} already has {', '.join(dropped)}, which these files leave out. "
                 "Nothing was changed. Add new fields to the farm instead of importing it again."
+            )
+        changed = [farm_id] if _rules(before.get("farm")) != _rules(after.get("farm")) else []
+        rows = {r["id"]: r for r in after.get("parcels", [])}
+        changed += [
+            r["id"] for r in before.get("parcels", []) if _rules(r) != _rules(rows[r["id"]])
+        ]
+        if before and changed:
+            raise ValueError(
+                f"The rules or sensors of {', '.join(changed)} were set after the first import, "
+                "and these files would replace them. Nothing was changed. "
+                "Edit the farm contract instead."
             )
         return text
 

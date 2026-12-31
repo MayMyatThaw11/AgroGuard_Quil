@@ -668,6 +668,8 @@ class ActuationReq(BaseModel):
     challenge_token: str | None = None
     requested_minutes: float | None = None
     farm_id: str | None = Field(default=None, max_length=60)
+    task_title: str | None = Field(default=None, max_length=300)
+    paddy_id: str | None = Field(default=None, max_length=60)
 
 
 @router.post("/actuation/approve")
@@ -678,17 +680,34 @@ async def actuation_approve(req: ActuationReq, caller: Caller = _AS_MANAGER) -> 
     live_wind = await asyncio.to_thread(live.fresh_wind, req.farm_id) if req.farm_id else None
     if live_wind is not None:
         wind = max(wind if wind is not None else 0.0, live_wind["value"])
-    verdict = safety.evaluate_actuation(
-        req.target,
-        wind_speed_ms=wind,
-        declared_inputs=req.declared_inputs,
-        standard=req.parcel_standard,
-        approval_pin=req.approval_pin,
-        operator_confirmed=req.operator_confirmed,
-        challenge_token=req.challenge_token,
-        requested_minutes=req.requested_minutes,
-        rate_key=caller.name or "shared-token",
-        farm_key=req.farm_id,
+    blocked = (
+        await asyncio.to_thread(
+            live.approval_block, req.farm_id, req.target, req.task_title, req.paddy_id
+        )
+        if req.farm_id
+        else None
+    )
+    verdict = (
+        {
+            "status": "REJECTED",
+            "target": req.target,
+            "gatesPassed": [],
+            "notes": [],
+            "failure": blocked,
+        }
+        if blocked
+        else safety.evaluate_actuation(
+            req.target,
+            wind_speed_ms=wind,
+            declared_inputs=req.declared_inputs,
+            standard=req.parcel_standard,
+            approval_pin=req.approval_pin,
+            operator_confirmed=req.operator_confirmed,
+            challenge_token=req.challenge_token,
+            requested_minutes=req.requested_minutes,
+            rate_key=caller.name or "shared-token",
+            farm_key=req.farm_id,
+        )
     )
     failure = verdict["failure"]
     if failure and failure["code"] == safety.RATE_LIMITED:
@@ -1477,7 +1496,9 @@ async def contracts_get(farm_id: str, caller: Caller | None = _READER) -> dict[s
     loaded = await asyncio.to_thread(live.load, farm_id)
     if loaded is None:
         raise HTTPException(status_code=404, detail="no contract for this farm")
-    return {"farm_id": farm_id, "text": loaded[0], **loaded[1]}
+    spec = loaded[1]["contract"]
+    boundaries = await asyncio.to_thread(onboard.boundary_states, farm_id, spec) if spec else {}
+    return {"farm_id": farm_id, "text": loaded[0], **loaded[1], "boundaries": boundaries}
 
 
 def _live_call(fn: Any, farm_id: str) -> dict[str, Any]:
@@ -1726,6 +1747,34 @@ async def farms_add_parcels(
         raise HTTPException(status_code=422, detail=exc.verdict["diagnostics"]) from exc
     except (ValueError, IndexError, zipfile.BadZipFile) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+class BoundaryReviewReq(BaseModel):
+    boundary_sha256: str = Field(min_length=1, max_length=80)
+    reviewed_by: str = Field(min_length=1, max_length=80)
+
+
+@router.post("/farms/{farm_id}/parcels/{parcel_id}/boundary-review")
+async def farms_review_boundary(
+    farm_id: str, parcel_id: str, req: BoundaryReviewReq, caller: Caller = _AS_MANAGER
+) -> dict[str, Any]:
+    _named(caller, req.reviewed_by)
+    _own(caller, farm_id)
+
+    def commit() -> dict[str, Any]:
+        with assignments.authorize(caller.account, caller.revision):
+            return onboard.review_boundary(
+                farm_id, parcel_id, req.boundary_sha256, req.reviewed_by
+            )
+
+    try:
+        return await asyncio.to_thread(commit)
+    except assignments.Changed as exc:
+        raise HTTPException(403, str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=f"not found: {exc.args[0]}") from exc
+    except onboard.BoundaryChanged as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.get("/regions/{town}/crop-options")
@@ -2725,6 +2774,10 @@ _PROCUREMENT = frozenset(
         "my_season_orders",
         "buyer_record",
         "delivery",
+        "cancel_offer",
+        "freight_quote",
+        "offer_statement",
+        "record_settlement",
     }
 )
 

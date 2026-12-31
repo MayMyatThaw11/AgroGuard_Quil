@@ -69,7 +69,21 @@ def isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     ) = saved
 
 
-def post_listing(headers=FARMER, kg=500):
+def profile_for(headers=FARMER, lat=17.1, lon=96.05):
+    url = f"{BASE}/producers"
+    mine = client.get(f"{url}/mine", headers=headers).json()
+    if mine:
+        return mine[0]["id"]
+    crops = [{"produce": "tomato", "area_ha": 1.0, "harvest_month": 3}]
+    body = {"kind": "household", "name": "Test farm", "crops": crops, "lon": lon}
+    for step in range(5):
+        made = client.post(url, json={**body, "lat": lat + step * 0.001}, headers=headers)
+        if made.status_code != 409:
+            return made.json().get("id")
+    raise AssertionError(made.text)
+
+
+def post_listing(headers=FARMER, kg=500, **extra):
     body = {
         "produce": "tomato",
         "qty_kg": kg,
@@ -77,7 +91,9 @@ def post_listing(headers=FARMER, kg=500):
         "town": "Hmawbi",
         "lat": 17.1,
         "lon": 96.05,
+        "producer_id": profile_for(headers),
         "visible_to_buyers": True,
+        **extra,
     }
     return client.post(f"{BASE}/listings", json=body, headers=headers)
 
@@ -166,7 +182,9 @@ def test_buyer_visibility_applies_before_town_totals_and_after_cache_warmup():
     payload = {**site, "town": "Hmawbi", "qty_kg": 730, "ready_on": READY}
     town = {"produce": "tomato", "on": READY}
     query = {**town, "town": "Hmawbi"}
+    payload["producer_id"] = profile_for(FARMER, site["lat"], site["lon"])
     private = {**payload, "town": "Private", "visible_to_buyers": False}
+    private["producer_id"] = profile_for(FARMER_B, site["lat"], site["lon"])
     assert client.post(f"{BASE}/listings", headers=FARMER_B, json=private).status_code == 201
 
     def read(path, params, actor=BUYER):
@@ -481,3 +499,75 @@ def test_delivery_by_other_buyer_403_and_farmer_sees_received() -> None:
     assert client.post(path, json=payload, headers=BUYER).status_code == 200
     trip = client.get(f"{BASE}/offers/{offer['id']}/trip", headers=FARMER).json()
     assert trip["delivery"].items() >= payload.items()
+
+
+def test_a_buyer_can_quote_freight_cancel_and_settle_only_their_own_sale() -> None:
+    _, order, offer = offer_flow()
+    select_offer(order, offer)
+    sale = f"{BASE}/offers/{offer['id']}"
+    quote = {"mmk": 40_000, "haulier": "Ko Aung", "valid_until": READY}
+    pay = {"kind": "payment", "mmk": 1_000, "reference": "KBZ-1"}
+    for path, body in (("freight-quote", quote), ("cancel", {"reason": "too dear"})):
+        assert client.post(f"{sale}/{path}", json=body, headers=BUYER_B).status_code == 403
+    assert client.post(f"{sale}/settlement", json=pay, headers=BUYER_B).status_code == 403
+    assert client.get(f"{sale}/settlement", headers=BUYER_B).status_code == 403
+
+    assert client.post(f"{sale}/freight-quote", json=quote, headers=BUYER).status_code == 200
+    receipt = {"received_kg": 400, "rejected_kg": 0}
+    assert client.post(f"{sale}/delivery", json=receipt, headers=BUYER).status_code == 200
+    assert client.post(f"{sale}/settlement", json=pay, headers=BUYER).status_code == 200
+    assert client.get(f"{sale}/settlement", headers=BUYER).status_code == 200
+
+
+def test_a_buyer_can_cancel_their_own_sale() -> None:
+    _, order, offer = offer_flow()
+    select_offer(order, offer)
+    path = f"{BASE}/offers/{offer['id']}/cancel"
+    assert client.post(path, json={"reason": "too dear"}, headers=BUYER).status_code == 200
+
+
+def test_farmer_and_buyer_see_the_same_price_kg_and_money() -> None:
+    listing = post_listing(ask_mmk_kg=1000).json()
+    order = post_preorder().json()
+    client.post(
+        f"{BASE}/preorders/{order['id']}/offers",
+        json={"listing_id": listing["id"], "qty_kg": 400},
+        headers=FARMER,
+    )
+    same = (
+        "status",
+        "qty_kg",
+        "goods_price_mmk_kg",
+        "arrived_kg",
+        "accepted_kg",
+        "rejected_kg",
+        "disputed_kg",
+        "reason",
+        "settlement",
+    )
+
+    def both() -> dict:
+        [mine] = client.get(f"{BASE}/offers/mine", headers=FARMER).json()
+        [theirs] = client.get(f"{BASE}/preorders/{order['id']}/offers", headers=BUYER).json()
+        assert {k: mine.get(k) for k in same} == {k: theirs.get(k) for k in same}
+        [asked] = client.get(f"{BASE}/preorders/mine", headers=BUYER).json()
+        [sale] = asked["sales"]
+        assert all(sale[k] == theirs.get(k) for k in ("status", "disputed_kg", "settlement"))
+        return mine
+
+    offered = both()
+    assert offered["goods_price_mmk_kg"] == 1000
+    select_offer(order, offered)
+    assert both()["goods_price_mmk_kg"] == 1000
+    sale = f"{BASE}/offers/{offered['id']}"
+    receipt = {"arrived_kg": 400, "rejected_kg": 20, "reason": "bruised"}
+    assert client.post(f"{sale}/delivery", json=receipt, headers=BUYER).status_code == 200
+    delivered = both()
+    assert delivered["goods_price_mmk_kg"] == delivered["settlement"]["agreed_mmk_kg"] == 1000
+    assert delivered["settlement"]["outstanding_mmk"] == delivered["accepted_kg"] * 1000
+    pay = {"kind": "payment", "mmk": 100_000, "reference": "KBZ-1"}
+    assert client.post(f"{sale}/settlement", json=pay, headers=BUYER).status_code == 200
+    assert both()["settlement"]["reported_mmk"] == 100_000
+    assert client.post(f"{sale}/settlement", json=pay, headers=FARMER).status_code == 200
+    paid = both()["settlement"]
+    assert (paid["reported_mmk"], paid["received_mmk"]) == (0, 100_000)

@@ -63,6 +63,8 @@ def _may_use_farm(caller: Any, farm_id: str) -> None:
 def _from_profile(farmer: str, body: dict[str, Any]) -> dict[str, Any]:
     producer_id = body.get("producer_id")
     if not producer_id:
+        if not isinstance(body.get("lot"), dict):
+            raise ValueError("choose the farm profile this harvest comes from")
         return body
     record = producers.require_act(farmer, str(producer_id))
     if record["crops"] and body.get("produce") not in {c["produce"] for c in record["crops"]}:
@@ -89,13 +91,17 @@ def _run(fn: Callable[..., Any], *args: Any) -> Any:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+def _for_buyer(offer: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in offer.items() if k not in ("farmer", "offered_by")}
+
+
 def _settled(actor: str, offer: dict[str, Any]) -> dict[str, Any] | None:
     return settlement.statement(actor, offer["id"]) if offer["status"] == "delivered" else None
 
 
 def _mine(farmer: str) -> list[dict[str, Any]]:
     out = []
-    mine = {row["id"] for row in market.my_listings(farmer)}
+    mine = {row["id"]: row for row in market.my_listings(farmer)}
     for offer in market.offers():
         if offer["listing_id"] not in mine:
             continue
@@ -110,6 +116,7 @@ def _mine(farmer: str) -> list[dict[str, Any]]:
             "town": order["town"],
             "needed_by": order["needed_by"],
             "price_offer_mmk_kg": order["price_offer_mmk_kg"],
+            "goods_price_mmk_kg": market.agreed_price(offer, mine[offer["listing_id"]], order)[0],
             "buyer_km": round(haul.route_km(offer), 1),
             "pickup": haul.farmer_view(haul.pickup_for(offer["id"])),
         }
@@ -124,12 +131,13 @@ def _candidates(buyer: str, preorder_id: str) -> list[dict[str, Any]]:
     rows = []
     for offer, listing in candidates:
         row = {
-            **{k: v for k, v in offer.items() if k != "farmer"},
+            **_for_buyer(offer),
             "farmer_name": listing.get("farmer_name") if listing else None,
             "ready_on": listing["ready_on"] if listing else None,
             "farm_town": listing["town"] if listing else None,
             "pickup": haul.pickup_for(offer["id"]),
             "settlement": _settled(buyer, offer),
+            "goods_price_mmk_kg": market.agreed_price(offer, listing or {}, order)[0],
         }
         if listing:
             row["checks"] = market.spec_check(order, listing)
@@ -213,12 +221,19 @@ def build(caller_dep: Any, reader_dep: Any) -> APIRouter:
     @r.get("/preorders/mine")
     def my_preorders(caller: Any = caller_dep) -> list[dict[str, Any]]:
         buyer, _ = _buyer(caller)
-        counts: dict[str, int] = {}
-        for offer in market.offers():
-            counts[offer["preorder_id"]] = counts.get(offer["preorder_id"], 0) + 1
         rows = [p for p in market.preorders() if p["buyer"] == buyer]
         rows.sort(key=lambda p: p["created_at"], reverse=True)
-        return [{**p, "offers": counts.get(p["id"], 0)} for p in rows]
+        sales: dict[str, list[dict[str, Any]]] = {p["id"]: [] for p in rows}
+        for offer in market.offers():
+            if offer["preorder_id"] in sales:
+                sales[offer["preorder_id"]].append(
+                    {
+                        **{k: offer.get(k) for k in ("status", "disputed_kg", "paid_on")},
+                        "pickup": haul.farmer_view(haul.pickup_for(offer["id"])),
+                        "settlement": _settled(buyer, offer),
+                    }
+                )
+        return [{**p, "offers": len(sales[p["id"]]), "sales": sales[p["id"]]} for p in rows]
 
     @r.post("/preorders", status_code=201)
     async def post_preorder(
@@ -368,7 +383,8 @@ def build(caller_dep: Any, reader_dep: Any) -> APIRouter:
         caller: Any = caller_dep,
     ) -> dict[str, Any]:
         buyer, _ = _buyer(caller)
-        return _run(market.select, buyer, preorder_id, offer_id, (body or {}).get("hold_hours"))
+        hold = (body or {}).get("hold_hours")
+        return _for_buyer(_run(market.select, buyer, preorder_id, offer_id, hold))
 
     @r.get("/offers/mine")
     def mine(caller: Any = caller_dep) -> list[dict[str, Any]]:
@@ -430,14 +446,16 @@ def build(caller_dep: Any, reader_dep: Any) -> APIRouter:
         offer_id: str, body: dict[str, Any] = _BODY, caller: Any = caller_dep
     ) -> dict[str, Any]:
         buyer, _ = _buyer(caller)
-        return _run(
-            haul.confirm_delivery,
-            buyer,
-            offer_id,
-            body.get("received_kg"),
-            body.get("rejected_kg", 0),
-            body.get("reason"),
-            body.get("arrived_kg"),
+        return _for_buyer(
+            _run(
+                haul.confirm_delivery,
+                buyer,
+                offer_id,
+                body.get("received_kg"),
+                body.get("rejected_kg", 0),
+                body.get("reason"),
+                body.get("arrived_kg"),
+            )
         )
 
     @r.post("/offers/{offer_id}/rejected")
@@ -452,14 +470,16 @@ def build(caller_dep: Any, reader_dep: Any) -> APIRouter:
     def cancel_offer(
         offer_id: str, body: dict[str, Any] = _BODY, caller: Any = caller_dep
     ) -> dict[str, Any]:
-        return _run(market.cancel, account_of(caller), offer_id, body.get("reason"))
+        actor = account_of(caller)
+        saved = _run(market.cancel, actor, offer_id, body.get("reason"))
+        return _for_buyer(saved) if actor == saved["buyer"] else saved
 
     @r.post("/offers/{offer_id}/freight-quote")
     def freight_quote(
         offer_id: str, body: dict[str, Any] = _BODY, caller: Any = caller_dep
     ) -> dict[str, Any]:
         buyer, _ = _buyer(caller)
-        return _run(haul.save_quote, buyer, offer_id, body)
+        return _for_buyer(_run(haul.save_quote, buyer, offer_id, body))
 
     @r.get("/offers/{offer_id}/settlement")
     def offer_statement(offer_id: str, caller: Any = caller_dep) -> dict[str, Any]:

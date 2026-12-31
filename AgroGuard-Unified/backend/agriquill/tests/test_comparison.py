@@ -177,3 +177,65 @@ def test_a_missing_release_blocks_the_transfer_only(monkeypatch, tmp_path):
     with pytest.raises(HTTPException) as exc:
         evaluate(Compare(**request, benchmark=transfer))
     assert exc.value.status_code == 503
+
+
+def test_every_assumption_keeps_its_source_unit_and_period_through_margin_and_undo(monkeypatch):
+    from agriquill.api import benchmarks
+    from agriquill.api.comparison import Compare, evaluate
+
+    row = dict(
+        region_id="Ayeyarwady",
+        crop_id="paddy",
+        season="unspecified",
+        available_on="2020-01-01",
+        yield_tonnes_per_ha=4.5,
+        reporting_period="2019-2020",
+    )
+    monkeypatch.setattr(benchmarks, "resolve", lambda key, version: row)
+    costs = dict(seed=0, field_inputs=5, labor=None, water=0, energy=0, transport=0, shared=0)
+    body = Compare(
+        context=dict(
+            mode="example",
+            farm_id="demo-delta",
+            parcel_id="P1",
+            contract_hash=None,
+            region_id="Ayeyarwady",
+            crop_id="paddy",
+            scenario_id="demo",
+        ),
+        revision=1,
+        worksheet=Worksheet(**{**sheet().model_dump(), "costs_mmk": costs}),
+        independent_yield=3,
+    )
+
+    def lineage() -> dict:
+        return {a["key"]: a for a in evaluate(body)["assumptions"]}
+
+    before = lineage()
+    assert before["yield"] == {
+        "key": "yield",
+        "value": 3,
+        "unit": "t/ha",
+        "source": "entered",
+        "period": None,
+        "uncertainty": None,
+        "estimated": True,
+    }
+    assert before["seed"]["value"] == 0 and before["seed"]["source"] == "entered"
+    assert before["labor"]["value"] is None and before["labor"]["source"] == "not_entered"
+    assert before["paddy_price"]["unit"] == "MMK/kg"
+    assert before["usable_ha"]["unit"] == "ha" and before["survival_pct"]["unit"] == "%"
+    assert before["seed"]["period"] == "2027-01-01/2027-12-31"
+    assert all(a["estimated"] and a["uncertainty"] is None for a in before.values())
+    assert evaluate(body)["difference_mmk"] is None
+
+    body.benchmark = dict(benchmark_id="f", version="t", target="aggregate_paddy_t_ha")
+    body = Compare(**body.model_dump())
+    applied = lineage()
+    assert applied["yield"]["source"] == "regional_record"
+    assert applied["yield"]["period"] == "2019-2020" and applied["yield"]["value"] == 4.5
+    assert {k: v for k, v in applied.items() if k != "yield"} == {
+        k: v for k, v in before.items() if k != "yield"
+    }
+    body.benchmark = None
+    assert lineage() == before

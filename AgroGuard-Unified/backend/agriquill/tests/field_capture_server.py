@@ -10,7 +10,7 @@ from uuid import UUID
 import uvicorn
 from pydantic import SecretStr
 
-from agriquill import live, producers, store
+from agriquill import live, producers, store, telemetry
 from agriquill.api.main import app
 from agriquill.config import get_settings
 
@@ -36,7 +36,11 @@ def seed_review(farm: str, name: str) -> str:
 
 @contextmanager
 def fixture(
-    *, market: bool = False, decisions: bool = False, map_case: bool = False
+    *,
+    market: bool = False,
+    decisions: bool = False,
+    map_case: bool = False,
+    silent_sensor: bool = False,
 ) -> Iterator[None]:
     settings = get_settings()
     with TemporaryDirectory(prefix="field-capture-") as tmp:
@@ -46,7 +50,7 @@ def fixture(
             ";Mya:fixture-mya:farmer,manager:farm_a;Tin:fixture-tin:farmer,manager:farm_a"
             if decisions
             else ""
-        )
+        ) + (";Ira:fixture-inspector:manager" if market else "")
         settings.users = SecretStr(
             "Ann:fixture-a:farmer:farm_a;Ben:fixture-b:farmer:farm_b;"
             "Bao:fixture-buyer:buyer;Bea:fixture-buyer-2:buyer;Lee:fixture-ops:it,manager;"
@@ -56,6 +60,7 @@ def fixture(
         settings.builtin_user = None
         settings.public_farms = ""
         settings.write_token = None
+        settings.telemetry_webhook_token = SecretStr("fixture-gateway")
         settings.agroguard_jwt_secret = None
         settings.agroguard_url = None
         settings.farm_market_enabled = market
@@ -81,6 +86,13 @@ def fixture(
             if map_case and farm == "farm_b":
                 text = text.replace("    location: [16.7, 95.6]\n", "")
             live.register(farm, text, "fixture")
+        if silent_sensor:
+            telemetry.ingest(
+                "farm_a-F-01-tube",
+                (datetime.now(UTC) - timedelta(hours=30)).isoformat(),
+                {"water_depth_cm": -4.0},
+                "lorawan:ttn",
+            )
         if decisions:
             for name in ("Canal", "Pump", "Drain"):
                 seed_review("farm_a", name)

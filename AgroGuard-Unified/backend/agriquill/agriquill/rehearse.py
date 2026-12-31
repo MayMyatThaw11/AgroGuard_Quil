@@ -51,7 +51,7 @@ def rehearse(
     action_day: int,
     target_cm: float,
     floor_cm: float,
-    area_ha: float,
+    area_ha: float | None,
 ) -> dict[str, Any]:
     n = min(len(band["p50"]), len(days))
     if n == 0:

@@ -10,7 +10,7 @@ from collections.abc import Callable
 from datetime import date
 from typing import Any
 
-from . import certificates, fumigation, harvests, live, lots, safety
+from . import certificates, fumigation, harvests, live, lots, reports, safety
 from .config import get_settings
 from .ledger import get_ledger
 from .onboard import _INPUTS, _banned_match
@@ -22,6 +22,9 @@ GATE_KINDS = (
     "proposal_approved",
     "proposal_rejected",
 )
+SOURCES = ("certificate", "fumigation", "harvest", "input", "lot")
+READ_TRIES = 3
+CHANGED = "INCOMPLETE: records changed while this pack was being read. Make it again"
 
 
 def _in_season(stamp: str, start: date | None, end: date | None) -> bool:
@@ -65,10 +68,47 @@ def _collect(
     return found, {"complete": not failed, "label": label, "sections": seen}
 
 
+def _revision(farm_id: str) -> list[tuple[Any, ...]]:
+    marks = ",".join("?" * len(SOURCES))
+    with _INPUTS.transaction(write=False) as tx:
+        rows = tx.conn.execute(
+            "SELECT source, key, sha256, fetched_at FROM records "
+            f"WHERE (source IN ({marks}) AND key >= ? AND key < ?) "
+            "OR (source = 'contract' AND key = ?) ORDER BY source, key",
+            (*SOURCES, f"{farm_id}|", f"{farm_id}}}", farm_id),
+        )
+        return [tuple(row) for row in rows]
+
+
 def build(
     farm_id: str, parcel_id: str, start: date | None = None, end: date | None = None
 ) -> dict[str, Any]:
     """One plot-season pack from the contract and the ledger, with a hash receipt."""
+    for _ in range(READ_TRIES):
+        before = _revision(farm_id)
+        sections = _read(farm_id, parcel_id, start, end)
+        if _revision(farm_id) == before:
+            return _sealed(sections)
+    sections["coverage"].update(complete=False, label=CHANGED)
+    return _sealed(sections)
+
+
+def _sealed(sections: dict[str, Any]) -> dict[str, Any]:
+    ledger = get_ledger(get_settings().ledger_path)
+    body = json.dumps(sections, sort_keys=True, default=str).encode("utf-8")
+    return {
+        **sections,
+        "receipt": {
+            "pack_sha256": "sha256:" + hashlib.sha256(body).hexdigest(),
+            "ledger_head": ledger.head_hash(),
+            "ledger_intact": ledger.verify(),
+            "banned_inputs": sum(1 for i in sections["inputs"] if i["banned_item"]),
+            "weather_gates": "not re-checked here; run the input audit for spray-weather gates",
+        },
+    }
+
+
+def _read(farm_id: str, parcel_id: str, start: date | None, end: date | None) -> dict[str, Any]:
     loaded = live.load(farm_id)
     verdict = loaded[1] if loaded else None
     spec = verdict["contract"] if verdict else None
@@ -138,7 +178,7 @@ def build(
             ],
         }
     )
-    sections = {
+    return {
         "coverage": coverage,
         "shipment": shipment(is_example(spec, farm_id)),
         "scope": {
@@ -163,17 +203,6 @@ def build(
         },
         "conversion": parcel.get("conversion"),
         **found,
-    }
-    body = json.dumps(sections, sort_keys=True, default=str).encode("utf-8")
-    return {
-        **sections,
-        "receipt": {
-            "pack_sha256": "sha256:" + hashlib.sha256(body).hexdigest(),
-            "ledger_head": ledger.head_hash(),
-            "ledger_intact": ledger.verify(),
-            "banned_inputs": sum(1 for i in found["inputs"] if i["banned_item"]),
-            "weather_gates": "not re-checked here; run the input audit for spray-weather gates",
-        },
     }
 
 
@@ -209,7 +238,7 @@ def to_csv(pack: dict[str, Any]) -> str:
     writer = csv.writer(out)
     writer.writerow(("section", "field", "value"))
     writer.writerow(("notice", pack["shipment"]["statement"], pack["coverage"]["label"]))
-    writer.writerows(_rows(pack))
+    writer.writerows((s, k, reports._cell(v)) for s, k, v in _rows(pack))
     return out.getvalue()
 
 

@@ -61,6 +61,7 @@ PRICE_FELL_PCT = -10.0
 CACHE_TTL_S = 60.0
 CACHE_MAX = 1000
 MAX_KG = 1_000_000
+MAX_MMK_KG = 10_000_000
 _OUTLOOKS: dict[str, tuple[float, Any]] = {}
 
 
@@ -200,6 +201,21 @@ def _number(raw: Any, field: str, low: float, high: float) -> float:
     return value
 
 
+def price_mmk(raw: Any, field: str) -> int | None:
+    if raw in (None, ""):
+        return None
+    if isinstance(raw, str) and raw.strip().isdecimal():
+        raw = int(raw)
+    if (
+        isinstance(raw, bool)
+        or not isinstance(raw, int | float)
+        or not 0 < raw <= MAX_MMK_KG
+        or raw != int(raw)
+    ):
+        raise ValueError(f"{field} must be a whole amount in kyat, up to {MAX_MMK_KG:,}")
+    return int(raw)
+
+
 def _consented(
     row: dict[str, Any], by: str, share: bool, radius_km: Any = None, days: Any = None
 ) -> dict[str, Any]:
@@ -255,9 +271,17 @@ def sells(actor: str, listing_id: str) -> bool:
 
 def my_listings(actor: str) -> list[dict[str, Any]]:
     with _STORE.transaction(write=False) as tx:
-        rows = [row for row in tx.items(LISTING) if may_sell(tx, actor, row)]
-    rows.sort(key=lambda row: row["created_at"], reverse=True)
-    return [{**row, "shared": shared(row)} for row in rows]
+        rows = [
+            {
+                **row,
+                "shared": shared(row),
+                "left_kg": max(0, row["qty_kg"] - _committed(tx, row["id"], "")[0]),
+                "revision": row.get("revision", 1),
+            }
+            for row in tx.items(LISTING)
+            if may_sell(tx, actor, row)
+        ]
+    return sorted(rows, key=lambda row: row["created_at"], reverse=True)
 
 
 def set_consent(farmer: str, listing_id: str, body: dict[str, Any]) -> dict[str, Any]:
@@ -419,7 +443,7 @@ def cancel(actor: str, offer_id: str, reason: Any) -> dict[str, Any]:
         tx.put(OFFER, offer_id, saved, URL)
         if lot and offer["status"] == "selected":
             _event(tx, "cancelled", saved, held, lot)
-            if lot.get("visible_to_buyers"):
+            if held and lot.get("visible_to_buyers"):
                 tx.put(LISTING, lot["id"], _consented(lot, "sale cancelled", False), URL)
         if pickup := tx.get(PICKUP, offer_id):
             tx.put(PICKUP, offer_id, {**pickup, "cancelled_at": now_iso()}, URL)
@@ -497,10 +521,11 @@ def _listing_record(farmer: str, body: dict[str, Any]) -> dict[str, Any]:
     area_ha = float(area) if area not in (None, "") else None
     if area_ha is not None and not 0 < area_ha < 1e6:
         raise ValueError("area_ha must be a positive number")
-    ask = body.get("ask_mmk_kg")
     ready = _day(body.get("ready_on"), "ready_on").isoformat()
     demo = bool(body.get("demo", False))
-    share = bool(body.get("visible_to_buyers", demo))
+    share = body.get("visible_to_buyers")
+    if share is not None and not isinstance(share, bool):
+        raise ValueError("visible_to_buyers must be true or false")
     record = {
         "id": f"lst-{uuid.uuid4().hex[:12]}",
         "farmer": farmer,
@@ -515,10 +540,10 @@ def _listing_record(farmer: str, body: dict[str, Any]) -> dict[str, Any]:
         "town": town,
         "lat": lat,
         "lon": lon,
-        "ask_mmk_kg": int(ask) if ask not in (None, "") else None,
+        "ask_mmk_kg": price_mmk(body.get("ask_mmk_kg"), "ask_mmk_kg"),
         "form": _form(body, produce),
         "source_lot": _source_lot(body.get("lot")),
-        "visible_to_buyers": share,
+        "visible_to_buyers": demo if demo and share is None else share,
         "outcome": None,
         "demo": demo,
         "created_at": now_iso(),
@@ -537,7 +562,7 @@ def _source_lot(raw: Any) -> str | None:
 def post_listing(farmer: str, body: dict[str, Any]) -> dict[str, Any]:
     record = _listing_record(farmer, body)
     with _STORE.transaction() as tx:
-        saved = _write_listing(tx, record)
+        saved = _write_listing(tx, record, seen=body.get("seen_revision"))
     _purge(record["town"], record["produce"])
     producer_id = record["producer_id"]
     if producer_id:
@@ -547,9 +572,18 @@ def post_listing(farmer: str, body: dict[str, Any]) -> dict[str, Any]:
     return saved
 
 
+def _same_listing(old: dict[str, Any], new: dict[str, Any]) -> bool:
+    fields = ("qty_kg", "area_ha", "ask_mmk_kg", "contributions")
+    return all(old.get(k) == new[k] for k in fields) and (
+        new["visible_to_buyers"] in (None, shared(old))
+    )
+
+
 def _write_listing(
-    tx: RecordTransaction, record: dict[str, Any], *, reuse: bool = False
+    tx: RecordTransaction, record: dict[str, Any], *, reuse: bool = False, seen: Any = None
 ) -> dict[str, Any]:
+    if not may_sell(tx, record["farmer"], record):
+        raise PermissionError("you cannot act for this farmer")
     fields = ["producer_id", "produce", "ready_on", "town", "form", "source_lot"]
     if not record["producer_id"]:
         fields.append("farmer")
@@ -568,6 +602,12 @@ def _write_listing(
             raise AllocationConflict("overallocated lot needs reconciliation")
         if reuse:
             return existing
+        if seen is not None and seen != existing.get("revision", 1):
+            if _same_listing(existing, record):
+                return existing
+            raise AllocationConflict(
+                "this harvest was changed on another device. Check it, then save again"
+            )
         if used and existing["qty_kg"] != record["qty_kg"]:
             raise AllocationConflict("cannot resize a committed lot")
         kept = (
@@ -581,13 +621,18 @@ def _write_listing(
             "inspection_log",
         )
         record.update({k: existing[k] for k in kept if k in existing})
+    record["revision"] = existing.get("revision", 1) + 1 if existing else 1
     if record["source_lot"]:
         from . import lots
 
         lots.check_listing(tx, record)
     if not record["demo"]:
         share = record["visible_to_buyers"]
-        if share or record.get("consent"):
+        if share is None:
+            record["visible_to_buyers"] = bool(existing and existing.get("visible_to_buyers"))
+        elif share and existing and shared(existing):
+            pass
+        elif share or record.get("consent"):
             record.update(_consented(record, actor, share))
     tx.put(LISTING, record["id"], record, URL)
     return record
@@ -604,7 +649,6 @@ def channel_for(buyer_kind: str) -> str:
 def _preorder_record(buyer: str, buyer_kind: str, body: dict[str, Any]) -> dict[str, Any]:
     produce, kg = _produce(body), _kg(body)
     town, lat, lon = _place(body)
-    offer = body.get("price_offer_mmk_kg")
     record = {
         "id": f"pre-{uuid.uuid4().hex[:12]}",
         "buyer": buyer,
@@ -617,7 +661,7 @@ def _preorder_record(buyer: str, buyer_kind: str, body: dict[str, Any]) -> dict[
         "town": town,
         "lat": lat,
         "lon": lon,
-        "price_offer_mmk_kg": int(offer) if offer not in (None, "") else None,
+        "price_offer_mmk_kg": price_mmk(body.get("price_offer_mmk_kg"), "price_offer_mmk_kg"),
         "form": _form(body, produce),
         "spec": _spec(body.get("spec")),
         "target_listing_ids": list(body.get("target_listing_ids") or []),
@@ -692,6 +736,12 @@ def listings() -> list[dict[str, Any]]:
 
 def buyer_listings() -> list[dict[str, Any]]:
     return [row for row in listings() if shared(row)]
+
+
+def town_stock(buyer_view: bool) -> list[dict[str, Any]]:
+    if not buyer_view:
+        return listings()
+    return [row for row in buyer_listings() if in_reach(row, math.inf)]
 
 
 def preorders() -> list[dict[str, Any]]:
@@ -783,6 +833,7 @@ def _write_offer(
         "preorder_id": order["id"],
         "listing_id": listing["id"],
         "farmer": listing["farmer"],
+        "offered_by": farmer,
         "ask_mmk_kg": listing.get("ask_mmk_kg"),
         "buyer": order["buyer"],
         "qty_kg": kg,
@@ -800,6 +851,8 @@ def _check_selection(
         raise AllocationConflict("the order or offer is no longer open")
     if not lot or lot["farmer"] != offer["farmer"] or lot["produce"] != order["produce"]:
         raise AllocationConflict("listing no longer matches the order")
+    if not may_sell(tx, offer.get("offered_by", offer["farmer"]), lot):
+        raise AllocationConflict("whoever made this offer can no longer sell for this farmer")
     if order["target_listing_ids"] and lot["id"] not in order["target_listing_ids"]:
         raise AllocationConflict("listing is outside the order")
     if unmet := _unmet(order, lot):
@@ -972,7 +1025,7 @@ def towns_balance(
     hit = None if buyer_view else _OUTLOOKS.get(key)
     if hit and hit[0] > time.time():
         return hit[1]
-    stock = buyer_listings() if buyer_view else listings()
+    stock = town_stock(buyer_view)
     names = {x["town"] for x in stock if x["produce"] == produce}
     names |= {p["town"] for p in preorders() if p["produce"] == produce and p["status"] == "open"}
     rows = []
@@ -1015,7 +1068,7 @@ def outlook(
     if hit and hit[0] > time.time():
         return hit[1]
 
-    stock = buyer_listings() if buyer_view else listings()
+    stock = town_stock(buyer_view)
     here = _balance(town, produce, on_day, stock)
     towns = {
         x["town"]

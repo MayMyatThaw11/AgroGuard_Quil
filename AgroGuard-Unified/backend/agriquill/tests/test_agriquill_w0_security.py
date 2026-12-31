@@ -16,7 +16,7 @@ from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from agriquill import safety, store, telemetry
+from agriquill import live, safety, store, telemetry
 from agriquill.api.main import create_app, require_sign_in_configured
 from agriquill.api.main import router as agriquill_router
 from agriquill.config import Settings, get_settings
@@ -313,7 +313,10 @@ def test_an_overall_limit_caps_many_callers_together(clock: Clock) -> None:
     assert _phase_a(ana).status_code == 429
 
 
-def test_the_farm_limit_counts_across_callers(clock: Clock) -> None:
+def test_the_farm_limit_counts_across_callers(
+    clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(live, "build_live", lambda farm_id: {"status": "OK", "tasks": []})
     ana = {"X-AgriQuill-Write-Token": "ana-code"}
     body = {**VALVE, "farm_id": DEMO}
     for i in range(5):

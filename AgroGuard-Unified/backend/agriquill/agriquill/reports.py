@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import threading
 from collections.abc import Iterable, Mapping
 from datetime import date
 from typing import Any
@@ -14,6 +15,8 @@ from .regions import ASEAN_BOXES
 from .store import RecordCache, RecordConflict, now_iso, record_id
 
 _STORE = RecordCache("contracts.sqlite")
+_SCAN = threading.Lock()
+SCAN_WAIT_S = 10.0
 REGIONS = (
     "ayeyarwady",
     "bago",
@@ -53,6 +56,10 @@ EXPORT_FIELDS = (
 
 
 class UnknownFarm(LookupError):
+    pass
+
+
+class ReportBusy(RuntimeError):
     pass
 
 
@@ -184,7 +191,12 @@ def _rows(
 ) -> list[dict[str, Any]]:
     reviews = {r["farm_id"]: r for r in _STORE.items("farm_region")}
     users = _memberships(people)
-    return [_farm_row(f, reviews, users, since, until) for f in enrolled()]
+    if not _SCAN.acquire(timeout=SCAN_WAIT_S):
+        raise ReportBusy("another farm report is being prepared")
+    try:
+        return [_farm_row(f, reviews, users, since, until) for f in enrolled()]
+    finally:
+        _SCAN.release()
 
 
 def country_report(
@@ -230,12 +242,18 @@ def farm_detail(farm_id: str, people: Iterable[Mapping[str, Any]]) -> dict[str, 
     people = list(people)
     reviews = {r["farm_id"]: r for r in _STORE.items("farm_region")}
     row = _farm_row(farm_id, reviews, _memberships(people), None, None)
+    spec = _spec(farm_id) or {"farm": {}, "parcels": []}
     return {
         **_shown(row),
         "users": [
             {"account": p["account"], "name": p["name"]} for p in people if farm_id in p["farms"]
         ],
         "region_review": reviews.get(farm_id),
+        "location": spec["farm"].get("location"),
+        "parcel_list": [
+            {"id": p["id"], "area_ha": p.get("area_ha"), "crop_id": p.get("crop_id")}
+            for p in spec["parcels"]
+        ],
         "harvests": [
             {
                 "id": h["id"],
@@ -269,6 +287,32 @@ def export_csv(
         shown = _shown(row)
         writer.writerow({k: _cell(shown[k]) for k in EXPORT_FIELDS})
     return out.getvalue()
+
+
+def record_return(body: Mapping[str, Any], actor: str) -> dict[str, Any]:
+    if body["farm_id"] not in enrolled():
+        raise UnknownFarm(body["farm_id"])
+    same = ("farm_id", "kind", "period", "price_basis")
+    with _STORE.transaction() as tx:
+        rows = [r for r in tx.items("farm_return") if all(r[k] == body[k] for k in same)]
+        last = max(rows, key=lambda r: r["revision"], default=None)
+        if last and all(last[k] == v for k, v in body.items()):
+            return dict(last)
+        revision = last["revision"] + 1 if last else 1
+        row = {**body, "revision": revision, "entered_by": actor, "entered_at": now_iso()}
+        key = record_id(*(str(body[k]) for k in same), str(revision))
+        digest = tx.put("farm_return", key, row, f"agriquill:farm_return/{body['farm_id']}")
+    get_ledger(get_settings().ledger_path).append(
+        "farm_return_recorded",
+        {"farm_id": body["farm_id"], "revision": revision, "sha256": digest},
+    )
+    return row
+
+
+def returns() -> list[dict[str, Any]]:
+    return sorted(
+        _STORE.items("farm_return"), key=lambda r: (r["entered_at"], r["farm_id"], r["revision"])
+    )
 
 
 def value_added(

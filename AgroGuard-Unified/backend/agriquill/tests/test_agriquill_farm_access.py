@@ -523,6 +523,7 @@ def test_capture_does_not_depend_on_weather_or_allow_cross_farm_access():
     url = f"{BASE}/contracts/{A}/capture"
     assert client.get(url, headers=ANN).json() == {
         "farm_id": A,
+        "name": "Test farm",
         "plots": [{"id": "F-01", "device_id": "farm_a-F-01-tube"}],
     }
     crop = client.get(url + "?include_crop=true", headers=ANN)
