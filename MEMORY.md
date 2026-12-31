@@ -2,9 +2,24 @@
 
 This is shared repository context. Refresh it from Git, the four registers and the latest run manifests before relying on it. Keep personal notes and credentials out of this file.
 
-## Resume here · 30 December 2026
+## Resume here · 1 January 2027
 
-**Spiral 1 is open.** Its remaining rows need a reviewed Burmese speaker, a real phone in airplane mode, 72 elapsed hours, or fresh evidence for access cases. Spirals 2 to 5 are coded. [Their results](tasks/spiral-2-5-results.md) name the proof for each row and what is left. No spiral has been accepted. Read [current ownership](.collaboration/TASKS.md) before claiming a file. Work is on `codex/farm-sim`, which starts from `codex/agriqill-workflows`. No deployment is implied.
+Work is on `codex/farm-sim`. No spiral has been accepted. [What is left in each row](tasks/spiral-2-5-results.md) · [Who owns what](.collaboration/TASKS.md)
+
+### Next goal: bring the farm map into `feature/unified-workspace`
+
+That is the default branch. Since the two split, it gained the Crop Rotation app (Garvesty) in five commits. A trial merge on 1 January had no conflicts. Both sides changed `AgroGuard-Unified/AGENTS.md` and `apps/agroguard-web/vite.config.js`, in different places. Nothing has been merged yet.
+
+1. Run `git fetch`, then repeat the trial with `git merge-tree --write-tree --name-only HEAD origin/feature/unified-workspace`. It writes nothing. An exit code of 0 means no conflicts.
+2. On `codex/farm-sim`, run `git merge origin/feature/unified-workspace`. Test here first, so the default branch stays usable. Uncommitted Antigravity files may still be in the folder: leave them out of the merge commit.
+3. In `vite.config.js`, check that both parts survived: `fieldShell()` in `plugins` (the farmer's offline app) and `cropRotationProxy` in both proxy blocks.
+4. Install the packages in `apps/crop-rotation/frontend`. Crop Rotation uses port 5174, and its optional API uses 8020.
+5. Run `npm run verify:farm-map`, the Crop Rotation checks listed in `AgroGuard-Unified/AGENTS.md`, and the gateway check. Then open `/farmsim/` and `/crop-rotation` through the gateway on port 4000.
+6. Open a pull request into `feature/unified-workspace` and ask the Crop Rotation author to review it. Merge only with the owner's approval.
+
+Do not retrain, move or reformat anything under `apps/crop-rotation/data` or `pipeline`. Check whether the farmer's offline worker still works beside the framed app: a clean text merge does not prove that.
+
+## Earlier checkpoints · December 2026
 
 | Source checkpoint | What changed | Reproduction |
 |---|---|---|
@@ -26,10 +41,23 @@ Use `python tasks/verify_spiral.py` for current register counts. The earlier ful
 - Listings are hidden from buyers until the farmer records consent. Older listings have none.
 - AgroGuard refuses its demo reset in production and accepts only configured addresses for the AI provider check.
 
-## Look and flood warnings · 31 December 2026
+## Look and flood warnings · 1 January 2027
 
-- **Art style:** Burmese, minimal and low profile. One slim painted scene that carries real information, on a quiet screen. Follow [the art style guide](AgroGuard-Unified/docs/FARM_MAP_ART_STYLE.md) for every farm map screen.
-- **Flood lines:** the river map, the farm page and the farmer's phone share the lines in `agriquill/data/flood.py`. They were tested on past river readings, not on forecasts made in advance, and the weather and hydrology department has not agreed them. [How they were tested](AgroGuard-Unified/docs/FARM_MAP_HANDOFF.md#rivers-and-floods).
+- **Art style:** Burmese, minimal, low profile, with very round cards. Follow [the art style guide](AgroGuard-Unified/docs/FARM_MAP_ART_STYLE.md) for every farm map screen.
+- **Flood lines:** the river map, the farm page and the farmer's phone share the lines in `agriquill/data/flood.py`. They were tested on past river readings, not on forecasts made in advance, and the weather and hydrology department has not agreed them. Do not call this an official warning. [How they were tested](AgroGuard-Unified/docs/FARM_MAP_HANDOFF.md#rivers-and-floods).
+- **Farmer to IT:** opening the warning and ticking a step reach the IT desk. IT can look but cannot tick for a farmer. [The routes](.collaboration/CONTRACTS.md).
+- **Not proven:** real weather or a real warning seen on a real phone, and the Burmese wording, which no native reader has checked.
+
+### What went wrong, so it is not repeated
+
+| Mistake | Rule |
+|---|---|
+| The first flood picture drew 30 days as one water surface. It looked like a hill of water. | One picture shows one moment. Days go on a separate control. |
+| The warning vanished when the phone lost its signal. | Test each warning offline. Keep the last good copy and show its time. |
+| The server refused today's date between midnight and 06:30 in Myanmar. | Compare typed dates with `store.latest_local_date()`, never with the UTC date. |
+| Tests passed while a card contradicted itself. | Look at the screenshots as well. Read the headline and the picture together. |
+| A formatter run over a whole folder changed a file outside the task. | Format named files only. |
+| Eleven rows stayed open after their tests existed. | Update the register in the same commit as the proof. |
 
 ## Next independent work
 

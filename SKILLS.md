@@ -62,6 +62,17 @@ try {
 } finally { Pop-Location }
 ```
 
+Then review the images. These steps follow the `impeccable` and `unslop` skills, and work without them:
+
+1. Ask what a first-time farmer would think happened. Fix anything that misleads before anything that is ugly.
+2. Look for text that wraps, repeats the picture, or is under 11 px on a phone.
+3. Check that one colour has one meaning, and that a coloured border means danger or caution.
+4. Try no data, no signal, an extreme value and Burmese text.
+5. For movement, check that `prefers-reduced-motion` stops every loop. Measure smoothness with the processor slowed 6 times and nothing else running. A second browser halved the result here.
+6. Fix, render again, and stop when nothing material is left.
+
+To test a farmer and IT together, run `floodDesk.smoke.mjs`. It needs the test server started with its flood option, which `run_spiral1.py --suite full` does.
+
 ## Inspect the evidence
 
 - Read `run.json` first. Match the Git revision, source changes, UTC interval, shell fingerprint and completed cases to the claim. Review stderr in the failing case's log. Run a new directory after a correction. A failure stops the runner, so later cases are unverified until repeated.
