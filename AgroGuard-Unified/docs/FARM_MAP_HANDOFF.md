@@ -248,3 +248,23 @@ The farm map opens on Myanmar. The 15 states, regions and union territory are ou
 - `township_agricultural_data.csv` is randomly generated and is not used here. MIMU township borders need written permission for online use and are not used either.
 - Rebuild the Myanmar files with [build_mm_townships.py](../apps/agroguard-web/scripts/build_mm_townships.py). Its header lists the inputs.
 - Checks: `overview_map.test.ts`, `myanmar_farmland.test.ts` and `myanmarFarmland.smoke.mjs`.
+
+### Rivers and floods
+
+The Rivers and floods button on the Myanmar map shades each township by the share of its land within 5 m of sea level, draws the main rivers and marks 17 official gauge towns. The card gives a 30-day outlook for each town, or the official readings from the flood of 7 August 2015.
+
+| Shown | Source | Licence or terms | Limits |
+|---|---|---|---|
+| River outlook | Copernicus GloFAS v4 through the Open-Meteo flood API, 0.05 degree cells | Open-Meteo free tier is for non-commercial use. GloFAS has its own licence, not yet read | River flow, not water depth on a field. No tides, storm surge, local rain or embankments |
+| Danger levels and 2015 to 2017 readings | DMH daily water level bulletins, moezala.gov.mm | Confirm reuse terms | Levels may have been revised since |
+| Low land | Copernicus DEM GLO-90 | Free with attribution | Includes trees and roofs. Can be several metres off |
+| River paths | Natural Earth 1:10m | Public domain | Simplified. Few delta channels |
+
+- **Watch** means at least a 30% chance of passing 75% of the 2-year flood flow. **High** means at least a 50% chance of passing the full 2-year flow. A missing forecast shows as No forecast and never as Low.
+- The 2-year flow alone was too high a line. It flagged 10 of 22 readings that were over their danger level. With the line set on two years and judged on the third, it flagged 18 of 22 and gave 26 false alarms in 199 readings, over 13 days. This tests modelled flow on the day. Forecasts made in advance are not tested yet.
+- The same two lines, set in `data/flood.py`, drive the river map, the own-farm page and the farmer's phone. The test covers 17 towns on large rivers. Farms beside small streams use the same rule without that evidence.
+- The farmer's phone shows a flood card for their own farm. A warning sits at the top with the date and what to do. A quiet or missing outlook sits below today's work. It needs a signal: the outlook is not stored on the phone.
+- A national warning standard would also need DMH to agree the lines and a test of forecasts made in advance.
+- Forecasts are cached for six hours on the server. If a refresh fails, the last good copy is shown with its time.
+- Rebuild with [build_mm_rivers.py](../backend/agriquill/scripts/build_mm_rivers.py) and [build_mm_lowland.py](../apps/agroguard-web/scripts/build_mm_lowland.py). The readings are in [mm_gauge_readings.csv](../backend/agriquill/scripts/mm_gauge_readings.csv).
+- Checks: `test_agriquill_rivers.py`, `river_watch.test.ts`, `flood_notice.test.ts`, `riverWatch.smoke.mjs` and `floodCard.smoke.mjs`.

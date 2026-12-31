@@ -3,12 +3,13 @@ import { ex, getProp, zoomInterp } from './mapExpr.ts';
 import { MAP_COLOR, POI_COLOR, STATUS_COLOR } from './farmMapTheme.ts';
 import { OVERVIEW_ZOOM } from './overviewMap.ts';
 import { SHARE_COLORS, SHARE_STEPS } from './mmFarmland.ts';
+import { FLOOD_COLORS, LOW_COLORS, LOW_STEPS, type FloodLevel } from './riverWatch.ts';
 import type { LayerFlags, LayerKey } from './farmMapLayerKeys.ts';
 import type { PoiType } from './farmMapTypes.ts';
 
 export { OVERVIEW_ZOOM };
 
-export const PLAIN_SOURCES = ['aq-soil', 'aq-fields', 'aq-bounds', 'aq-canals', 'aq-risk', 'aq-wx', 'aq-temps', 'aq-pois', 'aq-regions', 'aq-route', 'aq-route-pts', 'aq-veh', 'aq-sel', 'aq-own', 'aq-trace', 'aq-sites', 'aq-balance', 'aq-mm-towns', 'aq-mm-divisions', 'aq-mm-names'];
+export const PLAIN_SOURCES = ['aq-soil', 'aq-fields', 'aq-bounds', 'aq-canals', 'aq-risk', 'aq-wx', 'aq-temps', 'aq-pois', 'aq-regions', 'aq-route', 'aq-route-pts', 'aq-veh', 'aq-sel', 'aq-own', 'aq-trace', 'aq-sites', 'aq-balance', 'aq-mm-towns', 'aq-mm-divisions', 'aq-mm-names', 'aq-mm-rivers', 'aq-mm-stations'];
 
 export interface LayerEntry {
   spec: LayerSpecification;
@@ -60,16 +61,24 @@ function countryLayers(): LayerEntry[] {
   const layer = (id: string, maxzoom: number, test: string): LayerEntry => ({ spec: { id, type: 'symbol', source: 'aq-regions', maxzoom, filter: ex(test, getProp('country'), 'Myanmar'), layout: { 'icon-image': getProp('icon'), 'icon-allow-overlap': true, 'icon-ignore-placement': false, 'symbol-sort-key': ex('-', 0, getProp('lat')), 'icon-size': zoomInterp(3, 0.62, 4, 0.8, 5, 1.1) }, paint: { 'icon-opacity': zoomInterp(5, 1, OVERVIEW_ZOOM, 0) } } });
   return [layer('regions', OVERVIEW_ZOOM, '!='), layer('regions-myanmar', FARMLAND_FROM, '==')];
 }
+const round = { 'line-cap': 'round', 'line-join': 'round' } as const;
+const steps = (prop: string, stops: readonly number[], colors: readonly string[]) => ex('step', getProp(prop), colors[0], ...stops.flatMap((step, i) => [step, colors[i + 1]]));
+export const TOWN_FILL = { crops: steps('share', SHARE_STEPS, SHARE_COLORS), floods: steps('low', LOW_STEPS, LOW_COLORS) };
+// Placed by hand, so all 15 names fit once the map is this wide. Phones start further out.
+export const DIVISION_OVERLAP = ex('step', ['zoom'], 'never', 4.6, 'always');
+const byLevel = <T,>(of: (level: FloodLevel) => T) => ex('match', getProp('level'), 'high', of('high'), 'watch', of('watch'), 'low', of('low'), of('unknown'));
+
 function farmlandLayers(): LayerEntry[] {
   const common = { minzoom: FARMLAND_FROM, maxzoom: FARMLAND_TO };
   const fade = (value: number) => zoomInterp(7, value, FARMLAND_TO, 0);
-  const share = ex('step', getProp('share'), SHARE_COLORS[0], ...SHARE_STEPS.flatMap((step, i) => [step, SHARE_COLORS[i + 1]]));
   return [
-    { before: BEFORE, spec: { id: 'mm-towns', type: 'fill', source: 'aq-mm-towns', ...common, paint: { 'fill-color': share, 'fill-opacity': fade(0.88) } } },
+    { before: BEFORE, spec: { id: 'mm-towns', type: 'fill', source: 'aq-mm-towns', ...common, paint: { 'fill-color': TOWN_FILL.crops, 'fill-opacity': fade(0.88) } } },
     { before: BEFORE, spec: { id: 'mm-town-lines', type: 'line', source: 'aq-mm-towns', ...common, paint: { 'line-color': '#ffffff', 'line-width': zoomInterp(4, 0.4, 7, 1.2), 'line-opacity': fade(0.75) } } },
+    { before: BEFORE, spec: { id: 'mm-rivers', type: 'line', source: 'aq-mm-rivers', ...common, layout: round, paint: { 'line-color': '#2f7fb8', 'line-width': zoomInterp(4, 1.3, 7, 3.4), 'line-opacity': fade(0.95) } } },
     { before: BEFORE, spec: { id: 'mm-division-lines', type: 'line', source: 'aq-mm-divisions', ...common, layout: { 'line-join': 'round' }, paint: { 'line-color': '#23403c', 'line-width': zoomInterp(4, 1, 7, 2), 'line-opacity': fade(0.9) } } },
     { before: BEFORE, spec: { id: 'mm-division-on', type: 'line', source: 'aq-mm-divisions', ...common, filter: ex('==', getProp('division'), ''), layout: { 'line-join': 'round' }, paint: { 'line-color': '#b8402a', 'line-width': 3.5, 'line-opacity': fade(1) } } },
-    { spec: { id: 'mm-names', type: 'symbol', source: 'aq-mm-names', ...common, layout: { 'icon-image': getProp('icon'), 'icon-padding': 1, 'icon-size': zoomInterp(4, 0.86, 6, 1.15) }, paint: { 'icon-opacity': fade(1) } } },
+    { spec: { id: 'mm-stations', type: 'circle', source: 'aq-mm-stations', ...common, paint: { 'circle-color': byLevel((l) => FLOOD_COLORS[l]), 'circle-radius': byLevel((l) => (l === 'high' ? 8 : l === 'watch' ? 7 : 5)), 'circle-stroke-color': MAP_COLOR.white, 'circle-stroke-width': 2, 'circle-opacity': fade(1), 'circle-stroke-opacity': fade(1) } } },
+    { spec: { id: 'mm-names', type: 'symbol', source: 'aq-mm-names', ...common, layout: { 'icon-image': getProp('icon'), 'icon-overlap': DIVISION_OVERLAP, 'icon-offset': ex('case', ex('has', 'level'), ['literal', [0, -17]], ['literal', [0, 0]]), 'icon-padding': 1, 'icon-size': zoomInterp(4, 0.86, 6, 1.15) }, paint: { 'icon-opacity': fade(1) } } },
   ];
 }
 export const FIELD_FILL_OPACITY = { map: 0.92, satellite: 0.74 } as const;
@@ -77,7 +86,6 @@ const byStatus = (risk: string, watch: string, ok: string) => ex('match', getPro
 const STATUS_FILL = byStatus(STATUS_COLOR.risk, STATUS_COLOR.watch, STATUS_COLOR.ok);
 const FIELD_EDGE = byStatus(STATUS_COLOR.risk, STATUS_COLOR.watch, MAP_COLOR.white);
 export const hoverOpacity = (normal: number) => ex('case', ex('boolean', ex('feature-state', 'hover'), false), 1, normal);
-const round = { 'line-cap': 'round', 'line-join': 'round' } as const;
 
 function poiLayer(id: string, type: PoiType, minzoom: number): LayerEntry {
   return {

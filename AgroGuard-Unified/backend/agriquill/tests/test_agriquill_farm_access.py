@@ -518,6 +518,17 @@ def test_field_workspace_is_assigned_by_server_and_public_demo_is_excluded():
     assert client.get(f"{BASE}/contracts/{A}/monitoring", headers=ANN).status_code == 403
 
 
+def test_a_farmer_reads_the_flood_outlook_of_their_own_farm_only(monkeypatch):
+    get_settings().users = SecretStr("Ann:code-a:farmer:farm_a; Ben:code-b:buyer")
+    monkeypatch.setattr("agriquill.live.risk", lambda farm: {"farm_id": farm, "level": "watch"})
+    own = client.get(f"{BASE}/contracts/{A}/risk", headers=ANN)
+    assert own.status_code == 200 and own.json()["level"] == "watch"
+    for farm in (B, DEMO):
+        assert client.get(f"{BASE}/contracts/{farm}/risk", headers=ANN).status_code == 403
+    assert client.get(f"{BASE}/contracts/{A}/risk", headers=BEN).status_code == 403
+    assert client.get(f"{BASE}/rivers/myanmar", headers=ANN).status_code == 403
+
+
 def test_capture_does_not_depend_on_weather_or_allow_cross_farm_access():
     get_settings().users = SecretStr("Ann:code-a:farmer:farm_a; Ben:code-b:buyer")
     url = f"{BASE}/contracts/{A}/capture"

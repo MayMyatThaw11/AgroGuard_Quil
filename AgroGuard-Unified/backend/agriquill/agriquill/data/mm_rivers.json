@@ -1,0 +1,304 @@
+{
+ "replay": {
+  "date": "2015-08-07",
+  "source": "https://www.moezala.gov.mm/en/forecast/2588"
+ },
+ "check": {
+  "days": 13,
+  "over": 22,
+  "caught": 18,
+  "under": 199,
+  "false_alarms": 26
+ },
+ "stations": [
+  {
+   "id": "myitkyina",
+   "name": "Myitkyina",
+   "my": "မြစ်ကြီးနား",
+   "river": "Ayeyarwady",
+   "lat": 25.38,
+   "lon": 97.4,
+   "cell": [
+    97.375,
+    25.375
+   ],
+   "years": 23,
+   "watch": 11458,
+   "high": 15278,
+   "danger_cm": 1200,
+   "gauge_2015_cm": 532
+  },
+  {
+   "id": "bhamo",
+   "name": "Bhamo",
+   "my": "ဗန်းမော်",
+   "river": "Ayeyarwady",
+   "lat": 24.26,
+   "lon": 97.23,
+   "cell": [
+    97.175,
+    24.225
+   ],
+   "years": 23,
+   "watch": 14424,
+   "high": 19232,
+   "danger_cm": 1150,
+   "gauge_2015_cm": 709
+  },
+  {
+   "id": "katha",
+   "name": "Katha",
+   "my": "ကသာ",
+   "river": "Ayeyarwady",
+   "lat": 24.18,
+   "lon": 96.33,
+   "cell": [
+    96.325,
+    24.175
+   ],
+   "years": 23,
+   "watch": 14847,
+   "high": 19796,
+   "danger_cm": 1040,
+   "gauge_2015_cm": 639
+  },
+  {
+   "id": "mandalay",
+   "name": "Mandalay",
+   "my": "မန္တလေး",
+   "river": "Ayeyarwady",
+   "lat": 21.98,
+   "lon": 96.06,
+   "cell": [
+    96.025,
+    21.975
+   ],
+   "years": 23,
+   "watch": 16100,
+   "high": 21466,
+   "danger_cm": 1260,
+   "gauge_2015_cm": 954
+  },
+  {
+   "id": "nyaung_oo",
+   "name": "Nyaung Oo",
+   "my": "ညောင်ဦး",
+   "river": "Ayeyarwady",
+   "lat": 21.2,
+   "lon": 94.91,
+   "cell": [
+    94.925,
+    21.225
+   ],
+   "years": 23,
+   "watch": 31065,
+   "high": 41420,
+   "danger_cm": 2120,
+   "gauge_2015_cm": 2168
+  },
+  {
+   "id": "magway",
+   "name": "Magway",
+   "my": "မကွေး",
+   "river": "Ayeyarwady",
+   "lat": 20.15,
+   "lon": 94.92,
+   "cell": [
+    94.875,
+    20.175
+   ],
+   "years": 23,
+   "watch": 31478,
+   "high": 41971,
+   "danger_cm": 1700,
+   "gauge_2015_cm": 1733
+  },
+  {
+   "id": "pyay",
+   "name": "Pyay",
+   "my": "ပြည်",
+   "river": "Ayeyarwady",
+   "lat": 18.82,
+   "lon": 95.21,
+   "cell": [
+    95.175,
+    18.825
+   ],
+   "years": 23,
+   "watch": 32147,
+   "high": 42863,
+   "danger_cm": 2900,
+   "gauge_2015_cm": 2962
+  },
+  {
+   "id": "hinthada",
+   "name": "Hinthada",
+   "my": "ဟင်္သာတ",
+   "river": "Ayeyarwady",
+   "lat": 17.65,
+   "lon": 95.46,
+   "cell": [
+    95.425,
+    17.675
+   ],
+   "years": 23,
+   "watch": 32751,
+   "high": 43668,
+   "danger_cm": 1342,
+   "gauge_2015_cm": 1456
+  },
+  {
+   "id": "hkamti",
+   "name": "Hkamti",
+   "my": "ခန္တီး",
+   "river": "Chindwin",
+   "lat": 26.0,
+   "lon": 95.69,
+   "cell": [
+    95.675,
+    25.975
+   ],
+   "years": 23,
+   "watch": 9168,
+   "high": 12224,
+   "danger_cm": 1360,
+   "gauge_2015_cm": 520
+  },
+  {
+   "id": "homalin",
+   "name": "Homalin",
+   "my": "ဟုမ္မလင်း",
+   "river": "Chindwin",
+   "lat": 24.87,
+   "lon": 94.91,
+   "cell": [
+    94.875,
+    24.825
+   ],
+   "years": 23,
+   "watch": 12569,
+   "high": 16759,
+   "danger_cm": 2900,
+   "gauge_2015_cm": 2508
+  },
+  {
+   "id": "mawlaik",
+   "name": "Mawlaik",
+   "my": "မော်လိုက်",
+   "river": "Chindwin",
+   "lat": 23.64,
+   "lon": 94.41,
+   "cell": [
+    94.375,
+    23.625
+   ],
+   "years": 23,
+   "watch": 13652,
+   "high": 18203,
+   "danger_cm": 1230,
+   "gauge_2015_cm": 840
+  },
+  {
+   "id": "kalewa",
+   "name": "Kalewa",
+   "my": "ကလေးဝ",
+   "river": "Chindwin",
+   "lat": 23.2,
+   "lon": 94.3,
+   "cell": [
+    94.275,
+    23.175
+   ],
+   "years": 23,
+   "watch": 14545,
+   "high": 19393,
+   "danger_cm": 1550,
+   "gauge_2015_cm": 1214
+  },
+  {
+   "id": "monywa",
+   "name": "Monywa",
+   "my": "မုံရွာ",
+   "river": "Chindwin",
+   "lat": 22.1,
+   "lon": 95.13,
+   "cell": [
+    95.075,
+    22.075
+   ],
+   "years": 23,
+   "watch": 14793,
+   "high": 19724,
+   "danger_cm": 1000,
+   "gauge_2015_cm": 968
+  },
+  {
+   "id": "toungoo",
+   "name": "Toungoo",
+   "my": "တောင်ငူ",
+   "river": "Sittaung",
+   "lat": 18.94,
+   "lon": 96.45,
+   "cell": [
+    96.425,
+    18.875
+   ],
+   "years": 23,
+   "watch": 1448,
+   "high": 1931,
+   "danger_cm": 600,
+   "gauge_2015_cm": 376
+  },
+  {
+   "id": "madauk",
+   "name": "Madauk",
+   "my": "မဒေါက်",
+   "river": "Sittaung",
+   "lat": 17.92,
+   "lon": 96.85,
+   "cell": [
+    96.825,
+    17.875
+   ],
+   "years": 23,
+   "watch": 3776,
+   "high": 5034,
+   "danger_cm": 1070,
+   "gauge_2015_cm": 1152
+  },
+  {
+   "id": "hpa_an",
+   "name": "Hpa-An",
+   "my": "ဘားအံ",
+   "river": "Thanlwin",
+   "lat": 16.88,
+   "lon": 97.63,
+   "cell": [
+    97.575,
+    16.875
+   ],
+   "years": 23,
+   "watch": 10609,
+   "high": 14145,
+   "danger_cm": 750,
+   "gauge_2015_cm": 757
+  },
+  {
+   "id": "bago",
+   "name": "Bago",
+   "my": "ပဲခူး",
+   "river": "Bago",
+   "lat": 17.33,
+   "lon": 96.48,
+   "cell": [
+    96.425,
+    17.225
+   ],
+   "years": 23,
+   "watch": 936,
+   "high": 1248,
+   "danger_cm": 910,
+   "gauge_2015_cm": 764
+  }
+ ]
+}

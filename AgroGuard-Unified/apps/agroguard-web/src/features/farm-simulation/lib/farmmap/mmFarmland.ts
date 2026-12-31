@@ -1,6 +1,7 @@
 import type { FeatureCollection } from 'geojson';
 import { MYANMAR_DIVISIONS } from '../myanmarLocations.ts';
 import crops from './mm-division-crops.json' with { type: 'json' };
+import lowland from './mm-lowland.json' with { type: 'json' };
 import divisions from './mm-divisions.json' with { type: 'json' };
 
 export interface TownProps {
@@ -10,6 +11,10 @@ export interface TownProps {
   division: string;
   cropHa: number | null;
   share: number | null;
+  /** Percent of the land within 5 m of sea level. */
+  low: number;
+  /** Median height in metres above sea level. */
+  height: number;
 }
 
 export type DivisionId = keyof typeof crops.divisions;
@@ -26,9 +31,19 @@ export const divisionShapes = divisions as FeatureCollection;
 export const cropsOf = (id: DivisionId) => crops.divisions[id];
 export const CROP_YEAR = crops.year.replace(/-20/, '–');
 
+const heights = lowland.towns as Record<string, number[]>;
+
+export const withHeights = (raw: FeatureCollection): FeatureCollection => ({
+  ...raw,
+  features: raw.features.map((f) => {
+    const [low, height] = heights[f.properties?.id];
+    return { ...f, properties: { ...f.properties, low, height } };
+  }),
+});
+
 let towns: Promise<FeatureCollection> | null = null;
 export function loadTowns(): Promise<FeatureCollection> {
-  towns ??= import('./mm-townships.json').then((m) => m.default as FeatureCollection).catch((error: unknown) => {
+  towns ??= import('./mm-townships.json').then((m) => withHeights(m.default as FeatureCollection)).catch((error: unknown) => {
     towns = null;
     throw error;
   });

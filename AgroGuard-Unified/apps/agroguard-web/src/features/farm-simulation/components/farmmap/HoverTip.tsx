@@ -47,7 +47,7 @@ function describe(info: HoverInfo): Copy {
     case 'township': {
       const my = getLang() === 'my';
       const division = DIVISIONS.find((d) => d.id === info.division);
-      return { title: (my && info.my) || info.name, sub: my ? `စိုက်ပျိုးမြေ ${info.share}%` : `${info.share}% cropland`, extra: (my ? division?.my : division?.name) ?? null };
+      return { title: (my && info.my) || info.name, sub: info.floods ? (my ? `၅ မီတာအောက် မြေ ${info.low}%` : `${info.low}% within 5 m of sea level`) : my ? `စိုက်ပျိုးမြေ ${info.share}%` : `${info.share}% cropland`, extra: (my ? division?.my : division?.name) ?? null };
     }
     case 'region':
       return { title: info.country, sub: tr('farmMap.tip.flyIn', { n: info.n }), extra: null };

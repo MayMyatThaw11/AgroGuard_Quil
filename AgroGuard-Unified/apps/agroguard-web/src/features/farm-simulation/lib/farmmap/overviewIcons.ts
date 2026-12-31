@@ -8,6 +8,7 @@ import type { StyleImage } from './basemapImagesTheme.ts';
 
 const RATIO = 3;
 const LABEL_HEIGHT = 48;
+const RIVER_INK = '#1d5a8c';
 const FONT = '"Segoe UI", system-ui, "Noto Sans Myanmar", "Noto Sans Khmer", "Noto Sans Thai", sans-serif';
 
 const drawing = (svg: string) => loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
@@ -45,13 +46,13 @@ function textWidth(lines: readonly Line[]): number {
   })));
 }
 
-function drawLines(g: CanvasRenderingContext2D, lines: readonly Line[], x: number) {
+function drawLines(g: CanvasRenderingContext2D, lines: readonly Line[], x: number, color = INK) {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.lineJoin = 'round';
   g.lineWidth = 5;
   g.strokeStyle = MAP_COLOR.white;
-  g.fillStyle = INK;
+  g.fillStyle = color;
   lines.forEach(({ text, font, y }) => {
     g.font = font;
     g.strokeText(text, x, y);
@@ -59,12 +60,12 @@ function drawLines(g: CanvasRenderingContext2D, lines: readonly Line[], x: numbe
   });
 }
 
-function labelImage(text: string): StyleImage | null {
+function labelImage(text: string, color?: string): StyleImage | null {
   const lines = [{ text, font: `700 14px ${FONT}`, y: 14 }];
   const width = textWidth(lines);
   const { cv, g } = surface(width, 28);
   if (!g) return null;
-  drawLines(g, lines, width / 2);
+  drawLines(g, lines, width / 2, color);
   return { data: g.getImageData(0, 0, cv.width, cv.height), pixelRatio: RATIO };
 }
 
@@ -86,6 +87,7 @@ async function sceneImage(country: Country, farms: number, lang: Lang): Promise<
 export async function overviewImage(id: string): Promise<StyleImage | null> {
   if (id === 'ov-acheik') return acheikImage();
   if (id.startsWith('ov-label|')) return labelImage(id.slice('ov-label|'.length));
+  if (id.startsWith('ov-river|')) return labelImage(id.slice('ov-river|'.length), RIVER_INK);
   const scene = readSceneId(id);
   return scene ? sceneImage(scene.country, scene.farms, scene.lang) : null;
 }

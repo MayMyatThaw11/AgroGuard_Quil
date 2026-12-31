@@ -187,6 +187,9 @@
 .field-home .field-step { border-color: var(--ops-green); border-width: 2px; }
 .field-home .field-step .field-step-title { font-size: 1.25rem; font-weight: 700; color: var(--ops-ink); }
 .field-step .ops-btn { width: 100%; margin-block-start: 12px; }
+.field-home .field-flood .field-step-title { font-size: 1.0625rem; font-weight: 700; color: var(--ops-ink); }
+.field-home .field-flood.is-watch { border-color: var(--ops-amber); border-width: 2px; background: var(--ops-amber-soft); }
+.field-home .field-flood.is-high { border-color: var(--ops-red); border-width: 2px; background: var(--ops-red-soft); }
 .field-home .aq-request { border-color: var(--ops-amber); border-width: 2px; background: var(--ops-amber-soft); }
 @media (min-width: 768px) {
   .field-home > .field-header { padding-block-end: 104px; }

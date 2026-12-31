@@ -44,7 +44,7 @@ def test_ensemble_chance_is_the_share_of_members_above_the_level():
     assert flood.exceedance(times, members, 50.0)["first_date"] is None
 
 
-def test_risk_levels_follow_the_chance_of_the_two_and_five_year_flows():
+def test_risk_levels_follow_the_chance_of_the_watch_and_high_flows():
     assert flood.risk_level(0.6, 0.5) == "high"
     assert flood.risk_level(0.4, 0.1) == "watch"
     assert flood.risk_level(0.1, 0.0) == "low"

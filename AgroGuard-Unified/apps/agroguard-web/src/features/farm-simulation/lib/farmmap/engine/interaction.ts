@@ -39,12 +39,12 @@ function setHoverState(ctx: EngineContext, id: number | null) {
   if (id !== null) map.setFeatureState({ source: 'aq-fields', id }, { hover: true });
 }
 
-function targetOf(layer: string, p: Props): HoverTarget {
+function targetOf(ctx: EngineContext, layer: string, p: Props): HoverTarget {
   if (layer === 'mill-fill' || layer === 'mill-point') return { kind: 'mill', id: text(p, 'id'), name: text(p, 'name') };
   if (layer === 'own-fill' || layer === 'own-point') return { kind: 'own', farm: text(p, 'farm'), parcel: text(p, 'parcel'), name: text(p, 'name'), label: text(p, 'kind'), status: text(p, 'status') };
   if (layer === 'farm-pins') return { kind: 'farm', id: text(p, 'id') };
   if (layer === 'clusters') return { kind: 'cluster', n: num(p, 'point_count') };
-  if (layer === 'mm-towns') return { kind: 'township', name: text(p, 'name'), my: text(p, 'my'), division: text(p, 'division'), share: num(p, 'share') };
+  if (layer === 'mm-towns') return { kind: 'township', name: text(p, 'name'), my: text(p, 'my'), division: text(p, 'division'), share: num(p, 'share'), low: num(p, 'low'), floods: ctx.state.rivers !== null };
   if (layer.startsWith('regions')) return { kind: 'region', country: text(p, 'country'), n: num(p, 'n') };
   if (layer === 'paddies' || layer === 'crops') {
     const stage = p.stage;
@@ -76,7 +76,7 @@ function onHover(ctx: EngineContext, event: MapMouseEvent) {
     return;
   }
   setHoverState(ctx, layer === 'paddies' || layer === 'crops' ? Number(feature.id) : null);
-  cb.onHover({ ...targetOf(layer, feature.properties as Props), x: event.point.x, y: event.point.y });
+  cb.onHover({ ...targetOf(ctx, layer, feature.properties as Props), x: event.point.x, y: event.point.y });
 }
 
 function onClick(ctx: EngineContext, event: MapMouseEvent) {

@@ -1,4 +1,5 @@
 import type { TownProps } from '../mmFarmland.ts';
+import type { RiverMark } from '../riverWatch.ts';
 import type { FeatureCollection } from 'geojson';
 import type { SeasonView } from '../seasonPlayback.ts';
 import type { LngLat, Map as MapLibreMap } from 'maplibre-gl';
@@ -54,7 +55,7 @@ export type HoverTarget =
   | { kind: 'farm'; id: string }
   | { kind: 'cluster'; n: number }
   | { kind: 'region'; country: string; n: number }
-  | { kind: 'township'; name: string; my: string; division: string; share: number }
+  | { kind: 'township'; name: string; my: string; division: string; share: number; low: number; floods: boolean }
   | { kind: 'field'; id: string; farm: string; stage: string | null; area: number; crop: CropId }
   | { kind: 'chunk'; st: ChunkStatus; key: string }
   | { kind: 'poi'; id: string }
@@ -133,6 +134,7 @@ export interface EngineState {
   view: MapView;
   cinematic: boolean;
   hoverId: number | null;
+  rivers: readonly RiverMark[] | null;
   needFog: boolean;
   fogAnim: boolean;
   queue: string[];
@@ -192,6 +194,8 @@ export interface FarmMapEngine {
   establishing: (area?: 'asean') => void;
   showDivision: (id: string | null) => void;
   shadeTowns: () => Promise<TownProps[]>;
+  /** Pass null to go back to the cropland shading. */
+  showRivers: (rivers: readonly RiverMark[] | null) => void;
   route: (from: RouteStop, to: RouteStop) => Promise<RouteResult>;
   clearRoute: () => void;
   startGuide: (speedKmh: number, onProgress: (progress: GuideProgress) => void) => void;

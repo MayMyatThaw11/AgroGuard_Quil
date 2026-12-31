@@ -74,10 +74,10 @@ const pct = (v: number | null | undefined) => (v == null ? '?' : `${Math.round(v
 const RiverLine: React.FC<{ label: string; cell: RiverCell }> = ({ label, cell }) => (
   <KV
     k={label}
-    v={cell.levels ? tr('farmMap.own.riverLevels', { q2: fmt(cell.levels.q2), q5: fmt(cell.levels.q5) }) : tr('farmMap.own.noLevels')}
+    v={cell.levels ? `${tr(FLOOD_WORD.watch)} ${fmt(cell.levels.watch)} · ${tr(FLOOD_WORD.high)} ${fmt(cell.levels.high)} m³/s` : tr('farmMap.own.noLevels')}
     sub={
       cell.levels
-        ? tr('farmMap.own.riverSub', { km: cell.km, years: cell.years, chance: pct(cell.forecast?.q5.chance), high: cell.high_years.join(', ') || tr('farmMap.own.none') })
+        ? tr('farmMap.own.riverSub', { km: cell.km, years: cell.years, chance: pct(cell.forecast?.watch.chance), high: cell.high_years.join(', ') || tr('farmMap.own.none') })
         : cell.reason
     }
   />

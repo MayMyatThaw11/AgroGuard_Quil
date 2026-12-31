@@ -6,6 +6,7 @@ import { COUNTRY_CODE } from './farmMapRegions.ts';
 import type { Country } from './farmMapTypes.ts';
 import { ex, getProp, zoomInterp } from './mapExpr.ts';
 import { INK } from './overviewArt.ts';
+import { riverLines } from './riverWatch.ts';
 
 export const OVERVIEW_ZOOM = 5.4;
 
@@ -30,7 +31,6 @@ const LEADERS: [number, number][][] = [
 ];
 
 const RIVERS: [number, number][][] = [
-  [[97.5, 25.6], [97, 24.3], [96.35, 24.2], [96, 23], [96.05, 21.95], [95.35, 21.5], [94.85, 21.15], [94.9, 20.15], [95.2, 18.8], [95.45, 17.65], [95.35, 16]],
   [[100.1, 20.3], [102.1, 19.9], [101.7, 18.1], [102.6, 17.95], [103.6, 18.4], [104.8, 17.4], [104.75, 16.55], [105.8, 15.1], [105.95, 13.5], [106, 12.5], [104.95, 11.55], [105.8, 10.05], [106.6, 9.7]],
   [[100.1, 15.7], [100.45, 14.35], [100.5, 13.6]],
   [[112.9, 0.9], [111.5, 0.1], [110.1, 0], [109.2, -0.1]],
@@ -39,7 +39,7 @@ const RIVERS: [number, number][][] = [
 const line = (kind: string) => (coordinates: [number, number][]): Feature => ({ type: 'Feature', properties: { kind }, geometry: { type: 'LineString', coordinates } });
 
 export function overviewData(): FeatureCollection {
-  return { type: 'FeatureCollection', features: [...(outline as FeatureCollection).features, ...RIVERS.map(line('river')), ...LEADERS.map(line('leader'))] };
+  return { type: 'FeatureCollection', features: [...(outline as FeatureCollection).features, ...riverLines.features.filter((f) => f.properties?.river === 'Ayeyarwady').map((f) => ({ ...f, properties: { kind: 'river' } })), ...RIVERS.map(line('river')), ...LEADERS.map(line('leader'))] };
 }
 
 export const sceneId = (country: Country, farms: number, lang: Lang) => `ov-scene|${country}|${farms}|${lang}`;
@@ -50,6 +50,7 @@ export function readSceneId(id: string): { country: Country; farms: number; lang
 }
 
 export const labelId = (text: string) => `ov-label|${text}`;
+export const riverLabelId = (text: string) => `ov-river|${text}`;
 
 export const overviewCredit = () => tr('farmMap.overview.credit');
 

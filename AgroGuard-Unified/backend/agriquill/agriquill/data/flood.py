@@ -25,13 +25,17 @@ HISTORY_START = "1984-01-01"
 HISTORY_TTL_S = 30 * 86400.0
 FORECAST_TTL_S = 6 * 3600.0
 NEIGHBOUR_DEG = 0.05
-HIGH_CHANCE_Q5 = 0.5
-WATCH_CHANCE_Q2 = 0.3
+# Myanmar gauges pass their official danger level well before the 2-year flood flow. The share was
+# set and tested on DMH readings of 2015 to 2017: see check() in scripts/build_mm_rivers.py.
+WATCH_SHARE = 0.75
+HIGH_CHANCE = 0.5
+WATCH_CHANCE = 0.3
 EARLY_HARVEST_DAYS = 14
 ASSUMPTIONS = {
     "fit": "Gumbel (EV1) by L-moments on annual maxima; can understate rare floods, TO VERIFY",
-    "levels": f"High risk: chance of the 5-year flow >= {HIGH_CHANCE_Q5}; watch: chance of the "
-    f"2-year flow >= {WATCH_CHANCE_Q2}; TO VERIFY with the national hydrology service",
+    "levels": f"High risk: chance of the 2-year flood flow >= {HIGH_CHANCE}; watch: chance of "
+    f"{WATCH_SHARE:.0%} of that flow >= {WATCH_CHANCE}; tested on 17 large-river "
+    "gauges in Myanmar, TO VERIFY with the national hydrology service and on small streams",
     "early_harvest_days": f"rice cut up to {EARLY_HARVEST_DAYS} days before maturity, TO VERIFY",
     "limit": "River discharge in a 5 km model cell is not water depth on the field; "
     "embankments, drains and local rain are not modelled",
@@ -89,12 +93,12 @@ def exceedance(
     }
 
 
-def risk_level(chance_q2: float | None, chance_q5: float | None) -> str:
-    if chance_q2 is None or chance_q5 is None:
+def risk_level(chance_watch: float | None, chance_high: float | None) -> str:
+    if chance_watch is None or chance_high is None:
         return "unknown"
-    if chance_q5 >= HIGH_CHANCE_Q5:
+    if chance_high >= HIGH_CHANCE:
         return "high"
-    if chance_q2 >= WATCH_CHANCE_Q2:
+    if chance_watch >= WATCH_CHANCE:
         return "watch"
     return "low"
 
@@ -297,13 +301,14 @@ def site_risk(
                 "high_years": [],
             }
             if fit:
-                q2, q5, q10 = (round(return_level(fit, t), 1) for t in (2, 5, 10))
-                entry["levels"] = {"q2": q2, "q5": q5, "q10": q10}
+                q2, q5 = (round(return_level(fit, t), 1) for t in (2, 5))
+                watch = round(q2 * WATCH_SHARE, 1)
+                entry["levels"] = {"watch": watch, "high": q2, "q5": q5}
                 entry["high_years"] = [m["year"] for m in maxima if m["max"] >= q5]
-                e2 = exceedance(ahead["daily"]["time"], members, q2)
-                e5 = exceedance(ahead["daily"]["time"], members, q5)
-                entry["forecast"] = {"q2": e2, "q5": e5}
-                entry["level"] = risk_level(e2["chance"], e5["chance"])
+                near = exceedance(ahead["daily"]["time"], members, watch)
+                over = exceedance(ahead["daily"]["time"], members, q2)
+                entry["forecast"] = {"watch": near, "high": over}
+                entry["level"] = risk_level(near["chance"], over["chance"])
             else:
                 entry["level"] = "unknown"
                 entry["reason"] = (
@@ -315,9 +320,11 @@ def site_risk(
         main = max(valid, key=lambda r: r["mean_flow"]) if valid else nearest
         order = {"unknown": 0, "low": 1, "watch": 2, "high": 3}
         worst = max((nearest, main), key=lambda r: order[r["level"]])
-        flood_date = (worst.get("forecast") or {}).get("q2", {}).get("first_date")
-        if worst["level"] == "high":
-            flood_date = worst["forecast"]["q5"]["first_date"]
+        flood_date = (
+            worst["forecast"][worst["level"]]["first_date"]
+            if worst["level"] in ("watch", "high")
+            else None
+        )
         out.update(
             {
                 "nearest": nearest,

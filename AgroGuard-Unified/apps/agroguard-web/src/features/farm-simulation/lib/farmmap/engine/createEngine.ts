@@ -14,7 +14,7 @@ import { registerMapIcons } from '../iconTheme.ts';
 import { establishing, fly, focusFarm, isPhone, select, setTerrain, viewPadding } from './camera.ts';
 import { retry, retryAll, stream } from './chunkStream.ts';
 import { dataDirty, emitStats, farmsInView, setRegions } from './dataAssembly.ts';
-import { addDivisions, setDivisionNames, shadeTowns, showDivision } from './farmland.ts';
+import { addDivisions, setDivisionNames, shadeTowns, showDivision, showRivers } from './farmland.ts';
 import { drawFog } from './fogOverlay.ts';
 import { bindEvents } from './interaction.ts';
 import { animateRouteFlow, clearRoute, planRoute, startGuide, stepGuide, stopGuide } from './routing.ts';
@@ -32,7 +32,7 @@ const CLUSTER_SOURCE = 'aq-farms';
 function initialState(): EngineState {
   return {
     ready: false, offline: false, filters: { crops: null, status: null, organic: false }, layers: DEFAULT_LAYERS, terrain: false, view: 'map',
-    cinematic: true, hoverId: null, needFog: true, fogAnim: false, queue: [], active: 0, lastStats: 0, route: null, guide: null,
+    cinematic: true, hoverId: null, rivers: null, needFog: true, fogAnim: false, queue: [], active: 0, lastStats: 0, route: null, guide: null,
     baseIds: [], savedPaint: {}, dark: false, lightPaint: {}, dirtyTimer: null, hatch: null, dashStep: 0, lastDash: 0, frame: 0,
   };
 }
@@ -186,6 +186,7 @@ export function createFarmMapEngine(container: HTMLElement, fog: HTMLCanvasEleme
     establishing: (area) => establishing(ctx, area),
     shadeTowns: () => shadeTowns(ctx, () => stopped),
     showDivision: (id) => showDivision(ctx, id),
+    showRivers: (rivers) => showRivers(ctx, rivers),
     route: (from, to) => planRoute(ctx, from, to),
     clearRoute: () => clearRoute(ctx),
     startGuide: (speed, onProgress) => startGuide(ctx, speed, onProgress),

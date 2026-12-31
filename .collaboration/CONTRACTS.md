@@ -79,3 +79,10 @@ These are additions. A client that ignores them keeps working, except where note
 - `GET /market/listings/mine` also returns `left_kg`, the kg not yet committed. Sales carry `goods_price_mmk_kg`, the agreed price per kg.
 - An account with buying access can use the four sale operations in the table above: cancel, freight quote, statement and settlement. Each one still checks that the caller is a party to that sale.
 - `POST /farms/{farm_id}/parcels/{parcel_id}/boundary-review` records a review of an imported field boundary.
+
+## 2026-12-31 Claude: river outlook
+
+- `GET /api/v1/agriquill/rivers/myanmar` returns `stations`, `check`, `replay`, `missing`, `unknown`, `level` and `read_at`. Each station has `level` (`unknown`, `low`, `watch` or `high`), `chance`, `first_date`, `now_pct`, `danger_cm` and `gauge_2015_cm`. `unknown` means no forecast and must not be shown as safe.
+- IT and manager accounts can read it. Farmer and buyer sessions get 403, as for the other map reference routes.
+- `GET /contracts/{farm_id}/risk` is now open to a farmer for their assigned farm only. River cells return `levels` as `watch`, `high` and `q5`, and `forecast` as `watch` and `high`. These replace `q2`, `q5` and `q10`. Watch is 75% of the 2-year flood flow and high is the full 2-year flow.
+- No migration. The figures come from `agriquill/data/mm_rivers.json`.

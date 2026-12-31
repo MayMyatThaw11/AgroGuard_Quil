@@ -11,6 +11,7 @@ import { SignOutButton } from '../SignOutButton.tsx';
 import { Skyline } from '../yangon/DeltaScene.tsx';
 import { AccessCodeField } from './AccessCodeField.tsx';
 import { DecisionReview, ProposalList } from './ProposalList.tsx';
+import { FloodCard, isFloodWarning, useFlood } from './FloodCard.tsx';
 import { FollowupList, ReportBlocked, RequestNotice } from './Followups.tsx';
 import { TubeReadingForm } from './TubeReadingForm.tsx';
 import { nextStep, type NextStep } from '../../lib/nextStep.ts';
@@ -370,6 +371,7 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
     };
   }, [load]);
   const field = useFarmField(farmId, load, false, restricted);
+  const flood = useFlood(farmId, field.online);
   const paddies: LivePaddy[] = plan?.paddies ?? plots.map((plot) => ({ ...plot, missing: [] }));
 
   const step = nextStep(paddies, plan?.tasks ?? [], plan?.local_now, field.loggedDevices, plan?.status === 'OK');
@@ -570,6 +572,7 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
 
       {role === 'crew' && (
         <>
+          {flood && isFloodWarning(flood) && <FloodCard risk={flood} />}
           <RequestNotice field={field} onOpen={roles.some(({ id }) => id === 'manager') ? () => setRole('manager') : undefined} />
           {step && <NextStepCard step={step} />}
           <h2 className="ops-eyebrow mb-2">{t('crew.paddies')}</h2>
@@ -605,6 +608,7 @@ export const FieldApp: React.FC<{ farmId: string; restricted?: boolean }> = ({ f
               </li>
             )}
           </ul>
+          {flood && !isFloodWarning(flood) && <FloodCard risk={flood} />}
           {(plan?.herds ?? []).length > 0 && (
             <>
               <h2 className="ops-eyebrow mb-2">{t('crew.animals')}</h2>

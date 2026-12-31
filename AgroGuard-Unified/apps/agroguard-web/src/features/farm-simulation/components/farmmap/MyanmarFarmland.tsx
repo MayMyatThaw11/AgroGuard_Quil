@@ -5,6 +5,7 @@ import { useLang } from '../../lib/i18n.ts';
 import { AqSectionLabel, AqStatTile } from '../aq/aqLayout.tsx';
 import { AqBadge, AqButton } from '../aq/aqPrimitives.tsx';
 import { DetailSection } from './detailParts.tsx';
+import { RiverLegend, type Rivers } from './RiverWatch.tsx';
 import { shareStyle, tintStyle } from './tint.ts';
 
 const SHOWN_FROM = 3.9;
@@ -34,7 +35,7 @@ export function useTowns(engine: FarmMapEngine | null): Towns {
   return useMemo(() => ({ rows, failed, retry }), [rows, failed, retry]);
 }
 
-const TownsFailed: React.FC<{ onRetry: () => void }> = ({ onRetry }) => {
+export const TownsFailed: React.FC<{ onRetry: () => void }> = ({ onRetry }) => {
   const my = useLang() === 'my';
   return (
     <>
@@ -49,7 +50,7 @@ interface PickerProps {
   onChange: (id: string | null) => void;
 }
 
-const DivisionPicker: React.FC<PickerProps> = ({ value, onChange }) => {
+export const DivisionPicker: React.FC<PickerProps> = ({ value, onChange }) => {
   const my = useLang() === 'my';
   return (
     <select className="aq-mm-pick" aria-label={my ? 'ပြည်နယ် သို့မဟုတ် တိုင်းဒေသကြီး ရွေးရန်' : 'Choose a state or region'} value={value} onChange={(e) => onChange(e.target.value || null)}>
@@ -62,11 +63,13 @@ const DivisionPicker: React.FC<PickerProps> = ({ value, onChange }) => {
 interface LegendProps extends PickerProps {
   engine: FarmMapEngine;
   towns: Towns;
+  rivers: Rivers;
+  onFloods: (on: boolean) => void;
   zoom: number;
   rightOffset: number;
 }
 
-export const FarmlandLegend: React.FC<LegendProps> = ({ engine, towns, zoom, rightOffset, value, onChange }) => {
+export const FarmlandLegend: React.FC<LegendProps> = ({ engine, towns, rivers, onFloods, zoom, rightOffset, value, onChange }) => {
   const my = useLang() === 'my';
   const near = zoom >= SHOWN_FROM;
   if (zoom >= SHOWN_TO) return null;
@@ -82,7 +85,11 @@ export const FarmlandLegend: React.FC<LegendProps> = ({ engine, towns, zoom, rig
       </div>
       {near ? (
         <>
-          {towns.failed ? <TownsFailed onRetry={towns.retry} /> : <>
+          <div className="aq-mm-area">
+            <button type="button" aria-pressed={!rivers.on} onClick={() => onFloods(false)}>{my ? 'စိုက်ပျိုးမြေ' : 'Cropland'}</button>
+            <button type="button" aria-pressed={rivers.on} onClick={() => onFloods(true)}>{my ? 'မြစ်နှင့် ရေကြီးမှု' : 'Rivers and floods'}</button>
+          </div>
+          {towns.failed ? <TownsFailed onRetry={towns.retry} /> : rivers.on ? <RiverLegend rivers={rivers} /> : <>
           <p className="aq-mm-title">{my ? 'မြို့နယ်အလိုက် စိုက်ပျိုးမြေ ရာခိုင်နှုန်း' : 'Share of each township that is cropland'}</p>
           <div className="aq-mm-scale">
             {SHARE_COLORS.map((color, i) => (
@@ -93,7 +100,7 @@ export const FarmlandLegend: React.FC<LegendProps> = ({ engine, towns, zoom, rig
             ))}
           </div>
           </>}
-          {value ? null : (
+          {value || rivers.on ? null : (
             <>
               <DivisionPicker value={value} onChange={onChange} />
               <p className="aq-mm-source">{my ? 'ဂြိုဟ်တု မြေပုံ၊ ESA WorldCover 2021' : 'Satellite map, ESA WorldCover 2021'}</p>

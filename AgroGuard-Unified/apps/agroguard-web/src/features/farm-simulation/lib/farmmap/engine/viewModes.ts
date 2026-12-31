@@ -52,7 +52,7 @@ export function setView(ctx: EngineContext, view: MapView) {
     map.setLayoutProperty(id, 'visibility', satellite && !SAT_KEEP_LAYERS.has(id) ? 'none' : 'visible');
   });
   ['road-motorway', 'road-major'].forEach((id) => map.setPaintProperty(id, 'line-opacity', satellite ? 0.55 : 1));
-  ['mm-towns', 'mm-town-lines', 'mm-division-lines', 'mm-division-on', 'mm-names'].forEach((id) => map.setLayoutProperty(id, 'visibility', satellite ? 'none' : 'visible'));
+  ['mm-towns', 'mm-town-lines', 'mm-rivers', 'mm-stations', 'mm-division-lines', 'mm-division-on', 'mm-names'].forEach((id) => map.setLayoutProperty(id, 'visibility', satellite ? 'none' : 'visible'));
   const fieldOpacity = hoverOpacity(satellite ? FIELD_FILL_OPACITY.satellite : FIELD_FILL_OPACITY.map);
   map.setPaintProperty('paddies', 'fill-opacity', fieldOpacity);
   map.setPaintProperty('crops', 'fill-opacity', fieldOpacity);

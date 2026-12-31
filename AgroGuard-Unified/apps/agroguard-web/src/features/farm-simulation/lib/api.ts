@@ -6,6 +6,7 @@
  * shape and throws a plain Error with the server's detail on a non-2xx.
  */
 
+import type { RiverStation } from './farmmap/riverWatch.ts';
 import type { ActuationVerdict, BoundaryState, CropCatalog, FarmCheck, LivePlan, OpsPlan, Proposal } from '../data/ops/types';
 import { ApiError, BusyError } from './apiError.ts';
 import type { ContractSpec } from './contractFarm.ts';
@@ -519,9 +520,9 @@ export interface RiverCell {
   km: number;
   mean_flow: number | null;
   years: number;
-  levels?: { q2: number; q5: number; q10: number };
+  levels?: { watch: number; high: number; q5: number };
   high_years: number[];
-  forecast?: { q2: { chance: number | null; first_date: string | null }; q5: { chance: number | null; first_date: string | null } };
+  forecast?: { watch: { chance: number | null; first_date: string | null }; high: { chance: number | null; first_date: string | null } };
   level: FloodLevel;
   reason?: string;
 }
@@ -539,8 +540,8 @@ export interface FarmRisk {
   missing: { field: string; reason: string }[];
 }
 
-export async function getRisk(farmId: string) {
-  return request<FarmRisk>(`/api/v1/agriquill/contracts/${encodeURIComponent(farmId)}/risk`);
+export async function getRisk(farmId: string, signal?: AbortSignal) {
+  return request<FarmRisk>(`/api/v1/agriquill/contracts/${encodeURIComponent(farmId)}/risk`, { signal });
 }
 
 export interface HarvestParcel {
@@ -1348,6 +1349,18 @@ export interface WeatherNowEnvelope {
 
 export async function getWeatherNow(lat: number, lon: number): Promise<WeatherNowEnvelope> {
   return request<WeatherNowEnvelope>(`/api/v1/agriquill/weather/now?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`, { signal: AbortSignal.timeout(12000) });
+}
+
+export interface RiversEnvelope {
+  stations: RiverStation[];
+  /** How the flood line did against official readings from years it was not set on. */
+  check: { days: number; over: number; caught: number; under: number; false_alarms: number };
+  missing: { field: string; reason: string }[];
+  read_at: string;
+}
+
+export async function getRivers(): Promise<RiversEnvelope> {
+  return request<RiversEnvelope>('/api/v1/agriquill/rivers/myanmar', { signal: AbortSignal.timeout(45000) });
 }
 
 const ADMIN = '/api/v1/agriquill/admin';

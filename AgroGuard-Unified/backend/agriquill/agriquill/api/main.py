@@ -82,6 +82,7 @@ from ..data import (
     nasapower,
     pinksheet,
     regions,
+    rivers,
 )
 from ..data.soil import fetch_soil
 from ..data.weather import fetch_current, fetch_weather, issued_rain
@@ -532,6 +533,11 @@ async def weather_now(
     caller: Caller = _CALLER,
 ) -> dict[str, Any]:
     return await asyncio.to_thread(fetch_current, lat, lon)
+
+
+@router.get("/rivers/myanmar")
+async def rivers_myanmar(caller: Caller = _CALLER) -> dict[str, Any]:
+    return await asyncio.to_thread(rivers.outlook)
 
 
 @router.get("/volcano/nearest")
@@ -2857,6 +2863,7 @@ def _workspace_access(request: Request, caller: Caller | None = _READER) -> None
             contracts_plan,
             contracts_monitoring,
             contracts_watch,
+            contracts_risk,
             contracts_add_herd,
             followups_list,
             followups_report,
