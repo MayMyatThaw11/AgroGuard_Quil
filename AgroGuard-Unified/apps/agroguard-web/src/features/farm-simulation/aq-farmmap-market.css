@@ -259,6 +259,12 @@
 
 .aq-fm-mk-flash { color: var(--aq-leaf-700); }
 .aq-fm-mk-error { color: var(--aq-clay-700); }
+.aq-fm-mk-error .aq-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--aq-space-1);
+  margin-inline-start: var(--aq-space-2);
+}
 
 .aq-fm-mk-buyer,
 .aq-fm-mk-offer,

@@ -25,7 +25,7 @@ export const SettlementLines: React.FC<{ value: Settlement }> = ({ value }) => {
       {value.outstanding_mmk === null ? (
         <p>{my ? 'သဘောတူဈေး မရှိသေးသဖြင့် ကျန်ငွေ မတွက်နိုင်ပါ။' : 'No agreed price, so the amount still owed is unknown.'}</p>
       ) : (
-        <p className="aq-fm-money-due">{value.outstanding_mmk === 0 ? (my ? 'ငွေ အပြည့်ပေးပြီး' : 'Paid in full') : `${my ? 'ကျန်ငွေ' : 'Still owed'}: ${money(value.outstanding_mmk)}`}</p>
+        <p className="aq-fm-money-due">{value.outstanding_mmk === 0 ? (my ? 'ငွေ အပြည့်ပေးပြီး' : 'Paid in full') : value.outstanding_mmk < 0 ? (my ? `ပိုပေးထားသောငွေ: ${money(-value.outstanding_mmk)}` : `Overpaid by ${money(-value.outstanding_mmk)}`) : `${my ? 'ကျန်ငွေ' : 'Still owed'}: ${money(value.outstanding_mmk)}`}</p>
       )}
       {value.owed_mmk ? <progress max={value.owed_mmk} value={Math.min(paid, value.owed_mmk)} aria-label={my ? 'ပေးပြီးသော ငွေ' : 'Paid so far'} /> : null}
       {value.owed_mmk !== null ? (

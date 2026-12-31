@@ -55,6 +55,18 @@ try {
   await seller.getByText('Selling from: Pathein').waitFor();
   assert.equal(await seller.getByText('Example', { exact: false }).count(), 0);
 
+  let profileCalls = 0;
+  const profiles = '**/market/producers/mine';
+  await seller.route(profiles, route => (profileCalls++ ? route.fulfill({ status: 503, json: { detail: 'offline for a test' } }) : route.continue()));
+  await seller.reload();
+  await seller.getByRole('alert').filter({ hasText: 'This did not work' }).waitFor();
+  assert.equal(await seller.getByText('Add your farm so buyers can find you.').count(), 0, 'a failed load must not invite a second profile');
+  await shot(seller, 'seller-profile-failed');
+  await seller.unroute(profiles);
+  await seller.getByRole('button', { name: 'Try again' }).click();
+  await seller.getByText('Selling as Synthetic card holder').waitFor();
+  assert.equal(await seller.getByRole('alert').count(), 0);
+
   const sellerTab = name => seller.getByRole('tab', { name, exact: true }).click();
   await seller.locator('[data-next=harvest]').waitFor();
   await shot(seller, 'seller-today');
@@ -244,6 +256,28 @@ try {
   await turn(buyer, 'done', false);
   await pair('7-paid');
   assert.equal(await seller.getByText('Your first sale').count(), 0, 'the first-sale road is finished');
+
+  const entry = async (type, reference, fill) => {
+    await seller.getByText('Record money received').click();
+    await seller.locator('.aq-fm-group select').first().selectOption(type);
+    await seller.getByLabel('Payment reference').fill(reference);
+    await fill();
+    await seller.getByRole('button', { name: 'Save entry' }).click();
+  };
+  await entry('payment', 'Cash twice', () => seller.getByLabel('Amount (MMK)').fill('250000'));
+  await seller.getByText('Overpaid by 250,000 MMK').waitFor();
+  await buyer.reload();
+  await openOrder();
+  await buyer.getByText('Overpaid by 250,000 MMK').waitFor();
+  assert.equal(await buyer.getByText(/Still owed: -/).count(), 0);
+  await pair('8-overpaid');
+  await seller.reload();
+  await sellerSales();
+  await entry('reversal', 'Undo cash twice', async () => {
+    await seller.getByLabel('Entry to undo').selectOption('Cash twice');
+    await seller.getByLabel('Reason').fill('Entered twice');
+  });
+  await seller.getByText('Paid in full').waitFor();
 
   await seller.getByRole('button', { name: 'Sign out' }).click();
   await seller.getByText(/farmer card works only once/).waitFor();

@@ -136,7 +136,7 @@ export const MarketPanel: React.FC<{ farm: SellingFarm; onClose?: () => void; on
   const [activeId, setActiveId] = useState<string | null>(() => loadActiveProducer(browserStorage()));
   const [setup, setSetup] = useState(false);
   const [view, setView] = useState<View>('today');
-  const [loaded, setLoaded] = useState({ offers: false, lots: false });
+  const [loaded, setLoaded] = useState({ offers: false, lots: false, producers: false });
   const queue = useFieldQueue();
 
   const producer = producers.find(p => p.id === activeId);
@@ -186,9 +186,10 @@ export const MarketPanel: React.FC<{ farm: SellingFarm; onClose?: () => void; on
     myProducers().then(
       (rows) => {
         setProducers(rows);
+        setLoaded((v) => ({ ...v, producers: true }));
         setActiveId((current) => current ?? (rows.length === 1 ? rows[0].id : null));
       },
-      () => setProducers([]),
+      (e) => setError(message(e)),
     );
   }, []);
 
@@ -304,7 +305,7 @@ export const MarketPanel: React.FC<{ farm: SellingFarm; onClose?: () => void; on
         {error ? (
           <p className="aq-fm-mk-error" role="alert">
             {t('farmMap.market.error', { error })}
-            <button type="button" className="aq-link" onClick={() => { setError(''); loadOutlook(); loadBuyers(); loadOffers(); loadLots(); }}><RefreshCw size={12} aria-hidden="true" /> {t('farmMap.market.retry')}</button>
+            <button type="button" className="aq-link" onClick={() => { setError(''); loadOutlook(); loadBuyers(); loadOffers(); loadLots(); loadProducers(); }}><RefreshCw size={12} aria-hidden="true" /> {t('farmMap.market.retry')}</button>
           </p>
         ) : null}
     </>
@@ -323,7 +324,7 @@ export const MarketPanel: React.FC<{ farm: SellingFarm; onClose?: () => void; on
         </DetailSection>
       ) : null}
 
-      <ProducerSwitch producers={producers} activeId={activeId} onPick={pickProducer} onSetup={() => setSetup(true)} onChanged={loadProducers} />
+      {loaded.producers ? <ProducerSwitch producers={producers} activeId={activeId} onPick={pickProducer} onSetup={() => setSetup(true)} onChanged={loadProducers} /> : null}
       {!onClose && farm.town ? <p className="aq-meta">{my ? 'ရောင်းမည့်နေရာ' : 'Selling from'}: {farm.town}</p> : null}
 
       {producer && !producer.township?.trim() && (

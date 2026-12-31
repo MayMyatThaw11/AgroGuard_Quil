@@ -10,7 +10,8 @@ type Registered = Producer & { claim_code: string };
 
 export const CoopFarmers: React.FC<{ by: string; point: { lat: number; lon: number }; onRegistering: (on: boolean) => void }> = ({ by, point, onRegistering }) => {
   const t = useT();
-  const [rows, setRows] = useState<Producer[]>([]);
+  const [rows, setRows] = useState<Producer[] | null>(null);
+  const [error, setError] = useState('');
   const [registering, setRegistering] = useState(false);
   const [card, setCard] = useState<Registered | null>(null);
   const [usage, setUsage] = useState<{ ha_used: number; ha_limit: number | null } | null>(null);
@@ -19,7 +20,8 @@ export const CoopFarmers: React.FC<{ by: string; point: { lat: number; lon: numb
     onRegistering(on);
   };
   const load = useCallback(() => {
-    myProducers().then(setRows, () => setRows([]));
+    setError('');
+    myProducers().then(setRows, (e) => setError(e instanceof Error ? e.message : String(e)));
     planUsage().then(setUsage, () => setUsage(null));
   }, []);
   useEffect(load, [load]);
@@ -55,8 +57,14 @@ export const CoopFarmers: React.FC<{ by: string; point: { lat: number; lon: numb
           <AqButton variant="primary" large onClick={() => { setCard(null); mode(true); }}>{t('farmMap.producer.registerNext')}</AqButton>
         </div>
       ) : null}
-      {!rows.length && !card ? <p className="aq-fm-mk-quiet">{t('farmMap.producer.coopNone')}</p> : null}
-      {rows.map((p) => (
+      {error ? (
+        <p className="aq-fm-mk-error" role="alert">
+          {t('farmMap.market.error', { error })}
+          <button type="button" className="aq-link" onClick={load}>{t('farmMap.market.retry')}</button>
+        </p>
+      ) : null}
+      {rows && !rows.length && !card ? <p className="aq-fm-mk-quiet">{t('farmMap.producer.coopNone')}</p> : null}
+      {rows?.map((p) => (
         <p key={p.id} className="aq-fm-pr-row">
           <strong>{p.name}</strong>
           <span className="aq-fm-mk-quiet">{t(`farmMap.producer.kind.${p.kind}` as Key)}{p.owner !== null ? `, ${t('farmMap.producer.claimed')}` : ''}</span>

@@ -74,16 +74,7 @@ export const TubeReadingForm: React.FC<TubeReadingFormProps> = ({
     setFailed(!saved);
     if (!saved) return;
     form.reset();
-    setNote(
-      t(photo ? 'tube.savedPhoto' : 'tube.saved', { cm: depthValue, time: new Date(observedAt).toLocaleTimeString() }) +
-        (photo
-          ? my
-            ? ' · ဖုန်းတွင် (ဓာတ်ပုံပို့ရန်ကျန်)'
-            : ' · on this device (photo pending upload)'
-          : my
-            ? ' · ဖုန်းတွင်'
-            : ' · on this device')
-    );
+    setNote(t(photo ? 'tube.savedPhoto' : 'tube.saved', { cm: depthValue, time: new Date(observedAt).toLocaleTimeString() }));
     setDepth('');
     setWind('');
     setPhoto(null);
