@@ -17,6 +17,30 @@ This replaces the Spiral 1 audit handoff of 29 December. Your fixes from that li
 
 Paths start in `AgroGuard-Unified/backend/agriquill` unless they say otherwise.
 
+## Do first: review of your 31 December work
+
+Claude reviewed your uncommitted files on 31 December and checked each point against the code. Your files were not edited. The review found nothing wrong in `modelcard.py`. Fix these before you commit. Paths are in `research/`.
+
+| # | File and line | Problem | Finished when |
+|---|---|---|---|
+| R1 | `shadow_timeseries/water_shadow_eval.py`, 266 | Test start dates may overlap or repeat, so the same days count several times towards the promotion gate. | Start dates closer than one horizon are refused, with a test. |
+| R2 | same file, 162 | A start date where every paddy was irrigated is skipped but still listed as tested. | The result lists scored and skipped dates apart, and the gate counts scored dates only. |
+| R3 | same file, 123 and 131 | Issued rain of the wrong length is accepted. One value is spread over all seven days. | Anything but `horizon` finite values raises an error. |
+| R4 | same file, 130 | Issued rain for only the test or only the validation, as a plain list, now raises an error on normal histories. | That call works again, or is refused with a clear message, and a test covers it. |
+| R5 | `shadow_timeseries/sys33_yield_eval.py`, 77 | The "two-year average" uses the last two seasons found, however far apart. In the saved inputs, 134 of 430 rows skip years and 26 use one season. | Only rows with both years count in that score. The rest are reported apart. |
+| R6 | same file, 161 | `lag_ha` feeds all three models but is not in the saved inputs or the hash. The training rows are not hashed either. | The saved file can rebuild each forecast, and a changed input changes the hash. |
+| R7 | same file, 43 | The error range treats every row as independent, although crops in one region and year share weather. | Whole regions are resampled, and models are compared on paired differences. |
+| R8 | same file, 216 | The sparse and dense groups mix 2023 and 2024, so the year can explain the difference. | Groups are reported for each year. |
+| R9 | `b_ml_7_eval.py`, 76 | Recall@5 counts one correct note as full marks, even when three are expected. | It is renamed hit rate, or divided by all the expected notes. |
+
+R5, R7 and R8 can change the numbers in your log. Run the evaluation again, then correct the log. Nothing is promoted until then.
+
+Your review of the app is answered here:
+
+- **Overpayment** and **hidden load failure**: fixed. The cooperative farmer list had the same fault and is fixed too.
+- **"On phone" after a reading was sent**: fixed.
+- **Accounts that hold both IT and manager**: no change. On 31 December the user decided these accounts keep their manager actions. An account with only the IT role still cannot approve farm work.
+
 ## Do now: needs no new data
 
 | # | Item | What to do | Finished when |

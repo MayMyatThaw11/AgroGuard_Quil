@@ -54,7 +54,7 @@ The project owner asked for these spirals to be built together, before Spiral 1 
 | SYS-08 | Existing oversold lots | Pass | `field_stock_gate` legacy deficit is quarantined without rewriting history; `reservations` an old store opens with every row and keeps its commitments | Nothing for this row |
 | SYS-09 | Competing holds | In progress | `reservations` expired hold returns the stock and cannot be delivered; `reservations` a cancelled sale frees the stock once and makes the lot private | Expiry and cancellation are tested one at a time, not at the same moment as a new selection. |
 | SYS-10 | Lost reply | Pass | `reservations` a repeated request id returns one offer and refuses changed details; `reservations` selection writes one stock event with the balance; `field_stock_gate` commit failure leaves candidate and balances intact | Nothing for this row |
-| SYS-12 | Cancel old loads | In progress | `entry_graph` the farmer workspace never requests the farm index | The top bar and the map still each fetch the contract list. |
+| SYS-12 | Cancel old loads | In progress | `entry_graph` the farmer workspace never requests the farm index | `contract_list` the top bar is gone and each role asks for the list at most once. Still to prove: a reply to an old account cannot replace the current one. |
 | SYS-13 | Draft and baseline versions | Pass | `comparison_draft` a changed contract asks for review and leaves the saved baseline as it was; `comparison_draft` unreadable or unknown versions are ignored instead of filling the form | Nothing for this row |
 
 Open: E04-D, E05-D, E06-D, E08-D, E09-C, E09-D, E10-D, SYS-11.
