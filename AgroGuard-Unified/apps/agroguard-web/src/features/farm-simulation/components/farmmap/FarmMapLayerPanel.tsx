@@ -72,6 +72,7 @@ export const FarmMapLayerPanel: React.FC<FarmMapLayerPanelProps> = ({ tab, setTa
                       {legend ? (
                         <div className="aq-fm-legend-wrap">
                           <FarmMapLegend spec={legend} />
+                          {legend.note ? <p className="aq-fm-note">{legend.note}</p> : null}
                           {minZoom && zoom < minZoom ? (
                             <p className="aq-fm-zoomhint"><ZoomIn size={11} aria-hidden="true" />{t('farmMap.panel.zoomHint', { zoom: minZoom })}</p>
                           ) : null}

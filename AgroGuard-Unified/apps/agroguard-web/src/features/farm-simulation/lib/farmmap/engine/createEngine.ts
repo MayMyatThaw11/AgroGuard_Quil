@@ -7,8 +7,9 @@ import { basemapStyle } from '../basemapTheme.ts';
 import { basemapImage } from '../basemapImagesTheme.ts';
 import { overviewImage } from '../overviewIcons.ts';
 import { MIN_MAP_ZOOM, clampCenter } from '../aseanLimits.ts';
-import { OVERVIEW_ZOOM, OWN_FILL_COLOR, OWN_WATER_FILTER, PLAIN_SOURCES, buildDataLayers } from '../dataLayersTheme.ts';
+import { CANAL_ZOOM, OVERVIEW_ZOOM, OWN_FILL_COLOR, OWN_WATER_FILTER, PLAIN_SOURCES, buildDataLayers } from '../dataLayersTheme.ts';
 import { DEFAULT_LAYERS } from '../farmMapLayerKeys.ts';
+import canalsUrl from '../mm-canals.json?url';
 import { getFarmMap } from '../farmMapData.ts';
 import { registerMapIcons } from '../iconTheme.ts';
 import { establishing, fly, focusFarm, isPhone, select, setTerrain, viewPadding } from './camera.ts';
@@ -92,6 +93,23 @@ export function createFarmMapEngine(container: HTMLElement, fog: HTMLCanvasEleme
     (map.getSource('aq-balance') as GeoJSONSource | undefined)?.setData(balance);
   };
 
+  let canals: 'none' | 'loading' | 'shown' = 'none';
+  const needCanals = async () => {
+    if (canals !== 'none' || !ctx.state.ready || !ctx.state.layers.irrigation || map.getZoom() < CANAL_ZOOM) return;
+    canals = 'loading';
+    try {
+      const reply = await fetch(canalsUrl);
+      if (!reply.ok) throw new Error(`Canals answered ${reply.status}`);
+      const lines = (await reply.json()) as FeatureCollection;
+      if (stopped) return;
+      (map.getSource('aq-canals') as GeoJSONSource).setData(lines);
+      canals = 'shown';
+    } catch {
+      canals = 'none';
+      if (!stopped) callbacks.onCanalError();
+    }
+  };
+
   const loop = (now: number) => {
     if (stopped) return;
     ctx.state.frame = requestAnimationFrame(loop);
@@ -113,6 +131,7 @@ export function createFarmMapEngine(container: HTMLElement, fog: HTMLCanvasEleme
     const c = map.getCenter();
     const [lon, lat] = clampCenter(c.lng, c.lat);
     if (lon !== c.lng || lat !== c.lat) map.easeTo({ center: [lon, lat], duration: 500, essential: true });
+    void needCanals();
   });
 
   map.on('load', async () => {
@@ -138,6 +157,7 @@ export function createFarmMapEngine(container: HTMLElement, fog: HTMLCanvasEleme
     setRegions(ctx);
     addDivisions(ctx);
     callbacks.onBoot('ready');
+    void needCanals();
     ctx.state.frame = requestAnimationFrame(loop);
     emitStats(ctx, true);
     dataDirty(ctx);
@@ -148,7 +168,11 @@ export function createFarmMapEngine(container: HTMLElement, fog: HTMLCanvasEleme
     chunks: ctx.chunks,
     overviewZoom: OVERVIEW_ZOOM,
     inView: () => farmsInView(ctx),
-    setLayers: (flags) => setLayers(ctx, flags),
+    setLayers: (flags) => {
+      setLayers(ctx, flags);
+      void needCanals();
+    },
+    loadCanals: () => void needCanals(),
     setOwnFarms: (features) => {
       own = features;
       if (ctx.state.ready) paintOwn();

@@ -9,6 +9,8 @@ import type { PoiType } from './farmMapTypes.ts';
 
 export { OVERVIEW_ZOOM };
 
+export const CANAL_ZOOM = 9;
+
 export const PLAIN_SOURCES = ['aq-soil', 'aq-fields', 'aq-bounds', 'aq-canals', 'aq-risk', 'aq-wx', 'aq-temps', 'aq-pois', 'aq-regions', 'aq-route', 'aq-route-pts', 'aq-veh', 'aq-sel', 'aq-own', 'aq-trace', 'aq-sites', 'aq-balance', 'aq-mm-towns', 'aq-mm-divisions', 'aq-mm-names', 'aq-mm-rivers', 'aq-mm-stations'];
 
 export interface LayerEntry {
@@ -21,7 +23,7 @@ export const LAYER_MAP: Record<LayerKey, string[]> = {
   crops: ['crops', 'field-edges'],
   bounds: ['bounds-fill', 'bounds-halo', 'bounds-case', 'bounds', 'farm-halo'],
   soil: ['soil', 'soil-label'],
-  irrigation: ['canals-main', 'canals-lat'],
+  irrigation: ['canals'],
   water: ['poi-water'],
   weather: ['weather', 'weather-temp', 'poi-station'],
   flood: ['flood'],
@@ -125,8 +127,7 @@ function groundLayers(): LayerEntry[] {
     { before: BEFORE, spec: { id: 'bounds-halo', type: 'line', source: 'aq-bounds', minzoom: 7.5, layout: round, paint: { 'line-color': STATUS_FILL, 'line-width': zoomInterp(7.5, 6, 12, 14, 16, 26), 'line-blur': zoomInterp(7.5, 3, 16, 10), 'line-opacity': 0.5 } } },
     { spec: { id: 'bounds-case', type: 'line', source: 'aq-bounds', minzoom: 7.5, layout: round, paint: { 'line-color': MAP_COLOR.white, 'line-width': zoomInterp(7.5, 3.6, 16, 7), 'line-opacity': 0.95 } } },
     { spec: { id: 'bounds', type: 'line', source: 'aq-bounds', minzoom: 7.5, layout: round, paint: { 'line-color': STATUS_FILL, 'line-width': zoomInterp(7.5, 1.8, 16, 3.8), 'line-opacity': 1 } } },
-    { spec: { id: 'canals-main', type: 'line', source: 'aq-canals', minzoom: 9, filter: ex('==', getProp('kind'), 'main'), layout: round, paint: { 'line-color': MAP_COLOR.canalMain, 'line-width': zoomInterp(9, 1.2, 15, 4.5) } } },
-    { spec: { id: 'canals-lat', type: 'line', source: 'aq-canals', minzoom: 11, filter: ex('==', getProp('kind'), 'lateral'), layout: round, paint: { 'line-color': MAP_COLOR.canalLateral, 'line-width': zoomInterp(11, 0.8, 15, 2.4), 'line-dasharray': [2, 1.2] } } },
+    { spec: { id: 'canals', type: 'line', source: 'aq-canals', minzoom: CANAL_ZOOM, layout: round, paint: { 'line-color': MAP_COLOR.canalMain, 'line-width': zoomInterp(CANAL_ZOOM, 1.2, 15, 4) } } },
     { spec: { id: 'weather', type: 'heatmap', source: 'aq-wx', paint: { 'heatmap-weight': getProp('rain'), 'heatmap-radius': zoomInterp(4, 14, 8, 42, 12, 110), 'heatmap-intensity': zoomInterp(4, 0.7, 10, 1.3), 'heatmap-opacity': 0.55, 'heatmap-color': density(0, 'rgba(0,0,0,0)', 0.15, 'rgba(196,230,229,.5)', 0.4, 'rgba(91,188,185,.75)', 0.7, '#006e78', 1, '#003f48') } } },
     { spec: { id: 'weather-temp', type: 'symbol', source: 'aq-temps', minzoom: 5.4, maxzoom: 12, layout: { 'icon-image': 'aq-pill', 'icon-text-fit': 'both', 'icon-text-fit-padding': [2, 7, 2, 7], 'text-field': getProp('label'), 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-offset': [0, -2.6], 'icon-allow-overlap': false }, paint: { 'text-color': MAP_COLOR.waterLabel } } },
   ];

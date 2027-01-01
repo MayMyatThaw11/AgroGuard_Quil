@@ -80,6 +80,7 @@ export interface EngineCallbacks {
   onHover: (info: HoverInfo | null) => void;
   onCursor: (position: LngLat) => void;
   onChunkError: (key: string) => void;
+  onCanalError: () => void;
   onSelect: (target: PickTarget | null) => void;
   onBalance?: (town: string) => void;
   onDivision?: (division: string) => void;
@@ -177,6 +178,7 @@ export interface FarmMapEngine {
   overviewZoom: number;
   inView: () => Farm[];
   setLayers: (flags: LayerFlags) => void;
+  loadCanals: () => void;
   setOwnFarms: (features: OwnFeatures) => void;
   setTrace: (features: FeatureCollection) => void;
   setSites: (features: FeatureCollection) => void;

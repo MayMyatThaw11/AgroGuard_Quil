@@ -156,12 +156,6 @@ export interface PointFeature<P> {
   geometry: { type: 'Point'; coordinates: Position };
 }
 
-export interface LineFeature<P> {
-  type: 'Feature';
-  properties: P;
-  geometry: { type: 'LineString'; coordinates: Position[] };
-}
-
 export interface PolygonFeature<P> {
   type: 'Feature';
   id?: number;
@@ -211,11 +205,6 @@ export interface SoilProps {
   color: string;
 }
 
-export interface CanalProps {
-  kind: 'main' | 'lateral';
-  name?: string;
-}
-
 export interface RiskProps {
   flood: number;
   drought: number;
@@ -231,7 +220,6 @@ export interface ChunkData {
   bounds: PolygonFeature<BoundProps>[];
   farms: PointFeature<FarmPinProps>[];
   pois: PointFeature<PoiProps>[];
-  canals: LineFeature<CanalProps>[];
   soil: PolygonFeature<SoilProps>[];
   risk: PointFeature<RiskProps>[];
   wx: PointFeature<RainProps>[];

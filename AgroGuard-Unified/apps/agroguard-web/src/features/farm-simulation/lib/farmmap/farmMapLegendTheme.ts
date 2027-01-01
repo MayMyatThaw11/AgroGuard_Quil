@@ -10,6 +10,7 @@ export interface LegendSpec {
   gradient?: string[];
   labels?: [string, string];
   unit?: string;
+  note?: string;
 }
 
 export function legendFor(key: LayerKey): LegendSpec | null {
@@ -23,7 +24,7 @@ export function legendFor(key: LayerKey): LegendSpec | null {
     case 'soil':
       return { items: (Object.keys(SOILS) as SoilId[]).map((id) => ({ tint: SOILS[id][1], label: soilLabel(id).split(' (')[0] })) };
     case 'irrigation':
-      return { items: [{ tint: MAP_COLOR.canalMain, label: tr('farmMap.legend.mainCanal') }, { tint: MAP_COLOR.canalLateral, label: tr('farmMap.legend.lateral') }] };
+      return { items: [{ tint: MAP_COLOR.canalMain, label: tr('farmMap.legend.canal') }], note: tr('farmMap.legend.canalNote') };
     case 'water':
       return { items: [{ tint: POI_COLOR.water, label: tr('farmMap.legend.reservoir') }] };
     case 'weather':

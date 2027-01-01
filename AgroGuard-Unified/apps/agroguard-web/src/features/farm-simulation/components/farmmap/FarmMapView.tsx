@@ -181,6 +181,13 @@ export const FarmMapView: React.FC<FarmMapViewProps> = ({ onOpenFleet, onOpenOps
         ms: 7000,
       });
     },
+    onCanalError: () => push({
+      key: 'canal-error',
+      tone: 'warning',
+      title: t('farmMap.toast.canalsFailed'),
+      action: [t('farmMap.common.retry'), () => engine?.loadCanals()],
+      ms: 7000,
+    }),
   });
   useEffect(() => {
     engine?.showDivision(division);

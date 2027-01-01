@@ -64,8 +64,8 @@ export function emitStats(ctx: EngineContext, force = false) {
 export function rebuild(ctx: EngineContext) {
   if (!ctx.state.ready) return;
   const { filters } = ctx.state;
-  const agg: Pick<ChunkData, 'fields' | 'bounds' | 'farms' | 'pois' | 'canals' | 'soil' | 'risk' | 'wx'> = {
-    fields: [], bounds: [], farms: [], pois: [], canals: [], soil: [], risk: [], wx: [],
+  const agg: Pick<ChunkData, 'fields' | 'bounds' | 'farms' | 'pois' | 'soil' | 'risk' | 'wx'> = {
+    fields: [], bounds: [], farms: [], pois: [], soil: [], risk: [], wx: [],
   };
   const loaded: string[] = [];
   ctx.chunks.forEach((c, key) => {
@@ -84,7 +84,6 @@ export function rebuild(ctx: EngineContext) {
     const poi = ctx.data.poiById[f.properties.id];
     return !('farm' in poi) || ok.has(poi.farm);
   }));
-  setSource(ctx, 'aq-canals', agg.canals);
   setSource(ctx, 'aq-soil', agg.soil);
   setSource(ctx, 'aq-risk', agg.risk);
   setSource(ctx, 'aq-wx', agg.wx);

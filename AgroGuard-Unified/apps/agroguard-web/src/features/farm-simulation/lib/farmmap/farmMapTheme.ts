@@ -72,7 +72,6 @@ export const MAP_COLOR = {
   ownUnknown: '#6e7771',
   routeStart: '#17aa51',
   canalMain: '#0b9fa9',
-  canalLateral: '#5bbcb9',
   waterLabel: '#08808a',
   soilLabel: '#6b4a2a',
   pinShadow: 'rgba(20,50,40,.22)',

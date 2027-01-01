@@ -80,8 +80,7 @@ export function fieldsOf(farm: Farm): FarmGeometry {
   return geometry;
 }
 
-const emptyChunk = (key: string): ChunkData => ({ key, fields: [], bounds: [], farms: [], pois: [], canals: [], soil: [], risk: [], wx: [] });
-const usesCanal = (farm: Farm) => /canal|River|AWD/.test(farm.irrigation);
+const emptyChunk = (key: string): ChunkData => ({ key, fields: [], bounds: [], farms: [], pois: [], soil: [], risk: [], wx: [] });
 
 function anchorLayers(out: ChunkData, an: Anchor, index: number, nowMs: number) {
   const anchorNo = parseInt(an.id.slice(1), 10);
@@ -93,32 +92,6 @@ function anchorLayers(out: ChunkData, an: Anchor, index: number, nowMs: number) 
     geometry: { type: 'Polygon', coordinates: [blob(an.lat, an.lon, 0.16 + random() * 0.1, 31 + index * 7 + anchorNo, 16)] },
   });
   const farms = an.farms;
-  if (farms.length && an.flag !== 'hill' && farms.some(usesCanal)) {
-    const cx = farms.reduce((a, f) => a + f.lon, 0) / farms.length;
-    const cy = farms.reduce((a, f) => a + f.lat, 0) / farms.length;
-    const main: Position[] = [[an.lon, an.lat]];
-    for (let s = 1; s <= 4; s += 1) {
-      const t = s / 4;
-      main.push([an.lon + (cx - an.lon) * t * 1.3 + (random() - 0.5) * 0.01, an.lat + (cy - an.lat) * t * 1.3 + (random() - 0.5) * 0.01]);
-    }
-    out.canals.push({ type: 'Feature', properties: { kind: 'main', name: `${an.town} main canal` }, geometry: { type: 'LineString', coordinates: main } });
-    farms.filter(usesCanal).forEach((f) => {
-      let best = main[0];
-      let bestDist = Infinity;
-      main.forEach((p) => {
-        const d = (p[0] - f.lon) ** 2 + (p[1] - f.lat) ** 2;
-        if (d < bestDist) {
-          bestDist = d;
-          best = p;
-        }
-      });
-      out.canals.push({
-        type: 'Feature',
-        properties: { kind: 'lateral' },
-        geometry: { type: 'LineString', coordinates: [best, [best[0] + (f.lon - best[0]) * 0.5, best[1]], [f.lon, f.lat]] },
-      });
-    });
-  }
   farms.forEach((f) => {
     for (let q = 0; q < 3; q += 1) {
       const [a, b] = offset(f.lat, f.lon, random() * 360, random() * 0.03);

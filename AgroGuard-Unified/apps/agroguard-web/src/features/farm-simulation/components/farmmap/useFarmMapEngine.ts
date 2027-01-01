@@ -17,6 +17,7 @@ export const EMPTY_STATS: EngineStats = {
 interface Handlers {
   onSelect: (target: PickTarget | null) => void;
   onChunkError: (key: string) => void;
+  onCanalError: () => void;
   onBalance?: (town: string) => void;
   onDivision?: (division: string) => void;
 }
@@ -53,6 +54,7 @@ export function useFarmMapEngine(
         onHover: setHover,
         onCursor: (position) => window.dispatchEvent(new CustomEvent<CursorDetail>(CURSOR_EVENT, { detail: { lat: position.lat, lng: position.lng } })),
         onChunkError: (key) => latest.current.onChunkError(key),
+        onCanalError: () => latest.current.onCanalError(),
         onSelect: (target) => latest.current.onSelect(target),
         onBalance: (town) => latest.current.onBalance?.(town),
         onDivision: (division) => latest.current.onDivision?.(division),
