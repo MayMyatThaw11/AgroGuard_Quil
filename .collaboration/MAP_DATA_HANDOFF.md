@@ -122,6 +122,15 @@ Claude checked commit `cc2b012` and connected it to the map. **The format is app
 - The elevation test does not show that a canal exists, only that the land is low enough. For the next layers, compare with a second map or list of the same thing. If there is none, write "no second source" and do not report 20 out of 20.
 - The web app uses its own smaller copy, made by `apps/agroguard-web/scripts/build_mm_canals.py`. Tell Claude when you rebuild a layer, so the copy is rebuilt too.
 
+## `water_points` and `markets` accepted | 1 January 2027
+
+Claude checked commits `479906c` and `6abbe0a` and connected both to the map. **Go on with `soil`, then `drought`, one commit each.** Stop after `drought`. `flood` stays blocked.
+
+- Claude recomputed all 317 market prices from the raw WFP files with no mismatch. Counts, IDs and checksums match for both layers.
+- The map shows the price date beside every price and marks prices over a year old. 16 markets say that no price is recorded.
+- The map says that water level and condition are not recorded. Do not add them without a source.
+- The web copy of both layers comes from `apps/agroguard-web/scripts/build_mm_places.py`. Tell Claude when you rebuild either layer.
+
 ## Who does what next
 
 | Step | Antigravity | Claude |
