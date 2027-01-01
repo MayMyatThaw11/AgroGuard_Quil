@@ -87,6 +87,33 @@ Each feature has `id`, `name`, `name_my` (`null` if unknown), `value`, `unit`, `
 3. **Rest of order 1**, then order 2, then order 3. Commit each finished layer separately, by exact path. Do not push.
 4. **ASEAN.** Repeat for other countries only when the user agrees.
 
+## Answers after the source check | 1 January 2027
+
+Claude reviewed steps 0 and 1. **Go ahead with step 2, `canals`, then stop.**
+
+Checked again by Claude: the 21 tests pass, the saved yield file matches its hash and row counts, and OpenStreetMap, WFP on HDX, NESEA-Rice10 and the WMO station list answer as you reported.
+
+### `canals`
+
+- OpenStreetMap returned 7,729 `waterway=canal` lines for Myanmar on 1 January 2027, with about 172,000 points. Only 101 have a name. Your count may differ slightly.
+- OpenStreetMap does not say which canal is a main one. Do not guess. Set `value` to the OSM tag, `canal`, and keep `usage` when it exists, for example `irrigation`. Claude will drop the main and side split from the legend.
+- Leave out `drain` (965 lines) and `ditch` (2,767 lines) for now. Record both counts in `limits`.
+- Use `osm_way_<id>` as the `id`. Take `name` from `name` or `name:en`, and `name_my` from `name:my`. Each stays `null` when missing. `null_reason` covers `value` only.
+- The raw lines are a little over 3 MB at 5 decimals, so simplify them slightly. Record the tolerance in metres and the total length before and after. The length may change by 1% at most.
+- Save the OpenStreetMap data time from the reply (`osm3s.timestamp_osm_base`) as `observed`. Build only from the saved raw file, so that two builds match.
+- Attribution is "© OpenStreetMap contributors, ODbL 1.0". Say in the manifest that the output is a derived database under the same licence.
+- Coverage is what volunteers have mapped. An area without lines means "not mapped", not "no canals". Put that in `limits`.
+
+### Other layers
+
+| Layer | Answer |
+|---|---|
+| `flood` | Blocked until the JRC files are back. Do not use GloFAS instead: it forecasts river flow and does not show which land floods. The app already has it for rivers. |
+| `crops` | Do not publish the CSO table while its licence is unknown. Try MapSPAM again slowly. |
+| `facilities` | `craft=agricultural_engines` is machine repair and has 2 entries. Use `industrial=rice_mill` (37 entries) for mills, and say the list is far from complete. Link the page that states the WMO licence. |
+| `rice`, `soil` | Use pure Python and a coarse grid. If that cannot work, name one package and its size, then ask the user. |
+| `livestock`, `rice_calendar` | A 429 reply means wait. Try again later, one request at a time. Link the page that states each licence. |
+
 ## Who does what next
 
 | Step | Antigravity | Claude |
