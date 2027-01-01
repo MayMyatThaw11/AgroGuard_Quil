@@ -283,6 +283,12 @@
   width: var(--aq-fm-right-w);
 }
 
+/* The hide and close buttons get their own row, so the scrollbar and content never run under them. */
+.aq-fm-right .aq-fm-right-body {
+  margin-top: calc(var(--aq-control-h) + 12px);
+  border-top: 1px solid var(--aq-border-subtle);
+}
+
 @media (max-width: 639px) {
   .aq-fm-left {
     right: calc(44px + 2 * var(--aq-fm-gutter));
@@ -297,11 +303,6 @@
 
   .aq-fm-right:has(> .aq-reopen) {
     top: calc(var(--aq-top-h) + var(--aq-fm-gutter));
-  }
-
-  .aq-fm-right .aq-fm-right-body {
-    margin-top: calc(var(--aq-control-h) + 12px);
-    border-top: 1px solid var(--aq-border-subtle);
   }
 
   .aq-farmmap.is-tracing .aq-fm-right {

@@ -1,0 +1,111 @@
+.aq-fm-boot-card {
+  gap: 0;
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  border: 2px solid var(--aq-border-default);
+  border-radius: 24px;
+  background: var(--aq-surface-card);
+}
+
+.aq-boot-scene {
+  display: block;
+  flex: none;
+  width: 100%;
+  background: linear-gradient(var(--yangon-day-top), var(--yangon-day-bottom) 70%);
+}
+
+[data-theme='dark'] .aq-boot-scene {
+  filter: brightness(0.86);
+}
+
+.aq-boot-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aq-space-8);
+  padding: var(--aq-space-10);
+}
+
+.aq-boot-body .aq-title {
+  line-height: 1.5;
+}
+
+.aq-fm-boot-card .aq-progress {
+  height: 18px;
+}
+
+.aq-fm-boot-card .aq-progress-fill {
+  position: relative;
+  min-width: 18px;
+  transition: width 0.7s var(--aq-ease);
+}
+
+.aq-fm-boot-card .aq-progress-fill::after {
+  content: '';
+  position: absolute;
+  inset: 4px 9px auto;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--yangon-glass-hover);
+}
+
+.aq-fm-boot-card .aq-fm-boot-steps {
+  gap: var(--aq-space-6);
+}
+
+.aq-boot-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--aq-border-strong);
+  border-radius: 50%;
+}
+
+.aq-fm-boot-steps li.is-done .aq-boot-mark {
+  border-color: var(--aq-accent);
+  background: var(--aq-accent);
+}
+
+.aq-fm-boot-steps li.is-done .aq-boot-mark svg {
+  color: var(--aq-text-on-accent);
+}
+
+.aq-boot-mark .aq-fm-spin {
+  width: 100%;
+  height: 100%;
+}
+
+.aq-fm-boot-steps li.is-current .aq-boot-mark {
+  border-color: transparent;
+}
+
+.aq-boot-travel {
+  transform: translateX(var(--boat-x));
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aq-boot-sun {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .aq-boot-scene { --sway: 5deg; --stroke: 0.9s; }
+  .aq-boot-cloud { animation: aq-boot-float 7s ease-in-out infinite alternate; }
+  .aq-boot-cloud.is-far { animation-duration: 10s; animation-direction: alternate-reverse; }
+  .aq-boot-wave { animation: aq-boot-wave 2.4s linear infinite; }
+  .aq-boot-sun { animation: aq-boot-breathe 2.8s ease-in-out infinite alternate; }
+  .aq-fm-boot-steps li.is-done .aq-boot-mark { animation: aq-boot-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+}
+
+.aq-boot-scene.is-still,
+.aq-boot-scene.is-still * {
+  animation: none;
+}
+
+@keyframes aq-boot-float { to { transform: translateX(22px); } }
+@keyframes aq-boot-wave { to { transform: translateX(40px); } }
+@keyframes aq-boot-breathe { to { transform: scale(1.12); } }
+@keyframes aq-boot-pop { from { transform: scale(0.5); } to { transform: scale(1); } }
