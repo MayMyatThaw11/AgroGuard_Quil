@@ -352,3 +352,56 @@ Read [assignments](TASKS.md), [Codex requests](CODEX.md) and [contracts](CONTRAC
   - **Per-year buckets:** 2023 sparse (`n=94`, lag `0.4393` vs huber `0.4572`), 2023 moderate (`n=161`, lag `0.3945` vs huber `0.3859`); 2024 moderate (`n=23`, lag `0.1615` vs huber `0.1684`), 2024 dense (`n=152`, lag `0.2986` vs huber `0.3109`). No trained model beats simple baselines; nothing promoted.
 - **Corrected B-ML-7 baseline (`k=5`, `n=50`):** `recall_at_k = 0.30` `[0.18, 0.42]`, `hit_rate_at_k = 0.30` `[0.18, 0.42]`, `mrr_at_k = 0.30`, `zero_hits = 34` (exact_term `0.75`, paraphrase `0.00`, multi_concept `0.00`).
 - **Verification:** `.venv312\Scripts\python.exe -m pytest -q tests/test_agriquill_model_card.py research/shadow_timeseries/test_shadow_timeseries.py research/shadow_timeseries/test_sys33_yield_eval.py research/myanmar/tests/test_e21c_audit.py research/tests/test_b_ml_7_retrieval.py` -> **21/21 passed**, Ruff clean on all edited files.
+
+
+## 2027-01-01 14:38 +06:30 · Map Layers Step 1 — Archive audit & live source check for all 11 Myanmar layers
+
+- **Local archive audit (`~/AgriQillData/data/` & `agriquill/data/`):**
+  - `~/AgriQillData/data/validated/crops.csv`: `3,143` rows (15 states/regions, 41 crops, 2017–2024; state/region level, not township/district; `manifest.json` has `licence: null` — redistribution rights unconfirmed).
+  - `~/AgriQillData/data/validated/prices.csv`: `22` rows (Union-level CSO paddy prices only; no market town coordinates).
+  - `~/AgriQillData/data/validated/events.csv`: `27` rows (2015 World Bank PDNA regional flood damage/loss; no spatial flood-extent polygons).
+  - `~/AgriQillData/data/validated/weather.csv`: `341` rows (monthly station temp/rain from CSO `2371`).
+  - `agriquill/data/` already contains pure-Python readers/data: `chirps.py` (CHIRPS v2.0 COG byte-range + SPI-3), `soil.py` (SoilGrids 2.0 REST), `flood.py` (GloFAS v4 via Open-Meteo), `mm_rivers.json`, `regions_snapshot.json`, `farm_sites.json`, and `config.py` has `crop_calendar_endpoint` (`https://api-cropcalendar.apps.fao.org/api/v1`).
+- **Installed packages in `.venv312`:** `httpx`, `PIL`, `numpy`, `pandas` are installed; `shapely`, `pyproj`, `rasterio`, `fiona`, `osmium`, `geopandas` are **not** installed. (Pure-Python + `httpx` works for Overpass/GeoJSON/CSV/COG layers; raster polygonization layers may need approval for a GIS package or pure-Python grid/point aggregation.)
+- **Live HTTP/API & licence verification (1 req/s, no large downloads):**
+
+| Order | Layer | Verified URL / Endpoint | Live Status | Licence | Myanmar Coverage & Resolution | Est. Size | Local / Readiness |
+|---|---|---|---|---|---|---|---|
+| 1 | `canals` | Overpass API `https://overpass-api.de/api/interpreter` (status `200`, `2027-01-01T07:56:50Z`) & Geofabrik `https://download.geofabrik.de/asia/myanmar/myanmar-261231.osm.pbf` (`200`) | **Ready** | **ODbL 1.0** (OSM) | Full Myanmar (`waterway=canal,drain,ditch`), vector lines | Overpass JSON ~2–10 MB (Geofabrik PBF `277.45 MB`) | **Ready** — buildable with `httpx` only (zero new packages). |
+| 1 | `water_points` | Overpass API (OSM `waterway=dam`, `water=reservoir`, `man_made=pumping_station`) + Global Dam Watch (GDW v1.0, `https://www.globaldamwatch.org`) | **Ready (OSM)** / **GRanD v1.3 BLOCKED** | OSM **ODbL 1.0**; **GRanD v1.3 is non-commercial only (BLOCKED)**; GDW v1.0 is **CC BY 4.0** | Full Myanmar points/centroids | Overpass JSON <5 MB; GDW global zip ~50–150 MB | Do NOT use GRanD v1.3; use OSM + GDW v1.0 as second source. |
+| 1 | `markets` | HDX CKAN API `https://data.humdata.org/api/3/action/package_show?id=wfp-food-prices-for-myanmar` (`200` JSON) -> `wfp_food_prices_mmr.csv` + `wfp_markets_mmr.csv` | **Ready (via CKAN API; direct scrape hit 202 WAF)** | **CC BY-IGO** | Myanmar WFP market towns with lat/lon, commodity, unit, date, price | `7.58 MB` (prices) + `15.4 KB` (markets) | Archive `prices.csv` is Union-only; WFP HDX gives town-level markets. |
+| 1 | `flood` | JRC Catalogue `https://data.jrc.ec.europa.eu/dataset/jrc-floods-floodmapgl_rp100y-tif` -> redirected to `temporary-unavailability-services_en` | **Temporarily unavailable (JRC)**; GloFAS/Open-Meteo + `mm_rivers.json` available | JRC **CC BY 4.0**; GloFAS **CC BY 4.0** | JRC 90 m river flood hazard (global incl. Myanmar); GloFAS 0.05° | JRC Myanmar tiles ~50–200 MB | Re-check JRC mirror (Source Cooperative) or use GloFAS return-period cells + note JRC outage. |
+| 2 | `soil` | ISRIC SoilGrids 2.0 WRB WCS `https://maps.isric.org/mapserv?map=/map/wrb.map&SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCapabilities` (`200`) & REST API (`agriquill/data/soil.py`) | **Ready** | **CC BY 4.0** (ISRIC) | Full Myanmar, 250 m WRB `MostProbable` class + class probabilities | Myanmar WCS cutout ~20–80 MB | `agriquill/data/soil.py` already queries SoilGrids; WCS/WebDAV gives WRB classes. |
+| 2 | `drought` | CHIRPS v2.0 `https://data.chc.ucsb.edu/products/CHIRPS-2.0` via existing `agriquill/data/chirps.py` (note `/global_monthly/cogs/` & `/tifs/` returned `404`; `chirps.py` uses daily/pentad/monthly paths in `config.py`) | **Ready (via `chirps.py`)** | **Public Domain (CC0 / UCSB CHC)** | Full Myanmar, 0.05° (~5.5 km), 3-month SPI | Byte-range reads <20 MB | Reuse `agriquill/data/chirps.py` + township centroids/polygons. |
+| 2 | `rice` | Zenodo NESEA-Rice10 `https://zenodo.org/api/records/5645344` (`200` JSON) | **Ready** | **CC BY 4.0** | 10 m annual paddy rice (2017–2019), 5°×5° tiles (`2017_2019Y_15_20N_90_95E.zip`, etc.) | Total `1.50 GB` (241 files); Myanmar ~8–12 tiles (<400 MB) | Needs raster-to-grid/vector aggregation (10 m raw pixels cannot fit 3 MB GeoJSON without aggregation to e.g. 1–5 km cells or township %). |
+| 2 | `rice_calendar` | RiceAtlas (IRRI, Harvard Dataverse `doi:10.7910/DVN/JE6R2R` — hit `429` rate limit on burst) + FAO Crop Calendar API (`https://api-cropcalendar.apps.fao.org/api/v1`) | **Partial (Dataverse 429; retry slowly or use FAO API)** | RiceAtlas **CC BY 4.0**; FAO open terms | Subnational Myanmar planting/harvest windows by season | <20 MB | Must state in `limits`: typical calendar months, not live field stage. |
+| 2 | `crops` | MapSPAM 2020 (IFPRI, Harvard Dataverse `doi:10.7910/DVN/SWDTWT` — hit `429` rate limit) + local CSO `~/AgriQillData/data/validated/crops.csv` | **Partial (CSO is state/region-only & licence unconfirmed; MapSPAM 429)** | MapSPAM **CC BY 4.0**; CSO reuse licence **unconfirmed (`null`)** | MapSPAM 5-arcmin (~10 km) grid; CSO 15 states/regions | MapSPAM country CSV/GeoTIFF ~10–100 MB (global >1 GB) | Must state in `limits`: district/grid crop area does not identify individual fields. |
+| 3 | `facilities` | WMO OSCAR/Surface REST `https://oscar.wmo.int/surface/rest/api/search/station?territoryName=MMR` (`200`, **82 stations**, `60 KB`) + Overpass API (OSM `craft=agricultural_engines`/`industrial=rice_mill`/`building=warehouse`) | **Ready** | WMO **CC BY 4.0**; OSM **ODbL 1.0** | Full Myanmar (82 WMO stations + mapped OSM mills/warehouses) | <5 MB total | **Ready** — pure `httpx` JSON, zero new packages. |
+| 3 | `livestock` | FAO GLW 4 (Harvard Dataverse, 5-arcmin ~10 km GeoTIFFs by species) | **Needs Dataverse retry (429)** | **CC BY 4.0** (FAO) | Full Myanmar, ~10 km grid (cattle, buffalo, pigs, chickens, ducks, goats, sheep) | ~50–300 MB per species (global bundle >1 GB; stay <2 GB) | No CSO livestock table in `~/AgriQillData/data/validated/`. |
+
+
+## 2027-01-01 14:42 +06:30 · Map Layers Step 2 — `canals` (Myanmar OSM `waterway=canal`)
+
+- **Delivered & committed paths (exact paths only, no push):**
+  - `AgroGuard-Unified/backend/agriquill/research/map_layers/build_canals.py`
+  - `AgroGuard-Unified/backend/agriquill/research/map_layers/canals.geojson`
+  - `AgroGuard-Unified/backend/agriquill/research/map_layers/manifest.json`
+  - `AgroGuard-Unified/backend/agriquill/research/map_layers/tests/test_map_layers.py`
+  - `.collaboration/ANTIGRAVITY.md`
+- **Raw file (outside repo):** `~/AgriQillData/data/raw/map_layers/canals_osm_raw.json` (`sha256_raw: fc2ac445dcacf4a401171d56d496d4f993c6c55cadf25a2902a417a34a4c833f`, OSM `timestamp_osm_base: 2027-01-01T08:02:57Z`).
+- **Exact commands run:**
+  - `.venv312\Scripts\python.exe -B research/map_layers/build_canals.py --fetch`
+  - `.venv312\Scripts\python.exe -B research/map_layers/build_canals.py`
+  - `.venv312\Scripts\ruff.exe check research/map_layers/build_canals.py research/map_layers/tests/test_map_layers.py` (`All checks passed!`)
+  - `.venv312\Scripts\python.exe -m pytest -q research/map_layers/tests/test_map_layers.py --tb=short` (**3/3 passed**)
+- **Counts, size & simplification:**
+  - `features = 7,715` positive-length `LineString`s (14 degenerate zero-length ways from 7,729 raw ways collapsed at 5-decimal rounding and were dropped).
+  - `nulls = 0` (on `value`; all features have `value = "canal"`, `unit = "osm_tag"`, `null_reason = null`). `107` carry `name`, `33` carry `name_my`, `639` carry `usage`.
+  - Output size: `2,948,034` bytes (`2.81 MB` ≤ `3 MB`), `sha256_output: f9c67167f1c37785733571fc4e9484380a53b3b54bd2a2e50d50af00d2f5656b` (identical across two independent builds from the saved raw file).
+  - Simplification: pure-Python metre-space Douglas-Peucker at `20 m` tolerance (`172,035` -> `39,460` points); total length `11,249.74 km` -> `11,183.37 km` (`0.5900%` change ≤ `1.0%`).
+  - Bounds & outliers: `0` features outside Myanmar bounding box; median length `510.0 m`; longest canals are `53.67 km` (`osm_way_109853102`, `ရေဦးတူးမြောင်း`), `47.26 km` (`osm_way_361553060`), and `37.71 km` (`osm_way_40351641`, `Sedawgyi Main Channel`); `513` short segments `<10 m` (kept, not silently deleted).
+- **20-feature second-source check (`seed=42`):**
+  - **No open-licence non-OSM national irrigation-canal line dataset exists for Myanmar** (`mimu-geonode-myanmar-river-network` on HDX returned an HTML challenge page and maps major rivers rather than minor canals).
+  - Cross-checked all 20 random canal midpoints against **Copernicus DEM GLO-90** (Open-Meteo Elevation API): **20/20** sit on physically plausible Myanmar alluvial/agricultural terrain (e.g. `1–7 m` in Ayeyarwady/Bago delta, `98 m` in Mandalay/Kyaukse irrigated plains).
+- **Licence & attribution:** `ODbL 1.0 (derived database under the same licence)`; `© OpenStreetMap contributors, ODbL 1.0`.
+- **Still unknown / limits:** Volunteer-mapped coverage only (empty areas mean "not mapped", not "no canals"); main vs side canals are not inferred; `waterway=drain` (965 lines) and `waterway=ditch` (2,767 lines) are excluded; canal operational status (active vs silted/dry) is unknown. **Stopped here awaiting Claude's format review.**

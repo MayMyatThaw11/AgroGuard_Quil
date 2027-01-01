@@ -1,0 +1,34 @@
+[
+  {
+    "layer": "canals",
+    "status": "ready",
+    "source": "OpenStreetMap (Overpass API, waterway=canal in ISO3166-1=MM)",
+    "url": "https://overpass-api.de/api/interpreter",
+    "licence": "ODbL 1.0 (derived database under the same licence)",
+    "attribution": "© OpenStreetMap contributors, ODbL 1.0",
+    "retrieved": "2027-01-01",
+    "period": "2027-01-01T08:02:57Z",
+    "resolution": "OSM vector lines, Douglas-Peucker simplified at 20 m",
+    "kind": "observed",
+    "method": "Overpass query for way[waterway=canal] inside Myanmar (ISO3166-1=MM); rebuilt strictly from saved raw JSON. Pure-Python metre-space Douglas-Peucker simplification at 20 m tolerance reduced 172,035 points to 39,460 points (2,948,034 bytes); total length changed from 11,249.74 km to 11,183.37 km (0.5900%).",
+    "limits": "Volunteer-mapped OpenStreetMap coverage only: an area without lines means 'not mapped', not 'no canals'. Does not distinguish main vs side canals (value is the OSM tag 'canal'; usage tag kept when present). Excludes waterway=drain (965 lines) and waterway=ditch (2,767 lines) as of 2027-01-01. Only 107 of 7715 lines carry a name (33 with name_my; 639 with usage).",
+    "features": 7715,
+    "nulls": 0,
+    "coverage": "Myanmar (ISO3166-1=MM); volunteer-mapped, uneven across townships",
+    "sha256_raw": "fc2ac445dcacf4a401171d56d496d4f993c6c55cadf25a2902a417a34a4c833f",
+    "sha256_output": "f9c67167f1c37785733571fc4e9484380a53b3b54bd2a2e50d50af00d2f5656b",
+    "stats": {
+      "bytes": 2948034,
+      "tolerance_m": 20.0,
+      "points_before": 172035,
+      "points_after": 39460,
+      "length_before_km": 11249.74,
+      "length_after_km": 11183.37,
+      "length_change_pct": 0.59,
+      "named": 107,
+      "named_my": 33,
+      "with_usage": 639,
+      "outside_mm_bbox": 0
+    }
+  }
+]
