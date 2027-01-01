@@ -205,17 +205,27 @@ export async function signIn(name: string, code: string): Promise<Session> {
   setAccessCode(cleanCode);
   storeReporter(who);
   if (accessCode() !== cleanCode || storedReporter() !== who) {
-    signOut();
+    endSession();
     throw new Error(STORAGE_BLOCKED);
   }
   active = verified(who, me);
   return active;
 }
 
+/** Signing out by choice also ends the AgroGuard login, for shared phones. */
 export function signOut(): void {
-  setAssignment();
   try {
     localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* nothing saved to clear */
+  }
+  endSession();
+}
+
+// A farm-only 401 must not touch the AgroGuard login: the farm map shares its storage.
+export function endSession(): void {
+  setAssignment();
+  try {
     localStorage.removeItem(FLOOD_OUTLOOK);
     localStorage.removeItem(PLOTS);
     localStorage.removeItem(FIELD_SESSION);
@@ -243,7 +253,7 @@ export async function currentSession(signal?: AbortSignal): Promise<SessionState
     return active;
   } catch (err) {
     if (!signal?.aborted && err instanceof ApiError && err.status === 401) {
-      signOut();
+      endSession();
       return null;
     }
     throw err;

@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { useLang } from './lib/i18n.ts';
 import { accessCode, getAuthMe } from './lib/api.ts';
 import { ApiError } from './lib/apiError.ts';
-import { FIELD_ACCESS_MS, fieldVerifiedAt, signOut } from './lib/session.ts';
+import { FIELD_ACCESS_MS, fieldVerifiedAt, endSession } from './lib/session.ts';
 import { SignOutButton } from './components/SignOutButton.tsx';
 import { ChunkBoundary } from './components/ChunkBoundary.tsx';
 import { clearDrafts, draftStorage, keepDraftsFor } from './lib/comparisonDraft.ts';
@@ -90,7 +90,7 @@ const Root: React.FC = () => {
       } catch (err) {
         if (!alive || attempt.signal.aborted || !(err instanceof ApiError) || ![401, 403].includes(err.status)) return;
       }
-      signOut();
+      endSession();
       setSession(null);
     };
     window.addEventListener('online', reconnect);

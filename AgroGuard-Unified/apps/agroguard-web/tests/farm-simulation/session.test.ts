@@ -243,3 +243,15 @@ test('session: switching accounts and revisions isolates fieldPlots and clears s
 
   assert.deepEqual(seenAssignments, ['acct-a@1', null, 'acct-b@1', 'acct-b@2']);
 });
+
+// The farm map runs in a frame inside AgroGuard and shares its storage, so a
+// farm-only 401 must leave the AgroGuard login alone.
+test('a visitor not yet signed in to the farm map stays signed in to AgroGuard', async () => {
+  const data = useStorage(false);
+  data.set('agroguard_token', 'agroguard-login');
+  reply(401, { detail: 'needs token' });
+  assert.equal(await currentSession(), null);
+  assert.equal(data.get('agroguard_token'), 'agroguard-login');
+  signOut();
+  assert.equal(data.has('agroguard_token'), false);
+});
