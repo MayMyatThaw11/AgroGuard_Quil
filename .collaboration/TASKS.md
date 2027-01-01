@@ -8,6 +8,8 @@ Spirals 2 to 5 are coded and tested on synthetic data. Continue from [what is le
 
 `codex/farm-sim` is merged into `feature/unified-workspace`. Start new work from the default branch. See [project memory](../MEMORY.md#resume-here--1-january-2027) for what is still open.
 
+Antigravity also gathers real data for the farm map layers. See [the map data handoff](MAP_DATA_HANDOFF.md).
+
 The table below still says who owns what.
 
 ## Ownership · 31 December 2026
