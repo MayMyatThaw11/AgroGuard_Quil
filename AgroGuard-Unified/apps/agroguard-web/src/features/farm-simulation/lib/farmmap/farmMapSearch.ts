@@ -3,6 +3,7 @@ import { inAsean } from './aseanLimits.ts';
 import { haversineKm } from './farmMapRandom.ts';
 import { CROPS } from './farmMapTheme.ts';
 import type { Farm, Poi, PoiType } from './farmMapTypes.ts';
+import { isRecorded, placeArea } from './mmPlaces.ts';
 import type { SearchResult } from './farmMapViewTypes.ts';
 
 const COORDINATES = /^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/;
@@ -88,7 +89,7 @@ export function searchFarmMap(map: FarmMap, query: string): SearchResult[] {
   });
   map.pois.forEach((p) => {
     if ((p.type === 'market' || p.type === 'storage' || p.type === 'mill') && hit(p.label)) {
-      out.push({ kind: p.type, id: p.id, title: p.label, sub: `${p.town}, ${p.country}`, lat: p.lat, lon: p.lon, score: 3 });
+      out.push({ kind: p.type, id: p.id, title: p.label, sub: placeArea(p), lat: p.lat, lon: p.lon, score: 3 });
     }
   });
   return out.sort((a, b) => a.score - b.score).slice(0, 30);
@@ -97,7 +98,7 @@ export function searchFarmMap(map: FarmMap, query: string): SearchResult[] {
 export function nearestPoi(map: FarmMap, farm: Farm, type: PoiType): { poi: Poi; km: number } | null {
   let best: { poi: Poi; km: number } | null = null;
   map.pois.forEach((poi) => {
-    if (poi.type !== type || poi.anchor !== farm.anchor) return;
+    if (poi.type !== type || (isRecorded(poi) ? poi.country !== farm.country : poi.anchor !== farm.anchor)) return;
     const km = haversineKm(farm, poi);
     if (!best || km < best.km) best = { poi, km };
   });

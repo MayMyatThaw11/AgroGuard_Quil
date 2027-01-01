@@ -26,7 +26,7 @@ export function legendFor(key: LayerKey): LegendSpec | null {
     case 'irrigation':
       return { items: [{ tint: MAP_COLOR.canalMain, label: tr('farmMap.legend.canal') }], note: tr('farmMap.legend.canalNote') };
     case 'water':
-      return { items: [{ tint: POI_COLOR.water, label: tr('farmMap.legend.reservoir') }] };
+      return { items: [{ tint: POI_COLOR.water, label: tr('farmMap.legend.reservoir') }], note: tr('farmMap.legend.waterNote') };
     case 'weather':
       return { gradient: ['#c4e6e5', '#5bbcb9', '#006e78', '#003f48'], labels: ['0.5', '12+'], unit: 'mm/h' };
     case 'flood':
@@ -34,7 +34,7 @@ export function legendFor(key: LayerKey): LegendSpec | null {
     case 'drought':
       return { gradient: ['#f0c56a', '#d77a11', '#bc6c2f'], labels: [tr('farmMap.common.low'), tr('farmMap.common.high')] };
     case 'markets':
-      return { items: [{ tint: POI_COLOR.market, label: tr('farmMap.legend.markets') }] };
+      return { items: [{ tint: POI_COLOR.market, label: tr('farmMap.poi.market') }], note: tr('farmMap.legend.marketNote') };
     case 'storage':
       return { items: [{ tint: POI_COLOR.storage, label: tr('farmMap.legend.warehouse') }, { tint: POI_COLOR.mill, label: tr('farmMap.legend.mill') }] };
     case 'machinery':

@@ -3,6 +3,7 @@ import { getFarmMap } from '../../lib/farmmap/farmMapData.ts';
 import { cropLabel, machineStateLabel, stageLabel, statusLabel } from '../../lib/farmmap/farmMapText.ts';
 import { activeLocale, getLang, tr, useT } from '../../lib/i18n.ts';
 import { DIVISIONS } from '../../lib/farmmap/mmFarmland.ts';
+import { placeArea, placeName, priceLine } from '../../lib/farmmap/mmPlaces.ts';
 import type { Poi } from '../../lib/farmmap/farmMapTypes.ts';
 import { agoLabel } from '../../lib/farmmap/farmMapWeather.ts';
 import type { HoverInfo } from '../../lib/farmmap/engine/engineTypes.ts';
@@ -10,7 +11,7 @@ import type { HoverInfo } from '../../lib/farmmap/engine/engineTypes.ts';
 function poiLine(poi: Poi): string {
   switch (poi.type) {
     case 'market':
-      return tr('farmMap.tip.market', { crop: cropLabel(poi.crop), hours: poi.hours });
+      return poi.price ? priceLine(poi.price) : tr('farmMap.tip.market', { crop: cropLabel(poi.crop), hours: poi.hours ?? '' });
     case 'storage':
       return tr('farmMap.tip.storage', { used: poi.used, capacity: poi.capacity.toLocaleString(activeLocale()) });
     case 'mill':
@@ -20,7 +21,7 @@ function poiLine(poi: Poi): string {
     case 'livestock':
       return poi.head ? tr('farmMap.tip.head', { n: poi.head }) : tr('farmMap.tip.pond');
     case 'water':
-      return tr('farmMap.tip.level', { n: poi.level });
+      return poi.mapped ? tr(poi.label ? `farmMap.poi.${poi.mapped}` : 'farmMap.poi.sourceOsm') : tr('farmMap.tip.level', { n: poi.level ?? '?' });
     case 'station':
       return tr('farmMap.tip.station');
   }
@@ -58,7 +59,7 @@ function describe(info: HoverInfo): Copy {
     }
     case 'poi': {
       const p = data.poiById[info.id];
-      return { title: p.label, sub: poiLine(p), extra: `${p.town}, ${p.country}` };
+      return { title: placeName(p), sub: poiLine(p), extra: placeArea(p) };
     }
     case 'mill':
       return { title: info.name, sub: tr('farmMap.site.kind'), extra: tr('farmMap.tip.open') };

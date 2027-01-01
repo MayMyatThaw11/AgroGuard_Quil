@@ -70,4 +70,4 @@ export const LIVESTOCK: readonly (readonly [LivestockKind, string, number])[] = 
   ['goat', 'Goats', 30],
 ];
 
-export const ASEAN_BOUNDS = { w: 91, e: 128, s: -12, n: 24 } as const;
+export const ASEAN_BOUNDS = { w: 91, e: 128, s: -12, n: 28 } as const;

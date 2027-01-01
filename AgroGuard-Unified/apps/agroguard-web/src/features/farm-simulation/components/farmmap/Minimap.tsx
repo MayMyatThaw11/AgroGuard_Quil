@@ -10,7 +10,7 @@ import { landPolygons, type Topology } from '../../lib/farmmap/topoLand.ts';
 import { useT } from '../../lib/i18n.ts';
 
 const WIDTH = 232;
-const HEIGHT = 212;
+const HEIGHT = 236;
 const LAND_URL = 'https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json';
 const px = (lon: number) => ((lon - ASEAN_BOUNDS.w) / (ASEAN_BOUNDS.e - ASEAN_BOUNDS.w)) * WIDTH;
 const py = (lat: number) => ((ASEAN_BOUNDS.n - lat) / (ASEAN_BOUNDS.n - ASEAN_BOUNDS.s)) * HEIGHT;

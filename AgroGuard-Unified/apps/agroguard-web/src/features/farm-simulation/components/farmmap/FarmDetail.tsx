@@ -9,6 +9,7 @@ import { CROPS, SOILS } from '../../lib/farmmap/farmMapTheme.ts';
 import { cropLabel, irrigationLabel, soilLabel, stageAt, stageLabel, statusLabel } from '../../lib/farmmap/farmMapText.ts';
 import { activeLocale, useT, type Key } from '../../lib/i18n.ts';
 import type { Farm, FarmStatus, PoiType } from '../../lib/farmmap/farmMapTypes.ts';
+import { placeName, priceLine } from '../../lib/farmmap/mmPlaces.ts';
 import { distanceLabel } from '../../lib/farmmap/farmMapWeather.ts';
 import { benchmarkLine, useBenchmark, useFarmWeather } from '../../lib/farmmap/farmLive.ts';
 import { NEAR_KINDS, favors, type Favor, type NearKind } from '../../lib/farmmap/surroundings.ts';
@@ -233,8 +234,8 @@ export const FarmDetail: React.FC<FarmDetailProps> = ({ farm, field, onRoute, ma
           <button key={poi.id} type="button" className="aq-fm-near" onClick={() => onPick({ kind: 'poi', id: poi.id })}>
             <Glyph name={poi.icon} size={14} />
             <span className="aq-fm-near-copy">
-              <span className="aq-fm-near-name">{poi.label}</span>
-              {poi.type === 'market' ? <span className="aq-fm-near-sub">{benchmarkLine(benchmark)}</span> : null}
+              <span className="aq-fm-near-name">{placeName(poi)}</span>
+              {poi.type === 'market' ? <span className="aq-fm-near-sub">{poi.price ? priceLine(poi.price) : benchmarkLine(benchmark)}</span> : null}
             </span>
             <span className="aq-fm-near-km">{distanceLabel(km)}</span>
             <ChevronRight size={14} aria-hidden="true" />

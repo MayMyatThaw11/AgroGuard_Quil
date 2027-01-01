@@ -58,7 +58,7 @@ export function createFarmMapEngine(container: HTMLElement, fog: HTMLCanvasEleme
   const ctx: EngineContext = {
     map, fog, fctx, dpr: Math.min(2, window.devicePixelRatio || 1), cb: callbacks, data: getFarmMap(), chunks: new Map(), state: initialState(),
   };
-  map.addControl(new AttributionControl({ compact: true, customAttribution: 'Example farm data · Farm Simulation prototype' }), 'bottom-right');
+  map.addControl(new AttributionControl({ compact: true, customAttribution: 'Example farm data · Farm Simulation prototype · Myanmar market prices: WFP via HDX, CC BY-IGO' }), 'bottom-right');
   map.setMissingStyleImageResolver(async (id) => {
     const image = basemapImage(id) ?? (await overviewImage(id));
     if (stopped) return;

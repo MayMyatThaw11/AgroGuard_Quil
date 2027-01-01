@@ -48,7 +48,7 @@ test('benchmarks match crop and country and say so when there is none', () => {
 test('markets carry no invented price and only grain towns get grain silos', () => {
   const map = getFarmMap();
   for (const poi of map.pois) {
-    assert.equal('price' in poi, false);
+    assert.equal('price' in poi, poi.type === 'market' && poi.country === 'Myanmar', 'only recorded WFP markets have a price');
     if (poi.type === 'storage' && /Silo|Grain/.test(poi.label)) {
       const crop = map.anchorById[poi.anchor].crop;
       assert.ok(crop === 'rice' || crop === 'maize', `${poi.label} is in a ${crop} town`);

@@ -88,7 +88,7 @@ export function pump(ctx: EngineContext) {
     c.st = 'loading';
     c.t = performance.now();
     c.tries += 1;
-    const hasData = !!ctx.data.byChunk[key];
+    const hasData = !!ctx.data.byChunk[key]?.farms.length;
     const jitter = (hash(`${key}#${c.tries}`) % 1000) / 1000;
     const latency = c.cached ? 70 : (hasData ? 320 : 90) + jitter * (hasData ? 480 : 140);
     setTimeout(() => settle(ctx, key, hasData), latency);

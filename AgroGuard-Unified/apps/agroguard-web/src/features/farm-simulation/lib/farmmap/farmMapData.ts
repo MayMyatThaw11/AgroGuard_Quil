@@ -6,6 +6,7 @@ import { CROPS, RICE_STAGES } from './farmMapTheme.ts';
 import type { Anchor, ChunkBucket, Farm, FarmStatus, GlyphName, MachineState, Poi, PoiType } from './farmMapTypes.ts';
 import type { CountrySummary } from './farmMapViewTypes.ts';
 import { SMALL_MEDIUM_MAX_HA } from './farmSize.ts';
+import { myanmarPlaces } from './mmPlaces.ts';
 
 const DEMO_MIN_HA = 0.3;
 
@@ -77,6 +78,11 @@ export function buildFarmMap(): FarmMap {
   const byChunk: Record<string, ChunkBucket> = {};
   const bucket = (key: string): ChunkBucket => (byChunk[key] ??= { farms: [], pois: [], anchors: [] });
 
+  const place = (poi: Poi) => {
+    pois.push(poi);
+    bucket(chunkKey(poi.lat, poi.lon)).pois.push(poi);
+  };
+
   ANCHOR_ROWS.forEach((row, ai) => {
     const [country, town, lat, lon, crop, sector, radius, count, soil, flag] = row;
     const random = rng(9173 + ai * 101);
@@ -94,12 +100,10 @@ export function buildFarmMap(): FarmMap {
       id: `${type[0].toUpperCase()}-${ai}-${pois.length}`,
       label, icon, lat: +la.toFixed(5), lon: +lo.toFixed(5), anchor: an.id, country, town,
     });
-    const place = (poi: Poi) => {
-      pois.push(poi);
-      bucket(chunkKey(poi.lat, poi.lon)).pois.push(poi);
-    };
+    // Myanmar has recorded markets and mapped water points instead.
+    const invented = country !== 'Myanmar';
     const marketName = `${town} ${crop === 'rice' ? 'Paddy Market' : 'Wholesale Market'}`;
-    place({
+    if (invented) place({
       ...common('market', marketName, 'store', lat + 0.004, lon - 0.003),
       type: 'market', hours: '05:00–13:00', crop,
     });
@@ -117,7 +121,7 @@ export function buildFarmMap(): FarmMap {
       type: 'mill', capacity: Math.round(40 + random() * 400), queue: Math.round(random() * 14),
     });
     const [wl, wo] = offset(lat, lon, mid + 60, (radius[0] + radius[1]) * 0.45);
-    place({
+    if (invented) place({
       ...common('water', `${pick(random, ['Reservoir', 'Pump station', 'Weir', 'Retention pond'])} · ${town}`, 'waves', wl, wo),
       type: 'water', level: Math.round(35 + random() * 60),
     });
@@ -148,6 +152,8 @@ export function buildFarmMap(): FarmMap {
       }
     });
   });
+
+  myanmarPlaces(anchors).forEach(place);
 
   const farmById = Object.fromEntries(farms.map((f) => [f.id, f]));
   const poiById = Object.fromEntries(pois.map((p) => [p.id, p]));

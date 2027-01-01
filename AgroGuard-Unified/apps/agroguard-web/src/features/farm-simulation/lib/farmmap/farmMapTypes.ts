@@ -84,8 +84,9 @@ interface PoiBase {
 
 export interface MarketPoi extends PoiBase {
   type: 'market';
-  hours: string;
+  hours: string | null;
   crop: CropId;
+  price?: { mmkKg: number | null; observed: string | null };
 }
 
 export interface StoragePoi extends PoiBase {
@@ -102,7 +103,9 @@ export interface MillPoi extends PoiBase {
 
 export interface WaterPoi extends PoiBase {
   type: 'water';
-  level: number;
+  level: number | null;
+  mapped?: 'dam' | 'reservoir' | 'pumping_station';
+  labelMy?: string | null;
 }
 
 export interface StationPoi extends PoiBase {

@@ -6,6 +6,7 @@ import { cropLabel, machineStateLabel, poiTypeLabel } from '../../lib/farmmap/fa
 import { activeLocale, tr, useT } from '../../lib/i18n.ts';
 import type { MachinePoi, MachineState, MarketPoi, Poi } from '../../lib/farmmap/farmMapTypes.ts';
 import type { PickTarget } from '../../lib/farmmap/engine/engineTypes.ts';
+import { isOldPrice, isRecorded, placeArea, placeName } from '../../lib/farmmap/mmPlaces.ts';
 import { WIND_CEILING_MS } from '../../lib/safety.ts';
 import { AqBadge, AqButton } from '../aq/aqPrimitives.tsx';
 import { AqProgress, AqSectionLabel, AqStatTile, AqStatusDot } from '../aq/aqLayout.tsx';
@@ -34,6 +35,24 @@ function DroneHold({ poi, wind }: { poi: MachinePoi; wind: number | null }) {
   );
 }
 
+function RecordedMarket({ price }: { price: NonNullable<MarketPoi['price']> }) {
+  const t = useT();
+  if (price.mmkKg === null || !price.observed) return <p className="aq-fm-note">{t('farmMap.poi.priceNone')}</p>;
+  return (
+    <>
+      <AqStatTile label={t('farmMap.poi.ricePrice')} value={price.mmkKg.toLocaleString(activeLocale())} unit="MMK/kg" />
+      <KV k={t('farmMap.poi.priceDate')} v={price.observed} />
+      {isOldPrice(price.observed, Date.now()) ? (
+        <div className="aq-alert is-alert" role="note">
+          <OctagonAlert size={15} aria-hidden="true" />
+          <p>{t('farmMap.poi.priceOld')}</p>
+        </div>
+      ) : null}
+      <p className="aq-fm-note">{t('farmMap.poi.notFarmGate')}</p>
+    </>
+  );
+}
+
 function MarketSpecifics({ poi }: { poi: MarketPoi }) {
   const t = useT();
   const state = useBenchmark(poi.crop, poi.country);
@@ -47,7 +66,7 @@ function MarketSpecifics({ poi }: { poi: MarketPoi }) {
         </div>
       ) : null}
       <p className="aq-fm-note">{benchmarkLine(state)}. {t('farmMap.poi.notFarmGate')}</p>
-      <KV k={t('farmMap.poi.hours')} v={poi.hours} />
+      <KV k={t('farmMap.poi.hours')} v={poi.hours ?? '—'} />
       <KV k={t('farmMap.poi.commodity')} v={cropLabel(poi.crop)} />
     </>
   );
@@ -56,7 +75,7 @@ function MarketSpecifics({ poi }: { poi: MarketPoi }) {
 function Specifics({ poi, wind }: { poi: Poi; wind: number | null }) {
   switch (poi.type) {
     case 'market':
-      return <MarketSpecifics poi={poi} />;
+      return poi.price ? <RecordedMarket price={poi.price} /> : <MarketSpecifics poi={poi} />;
     case 'storage':
       return (
         <>
@@ -80,6 +99,7 @@ function Specifics({ poi, wind }: { poi: Poi; wind: number | null }) {
         </>
       );
     case 'water':
+      if (poi.level === null) return <p className="aq-fm-note">{tr('farmMap.poi.waterUnknown')}</p>;
       return (
         <>
           <AqSectionLabel aside={tr('farmMap.poi.ofDesign')}>{tr('farmMap.poi.storageLevel')}</AqSectionLabel>
@@ -120,16 +140,16 @@ export const PoiDetail: React.FC<PoiDetailProps> = ({ poi, onRoute, onPick }) =>
         <div className="aq-fm-head">
           <span className="aq-fm-poi-tile"><Glyph name={poi.icon} size={19} /></span>
           <div className="aq-fm-head-copy">
-            <h2 className="aq-title">{poi.label}</h2>
-            <p className="aq-meta">{poi.town}, {poi.country} · {poi.lat.toFixed(4)}, {poi.lon.toFixed(4)}</p>
+            <h2 className="aq-title">{placeName(poi)}</h2>
+            <p className="aq-meta">{placeArea(poi)} · {poi.lat.toFixed(4)}, {poi.lon.toFixed(4)}</p>
           </div>
         </div>
         <div className="aq-fm-badges">
-          <AqBadge tone={BADGE_TONE[poi.type]}>{poiTypeLabel(poi.type)}</AqBadge>
+          <AqBadge tone={BADGE_TONE[poi.type]}>{poi.type === 'water' && poi.mapped ? t(`farmMap.poi.${poi.mapped}`) : poiTypeLabel(poi.type)}</AqBadge>
           {poi.type === 'machine' ? <AqBadge><AqStatusDot status={STATE_DOT[poi.state]} />{machineStateLabel(poi.state)}</AqBadge> : null}
         </div>
         <UpdatedLine>
-          {t('farmMap.poi.illustrative', { wind: wind === null ? t('farmMap.poi.windUnknown') : t('farmMap.poi.windLive', { wind }) })}
+          {isRecorded(poi) ? t(poi.type === 'market' ? 'farmMap.poi.sourceWfp' : 'farmMap.poi.sourceOsm') : t('farmMap.poi.illustrative', { wind: wind === null ? t('farmMap.poi.windUnknown') : t('farmMap.poi.windLive', { wind }) })}
         </UpdatedLine>
       </DetailSection>
       <DetailSection>
