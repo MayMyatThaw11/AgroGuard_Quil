@@ -86,7 +86,7 @@ export const App: React.FC = () => {
   const [droneSimulated, setDroneSimulated] = useState<boolean>(false);
 
   // Initial code template
-  const [codeText, setCodeText] = useState<string>(generateAgriCode(ASEAN_PRESETS[0], true));
+  const [codeText, setCodeText] = useState<string>(generateAgriCode(ASEAN_PRESETS[0], false));
   const report = useContractLint(codeText);
   const my = useLang() === 'my';
   const initialDraft = React.useRef(codeText);

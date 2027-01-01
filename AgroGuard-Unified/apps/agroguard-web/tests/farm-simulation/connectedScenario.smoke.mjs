@@ -305,7 +305,10 @@ try {
   assert.match(await page.locator('.aq-case summary').innerText(),/AQ-MM-0062-F02/);
   await nav('Drafts');
   const source=page.getByLabel('Edit agricultural scenario source');
-  const original=await source.inputValue();
+  const sample=await source.inputValue();
+  assert.match(sample,/source: "AzollaBioCompost"/);
+  const original=sample.replace('AzollaBioCompost','synthetic_urea');
+  await source.fill(original);
   page.once('dialog',dialog=>dialog.dismiss());
   await button('Preview example fix').click();
   assert.equal(await source.inputValue(),original);

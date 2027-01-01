@@ -93,6 +93,7 @@ Each document has one job. When two disagree, executable code and matching evide
 | [Model readiness](AgroGuard-Unified/backend/agriquill/research/SPIRAL1_MODEL_READINESS.md) | What each model can and cannot support |
 | [Regional yield review](AgroGuard-Unified/backend/agriquill/research/myanmar/SPIRAL1_DATA_REVIEW.md), [research code](AgroGuard-Unified/backend/agriquill/research/myanmar/README.md) and [regional release](AgroGuard-Unified/backend/agriquill/research/myanmar/REGIONAL_RELEASE.md) | Where the Myanmar yield figures come from |
 | [Data guide](AgroGuard-Unified/docs/agriquill/plan/04-data-guide.md) and [AgroGuard data provenance](AgroGuard-Unified/backend/agroguard/app/data/PROVENANCE.md) | Source and verdict for each data file |
+| [Open questions](AgroGuard-Unified/docs/agriquill/OPEN_QUESTIONS.md) | Farm plan values that still need a local source |
 | [Crop suggestion model](AgroGuard-Unified/backend/agroguard/app/ml/README.md) and [map models and textures](AgroGuard-Unified/apps/agroguard-web/public/models/farmmap/SOURCE.md) | What those folders contain |
 
 ### History
