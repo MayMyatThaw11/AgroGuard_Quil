@@ -433,3 +433,29 @@ Read [assignments](TASKS.md), [Codex requests](CODEX.md) and [contracts](CONTRAC
   - **Pumping stations (`59`):** no second source.
 - **Licence & attribution:** `ODbL 1.0 (derived database under the same licence)`; `© OpenStreetMap contributors, ODbL 1.0`.
 - **Still unknown / limits:** Volunteer-mapped coverage only ("not mapped" ≠ "none present"); rural pumping stations are heavily under-mapped; reservoir capacity, dam height, and live operational status are unknown.
+
+
+## 2027-01-01 15:36 +06:30 · Map Layers Step 2b — `markets` (Myanmar WFP Food Prices via HDX)
+
+- **Delivered & committed paths (exact paths only, no push):**
+  - `AgroGuard-Unified/backend/agriquill/research/map_layers/build_markets.py`
+  - `AgroGuard-Unified/backend/agriquill/research/map_layers/markets.geojson`
+  - `AgroGuard-Unified/backend/agriquill/research/map_layers/manifest.json`
+  - `AgroGuard-Unified/backend/agriquill/research/map_layers/tests/test_map_layers.py`
+  - `.collaboration/ANTIGRAVITY.md`
+- **Raw files (outside repo):**
+  - `~/AgriQillData/data/raw/map_layers/wfp_markets_mmr.csv` (`15,769` bytes)
+  - `~/AgriQillData/data/raw/map_layers/wfp_food_prices_mmr.csv` (`7,943,449` bytes)
+  - Combined `sha256_raw: 16962651dd35681eefbf3238e40ee0a474b9cb4c22c1c5f480801a4e7f4e8d62`
+- **Exact commands run:**
+  - `.venv312\Scripts\python.exe -B research/map_layers/build_markets.py`
+  - `.venv312\Scripts\ruff.exe check research/map_layers/build_markets.py research/map_layers/tests/test_map_layers.py` (`All checks passed!`)
+  - `.venv312\Scripts\python.exe -m pytest -q research/map_layers/tests/test_map_layers.py --tb=short` (**9/9 passed**, covering `canals`, `water_points`, and `markets`, including two-build identical SHA-256).
+- **Counts, size, range & outliers:**
+  - `features = 317` Myanmar markets (one point per market, `0` dropped for missing coords or out-of-bounds).
+  - Single comparable series only: `commodity = "Rice (low quality)"`, `unit = "MMK/kg"`, `currency = "MMK"`, `price_type = "retail"`, `priceflag = "actual"` (`301` markets with a price; `16` markets with `value = null` and explicit `null_reason`).
+  - Range & outliers (kept, not deleted): `min = 200.0 MMK/kg` (older 2011 series), `median = 2,209.0 MMK/kg`, `max = 7,333.0 MMK/kg`; `observed` dates span `2011-01-15` to `2026-11-15` depending on when WFP last reported each township.
+  - Output size: `118,105` bytes (`0.11 MB` ≤ `3 MB`), `sha256_output: a6c6d9f2ec8d2da93a6c6d4c90278a14cd9083066df6f89f4dd1d6c762b3710d`.
+- **Second-source comparison:** **no second source** (no open-licence independent town-level retail rice price dataset exists for Myanmar; local `~/AgriQillData/data/validated/prices.csv` contains only 22 Union-level CSO paddy rows).
+- **Licence & attribution:** `CC BY-IGO (Creative Commons Attribution for Intergovernmental Organisations)`; `World Food Programme (WFP) via Humanitarian Data Exchange (HDX), CC BY-IGO`.
+- **Still unknown / limits:** Latest observation dates differ across markets (always display `observed` alongside price); only one commodity/unit/price_type is mapped so series are never mixed; Burmese market names (`name_my`) are not provided by WFP.

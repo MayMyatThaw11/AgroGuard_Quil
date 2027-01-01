@@ -60,5 +60,37 @@
       "named_my": 144,
       "outside_mm_bbox_dropped": 0
     }
+  },
+  {
+    "layer": "markets",
+    "status": "ready",
+    "source": "World Food Programme (WFP) Food Prices for Myanmar via HDX",
+    "url": "https://data.humdata.org/dataset/wfp-food-prices-for-myanmar",
+    "licence": "CC BY-IGO (Creative Commons Attribution for Intergovernmental Organisations)",
+    "attribution": "World Food Programme (WFP) via Humanitarian Data Exchange (HDX), CC BY-IGO",
+    "retrieved": "2027-01-01",
+    "period": "2011-01-15 to 2026-11-15 (latest actual observation per market)",
+    "resolution": "Market town point coordinates (WGS84, 5 decimals)",
+    "kind": "observed",
+    "method": "Joined wfp_markets_mmr.csv with wfp_food_prices_mmr.csv strictly on market_id, taking the latest actual retail MMK/KG price for 'Rice (low quality)'. Non-actual/aggregate/forecast rows (0) were excluded. Markets without a usable price remain on the map with value=null and null_reason.",
+    "limits": "Shows one comparable commodity only ('Rice (low quality)', retail, MMK/kg) so commodities and units are never mixed. Latest observation dates vary widely across markets (2011-01-15 to 2026-11-15) because WFP reporting stopped earlier in some townships; always check each feature's observed date before comparing two towns. 16 of 317 markets have value=null; 0 market rows lacked coordinates and were omitted. Burmese market names (name_my) are not supplied by WFP.",
+    "features": 317,
+    "nulls": 16,
+    "coverage": "Myanmar WFP-monitored markets across states and regions",
+    "sha256_raw": "16962651dd35681eefbf3238e40ee0a474b9cb4c22c1c5f480801a4e7f4e8d62",
+    "sha256_output": "a6c6d9f2ec8d2da93a6c6d4c90278a14cd9083066df6f89f4dd1d6c762b3710d",
+    "stats": {
+      "bytes": 118105,
+      "with_price": 301,
+      "null_price": 16,
+      "dropped_no_coords": 0,
+      "dropped_outside_mm": 0,
+      "non_actual_rows_skipped": 0,
+      "min_price_mmk_kg": 200.0,
+      "median_price_mmk_kg": 2209.0,
+      "max_price_mmk_kg": 7333.0,
+      "earliest_observed": "2011-01-15",
+      "latest_observed": "2026-11-15"
+    }
   }
 ]

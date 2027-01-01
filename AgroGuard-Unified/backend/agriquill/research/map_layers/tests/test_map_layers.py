@@ -7,12 +7,13 @@ from pathlib import Path
 
 import pytest
 
-from research.map_layers import build_canals, build_water_points
+from research.map_layers import build_canals, build_markets, build_water_points
 
 MAP_LAYERS_DIR = Path(__file__).resolve().parents[1]
 MANIFEST_PATH = MAP_LAYERS_DIR / "manifest.json"
 CANALS_PATH = MAP_LAYERS_DIR / "canals.geojson"
 WATER_POINTS_PATH = MAP_LAYERS_DIR / "water_points.geojson"
+MARKETS_PATH = MAP_LAYERS_DIR / "markets.geojson"
 
 REQUIRED_MANIFEST_KEYS = {
     "layer",
@@ -186,3 +187,87 @@ def test_water_points_two_builds_from_raw_give_identical_checksum(tmp_path: Path
     assert e1["sha256_output"] == e2["sha256_output"]
     assert g1.read_bytes() == g2.read_bytes()
     assert e1["sha256_output"] == _sha256(WATER_POINTS_PATH)
+
+
+def test_manifest_and_markets_checksums_size_and_counts() -> None:
+    assert MARKETS_PATH.is_file()
+    manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+    entry = next(row for row in manifest if row["layer"] == "markets")
+    assert entry.keys() >= REQUIRED_MANIFEST_KEYS
+    assert entry["status"] == "ready"
+    assert "CC BY-IGO" in entry["licence"]
+    assert "WFP" in entry["attribution"]
+
+    assert MARKETS_PATH.stat().st_size <= build_markets.MAX_BYTES
+    assert _sha256(MARKETS_PATH) == entry["sha256_output"]
+
+    fc = json.loads(MARKETS_PATH.read_text(encoding="utf-8"))
+    assert fc["type"] == "FeatureCollection"
+    features = fc["features"]
+    assert len(features) == entry["features"]
+    assert len(features) > 100
+    nulls = sum(1 for f in features if f["properties"]["value"] is None)
+    assert nulls == entry["nulls"]
+
+
+def test_markets_geometry_bounds_ids_units_and_null_reasons() -> None:
+    fc = json.loads(MARKETS_PATH.read_text(encoding="utf-8"))
+    seen_ids: set[str] = set()
+    for feat in fc["features"]:
+        props = feat["properties"]
+        assert props.keys() >= REQUIRED_FEATURE_KEYS
+        assert props.keys() >= {"currency", "commodity", "price_type"}
+        fid = props["id"]
+        assert fid.startswith("wfp_market_")
+        assert fid not in seen_ids
+        seen_ids.add(fid)
+
+        # Never mix commodities, units, currencies, or price types
+        assert props["commodity"] == build_markets.TARGET_COMMODITY
+        assert props["unit"] == build_markets.TARGET_UNIT
+        assert props["currency"] == build_markets.TARGET_CURRENCY
+        assert props["price_type"] == build_markets.TARGET_PRICE_TYPE
+        assert props["source_id"]
+
+        if props["value"] is None:
+            assert props["null_reason"]
+            assert props["observed"] is None
+        else:
+            assert props["null_reason"] is None
+            assert isinstance(props["value"], (int, float))
+            assert 50.0 <= props["value"] <= 50_000.0
+            assert props["observed"]
+
+        geom = feat["geometry"]
+        assert geom["type"] == "Point"
+        lon, lat = geom["coordinates"]
+        assert math.isfinite(lon) and math.isfinite(lat)
+        assert build_markets.MM_LON_MIN <= lon <= build_markets.MM_LON_MAX
+        assert build_markets.MM_LAT_MIN <= lat <= build_markets.MM_LAT_MAX
+        assert round(lon, 5) == lon
+        assert round(lat, 5) == lat
+
+
+def test_markets_two_builds_from_raw_give_identical_checksum(tmp_path: Path) -> None:
+    if not (build_markets.RAW_MARKETS_PATH.is_file() and build_markets.RAW_PRICES_PATH.is_file()):
+        pytest.skip("local raw WFP markets/prices CSVs not present")
+    g1, m1 = tmp_path / "mk1.geojson", tmp_path / "m1.json"
+    g2, m2 = tmp_path / "mk2.geojson", tmp_path / "m2.json"
+    e1 = build_markets.build_from_raw(
+        build_markets.RAW_MARKETS_PATH,
+        build_markets.RAW_PRICES_PATH,
+        g1,
+        m1,
+        retrieved="2027-01-01",
+    )
+    e2 = build_markets.build_from_raw(
+        build_markets.RAW_MARKETS_PATH,
+        build_markets.RAW_PRICES_PATH,
+        g2,
+        m2,
+        retrieved="2027-01-01",
+    )
+    assert e1["sha256_raw"] == e2["sha256_raw"]
+    assert e1["sha256_output"] == e2["sha256_output"]
+    assert g1.read_bytes() == g2.read_bytes()
+    assert e1["sha256_output"] == _sha256(MARKETS_PATH)
