@@ -6,7 +6,7 @@ Spirals 2 to 5 are coded and tested on synthetic data. Continue from [what is le
 
 ## Current assignment · 1 January 2027
 
-The owner and Claude bring `codex/farm-sim` into `feature/unified-workspace` next. Follow [the merge steps](../MEMORY.md#next-goal-bring-the-farm-map-into-featureunified-workspace). Until it is done, nobody else edits `AgroGuard-Unified/AGENTS.md`, `apps/agroguard-web/vite.config.js` or `gateway/`.
+`codex/farm-sim` is merged into `feature/unified-workspace`. Start new work from the default branch. See [project memory](../MEMORY.md#resume-here--1-january-2027) for what is still open.
 
 The table below still says who owns what.
 

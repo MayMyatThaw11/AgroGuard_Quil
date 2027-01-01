@@ -4,20 +4,15 @@ This is shared repository context. Refresh it from Git, the four registers and t
 
 ## Resume here · 1 January 2027
 
-Work is on `codex/farm-sim`. No spiral has been accepted. [What is left in each row](tasks/spiral-2-5-results.md) · [Who owns what](.collaboration/TASKS.md)
+The farm map and Crop Rotation are together on `feature/unified-workspace`, the default branch. Work there, on a new branch for each task. No spiral has been accepted. [What is left in each row](tasks/spiral-2-5-results.md) · [Who owns what](.collaboration/TASKS.md)
 
-### Next goal: bring the farm map into `feature/unified-workspace`
+Checked on the merged tree on 1 January: `npm run verify:farm-map`, the Crop Rotation build and tests, the gateway check and both pages in a browser. The gateway check fails only on Health Updates where MongoDB is not running.
 
-That is the default branch. Since the two split, it gained the Crop Rotation app (Garvesty) in five commits. A trial merge on 1 January had no conflicts. Both sides changed `AgroGuard-Unified/AGENTS.md` and `apps/agroguard-web/vite.config.js`, in different places. Nothing has been merged yet.
+Still open:
 
-1. Run `git fetch`, then repeat the trial with `git merge-tree --write-tree --name-only HEAD origin/feature/unified-workspace`. It writes nothing. An exit code of 0 means no conflicts.
-2. On `codex/farm-sim`, run `git merge origin/feature/unified-workspace`. Test here first, so the default branch stays usable. Uncommitted Antigravity files may still be in the folder: leave them out of the merge commit.
-3. In `vite.config.js`, check that both parts survived: `fieldShell()` in `plugins` (the farmer's offline app) and `cropRotationProxy` in both proxy blocks.
-4. Install the packages in `apps/crop-rotation/frontend`. Crop Rotation uses port 5174, and its optional API uses 8020.
-5. Run `npm run verify:farm-map`, the Crop Rotation checks listed in `AgroGuard-Unified/AGENTS.md`, and the gateway check. Then open `/farmsim/` and `/crop-rotation` through the gateway on port 4000.
-6. Open a pull request into `feature/unified-workspace` and ask the Crop Rotation author to review it. Merge only with the owner's approval.
-
-Do not retrain, move or reformat anything under `apps/crop-rotation/data` or `pipeline`. Check whether the farmer's offline worker still works beside the framed app: a clean text merge does not prove that.
+- The Crop Rotation author has not reviewed the merge.
+- `npm ci` fails in `apps/agroguard-web` with npm on Node 24: the lock file lacks `@emnapi/core` and `@emnapi/runtime`.
+- Do not retrain, move or reformat anything under `apps/crop-rotation/data` or `pipeline`.
 
 ## Earlier checkpoints · December 2026
 
