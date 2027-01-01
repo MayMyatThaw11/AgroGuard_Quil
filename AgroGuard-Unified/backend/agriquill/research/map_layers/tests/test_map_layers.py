@@ -7,11 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from research.map_layers import build_canals
+from research.map_layers import build_canals, build_water_points
 
 MAP_LAYERS_DIR = Path(__file__).resolve().parents[1]
 MANIFEST_PATH = MAP_LAYERS_DIR / "manifest.json"
 CANALS_PATH = MAP_LAYERS_DIR / "canals.geojson"
+WATER_POINTS_PATH = MAP_LAYERS_DIR / "water_points.geojson"
 
 REQUIRED_MANIFEST_KEYS = {
     "layer",
@@ -119,3 +120,69 @@ def test_canals_two_builds_from_raw_give_identical_checksum(tmp_path: Path) -> N
     assert g1.read_bytes() == g2.read_bytes()
     # Matches the committed GeoJSON byte-for-byte
     assert e1["sha256_output"] == _sha256(CANALS_PATH)
+
+
+def test_manifest_and_water_points_checksums_size_and_counts() -> None:
+    assert WATER_POINTS_PATH.is_file()
+    manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+    entry = next(row for row in manifest if row["layer"] == "water_points")
+    assert entry.keys() >= REQUIRED_MANIFEST_KEYS
+    assert entry["status"] == "ready"
+    assert "ODbL 1.0" in entry["licence"]
+    assert "derived database" in entry["licence"]
+    assert entry["attribution"] == "© OpenStreetMap contributors, ODbL 1.0"
+    assert "not mapped" in entry["limits"]
+
+    assert WATER_POINTS_PATH.stat().st_size <= build_water_points.MAX_BYTES
+    assert _sha256(WATER_POINTS_PATH) == entry["sha256_output"]
+
+    fc = json.loads(WATER_POINTS_PATH.read_text(encoding="utf-8"))
+    assert fc["type"] == "FeatureCollection"
+    features = fc["features"]
+    assert len(features) == entry["features"]
+    assert len(features) > 500
+    assert sum(1 for f in features if f["properties"]["value"] is None) == entry["nulls"] == 0
+
+
+def test_water_points_geometry_bounds_ids_and_values() -> None:
+    fc = json.loads(WATER_POINTS_PATH.read_text(encoding="utf-8"))
+    seen_ids: set[str] = set()
+    for feat in fc["features"]:
+        props = feat["properties"]
+        assert props.keys() >= REQUIRED_FEATURE_KEYS
+        fid = props["id"]
+        assert fid.startswith(("osm_node_", "osm_way_", "osm_relation_"))
+        assert fid not in seen_ids
+        seen_ids.add(fid)
+
+        assert props["value"] in build_water_points.ALLOWED_VALUES
+        assert props["null_reason"] is None
+        assert props["unit"] == "osm_tag"
+        assert props["observed"]
+        assert props["source_id"]
+
+        geom = feat["geometry"]
+        assert geom["type"] == "Point"
+        lon, lat = geom["coordinates"]
+        assert math.isfinite(lon) and math.isfinite(lat)
+        assert build_water_points.MM_LON_MIN <= lon <= build_water_points.MM_LON_MAX
+        assert build_water_points.MM_LAT_MIN <= lat <= build_water_points.MM_LAT_MAX
+        assert round(lon, 5) == lon
+        assert round(lat, 5) == lat
+
+
+def test_water_points_two_builds_from_raw_give_identical_checksum(tmp_path: Path) -> None:
+    if not build_water_points.RAW_PATH.is_file():
+        pytest.skip("local raw water_points Overpass file not present")
+    g1, m1 = tmp_path / "w1.geojson", tmp_path / "m1.json"
+    g2, m2 = tmp_path / "w2.geojson", tmp_path / "m2.json"
+    e1 = build_water_points.build_from_raw(
+        build_water_points.RAW_PATH, g1, m1, retrieved="2027-01-01"
+    )
+    e2 = build_water_points.build_from_raw(
+        build_water_points.RAW_PATH, g2, m2, retrieved="2027-01-01"
+    )
+    assert e1["sha256_raw"] == e2["sha256_raw"]
+    assert e1["sha256_output"] == e2["sha256_output"]
+    assert g1.read_bytes() == g2.read_bytes()
+    assert e1["sha256_output"] == _sha256(WATER_POINTS_PATH)

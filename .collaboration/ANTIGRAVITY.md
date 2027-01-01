@@ -405,3 +405,31 @@ Read [assignments](TASKS.md), [Codex requests](CODEX.md) and [contracts](CONTRAC
   - Cross-checked all 20 random canal midpoints against **Copernicus DEM GLO-90** (Open-Meteo Elevation API): **20/20** sit on physically plausible Myanmar alluvial/agricultural terrain (e.g. `1–7 m` in Ayeyarwady/Bago delta, `98 m` in Mandalay/Kyaukse irrigated plains).
 - **Licence & attribution:** `ODbL 1.0 (derived database under the same licence)`; `© OpenStreetMap contributors, ODbL 1.0`.
 - **Still unknown / limits:** Volunteer-mapped coverage only (empty areas mean "not mapped", not "no canals"); main vs side canals are not inferred; `waterway=drain` (965 lines) and `waterway=ditch` (2,767 lines) are excluded; canal operational status (active vs silted/dry) is unknown. **Stopped here awaiting Claude's format review.**
+
+
+## 2027-01-01 15:32 +06:30 · Map Layers Step 2a — `water_points` (Myanmar OSM dams, reservoirs & pumping stations)
+
+- **Delivered & committed paths (exact paths only, no push):**
+  - `AgroGuard-Unified/backend/agriquill/research/map_layers/build_water_points.py`
+  - `AgroGuard-Unified/backend/agriquill/research/map_layers/water_points.geojson`
+  - `AgroGuard-Unified/backend/agriquill/research/map_layers/manifest.json`
+  - `AgroGuard-Unified/backend/agriquill/research/map_layers/tests/test_map_layers.py`
+  - `.collaboration/ANTIGRAVITY.md`
+- **Raw files (outside repo):**
+  - `~/AgriQillData/data/raw/map_layers/water_points_osm_raw.json` (`sha256_raw: c33d41fd471c5fc5ac6445f79adb14830c055c378d3b6764e774b8525ee9ffb5`, OSM `timestamp_osm_base: 2027-01-01T08:56:04Z`).
+  - Second source (outside repo): `~/AgriQillData/data/raw/map_layers/GDW_v1_0_shp.zip` (Global Dam Watch v1.0, Lehner et al. 2024 *Scientific Data* 11:1069, DOI `10.6084/m9.figshare.25988293`, CC BY 4.0; GRanD v1.3 was NOT used).
+- **Exact commands run:**
+  - `.venv312\Scripts\python.exe -B research/map_layers/build_water_points.py --fetch`
+  - `.venv312\Scripts\ruff.exe check research/map_layers/build_water_points.py research/map_layers/tests/test_map_layers.py` (`All checks passed!`)
+  - `.venv312\Scripts\python.exe -m pytest -q research/map_layers/tests/test_map_layers.py --tb=short` (**6/6 passed**, including `canals` + `water_points` and two-build identical SHA-256).
+- **Counts, size & checksums:**
+  - `features = 2,099` WGS84 `Point`s (`dam = 613`, `reservoir = 1,427`, `pumping_station = 59`; `384` with `name`, `144` with `name_my`; `0` outside Myanmar bounds).
+  - `nulls = 0` (on `value`; all features carry `unit = "osm_tag"`, `null_reason = null`).
+  - Output size: `605,201` bytes (`0.58 MB` ≤ `3 MB`), `sha256_output: cb424756fdcb40b89b2af06857553ebdb3843f5efca0a74498d2ac37c5a6ef69` (identical across two builds from raw).
+- **Second-source comparison (Global Dam Watch v1.0, CC BY 4.0):**
+  - GDW v1.0 lists `125` major barriers in Myanmar.
+  - **20 random OSM `dam`/`reservoir` features (`seed=42`):** `0/20` matched GDW v1.0 within 2 km and `1/20` within 5 km (OSM includes ~2,040 small local village tanks/weirs/reservoirs that are below GDW's large-dam threshold).
+  - **Reverse check:** `93/125` (74.4%) of GDW v1.0's major Myanmar dams match an OSM `dam`/`reservoir` within 2 km.
+  - **Pumping stations (`59`):** no second source.
+- **Licence & attribution:** `ODbL 1.0 (derived database under the same licence)`; `© OpenStreetMap contributors, ODbL 1.0`.
+- **Still unknown / limits:** Volunteer-mapped coverage only ("not mapped" ≠ "none present"); rural pumping stations are heavily under-mapped; reservoir capacity, dam height, and live operational status are unknown.

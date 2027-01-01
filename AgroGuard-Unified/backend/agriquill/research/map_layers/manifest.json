@@ -30,5 +30,35 @@
       "with_usage": 639,
       "outside_mm_bbox": 0
     }
+  },
+  {
+    "layer": "water_points",
+    "status": "ready",
+    "source": "OpenStreetMap (Overpass API: waterway=dam, water=reservoir, man_made=pumping_station in ISO3166-1=MM)",
+    "url": "https://overpass-api.de/api/interpreter",
+    "licence": "ODbL 1.0 (derived database under the same licence)",
+    "attribution": "© OpenStreetMap contributors, ODbL 1.0",
+    "retrieved": "2027-01-01",
+    "period": "2027-01-01T08:56:04Z",
+    "resolution": "OSM point coordinates / way & relation centroids (WGS84, 5 decimals)",
+    "kind": "observed",
+    "method": "Overpass query for nwr[waterway=dam], nwr[water=reservoir], and nwr[man_made=pumping_station] inside Myanmar (ISO3166-1=MM) with `out center tags`; rebuilt strictly from saved raw JSON. Ways and relations are represented by their Overpass bounding-box center point.",
+    "limits": "Volunteer-mapped OpenStreetMap coverage only: an area without points means 'not mapped', not 'no dams, reservoirs or pumps'. Pumping stations are heavily under-mapped in rural Myanmar. Does not include reservoir storage volume, dam height, or live operational status. Counts: dam=613, reservoir=1427, pumping_station=59; only 384 of 2099 carry a name (144 with name_my).",
+    "features": 2099,
+    "nulls": 0,
+    "coverage": "Myanmar (ISO3166-1=MM); volunteer-mapped, uneven across townships",
+    "sha256_raw": "c33d41fd471c5fc5ac6445f79adb14830c055c378d3b6764e774b8525ee9ffb5",
+    "sha256_output": "cb424756fdcb40b89b2af06857553ebdb3843f5efca0a74498d2ac37c5a6ef69",
+    "stats": {
+      "bytes": 605201,
+      "by_value": {
+        "dam": 613,
+        "reservoir": 1427,
+        "pumping_station": 59
+      },
+      "named": 384,
+      "named_my": 144,
+      "outside_mm_bbox_dropped": 0
+    }
   }
 ]
