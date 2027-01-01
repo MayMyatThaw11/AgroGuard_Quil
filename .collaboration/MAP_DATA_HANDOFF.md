@@ -114,6 +114,14 @@ Checked again by Claude: the 21 tests pass, the saved yield file matches its has
 | `rice`, `soil` | Use pure Python and a coarse grid. If that cannot work, name one package and its size, then ask the user. |
 | `livestock`, `rice_calendar` | A 429 reply means wait. Try again later, one request at a time. Link the page that states each licence. |
 
+## `canals` accepted | 1 January 2027
+
+Claude checked commit `cc2b012` and connected it to the map. **The format is approved. Go on with `water_points`, then `markets`, one commit each.** `flood` stays blocked.
+
+- Counts, IDs, checksums, the licence and the repeat build all match.
+- The elevation test does not show that a canal exists, only that the land is low enough. For the next layers, compare with a second map or list of the same thing. If there is none, write "no second source" and do not report 20 out of 20.
+- The web app uses its own smaller copy, made by `apps/agroguard-web/scripts/build_mm_canals.py`. Tell Claude when you rebuild a layer, so the copy is rebuilt too.
+
 ## Who does what next
 
 | Step | Antigravity | Claude |
