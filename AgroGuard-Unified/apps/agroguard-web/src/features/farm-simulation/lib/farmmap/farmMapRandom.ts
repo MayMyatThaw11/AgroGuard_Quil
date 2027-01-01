@@ -37,14 +37,6 @@ export function haversineKm(a: { lat: number; lon: number }, b: { lat: number; l
   return 2 * radius * Math.asin(Math.sqrt(h));
 }
 
-export function shade(hex: string, amount: number): string {
-  const n = parseInt(hex.slice(1), 16);
-  const channels = [n >> 16, (n >> 8) & 255, n & 255].map((v) =>
-    Math.max(0, Math.min(255, Math.round(amount > 0 ? v + (255 - v) * amount : v * (1 + amount)))),
-  );
-  return `#${channels.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
-}
-
 export function blob(lat: number, lon: number, radiusDeg: number, seed: number, vertices: number): Position[] {
   const random = rng(seed);
   const points: Position[] = [];

@@ -3,6 +3,7 @@ import type { StorageLike } from '../paddySettings.ts';
 
 export const LAYERS_KEY = 'agriquill.farmMap.layers';
 export const CAMERA_KEY = 'agriquill.farmMap.camera';
+export const MINI_KEY = 'agriquill.farmMap.minimap';
 
 export interface SavedCamera {
   center: [number, number];
@@ -29,6 +30,10 @@ function write(storage: StorageLike | null | undefined, key: string, value: unkn
     return;
   }
 }
+
+export const loadMiniOpen = (storage: StorageLike | null | undefined): boolean => read(storage, MINI_KEY) !== false;
+
+export const saveMiniOpen = (storage: StorageLike | null | undefined, open: boolean): void => write(storage, MINI_KEY, open);
 
 export function loadLayers(storage: StorageLike | null | undefined): LayerFlags {
   const saved = read(storage, LAYERS_KEY);

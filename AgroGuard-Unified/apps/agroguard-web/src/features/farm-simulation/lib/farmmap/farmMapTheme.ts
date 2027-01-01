@@ -2,26 +2,26 @@ import type { CropId, CropMeta, SoilId, FarmStatus, PoiType } from './farmMapTyp
 
 export const CROPS: Record<CropId, CropMeta> = {
   rice: { label: 'Rice paddy', color: '#5cbf6e', icon: 'wheat', unit: 't/ha', yld: [3.8, 6.8] },
-  maize: { label: 'Maize', color: '#e7b94c', icon: 'wheat', unit: 't/ha', yld: [4, 8] },
-  cassava: { label: 'Cassava', color: '#c4a76a', icon: 'sprout', unit: 't/ha', yld: [18, 32] },
-  sugarcane: { label: 'Sugarcane', color: '#9bcf6a', icon: 'sprout', unit: 't/ha', yld: [55, 85] },
-  palm: { label: 'Oil palm', color: '#3f8f5a', icon: 'trees', unit: 't FFB/ha', yld: [14, 24] },
-  coffee: { label: 'Coffee', color: '#8a4a1c', icon: 'coffee', unit: 't/ha', yld: [1.2, 3.2] },
-  veg: { label: 'Vegetables', color: '#2fa36b', icon: 'carrot', unit: 't/ha', yld: [15, 40] },
-  fruit: { label: 'Fruit orchard', color: '#e0864a', icon: 'apple', unit: 't/ha', yld: [6, 18] },
-  tea: { label: 'Tea', color: '#4f9a62', icon: 'leaf', unit: 't/ha', yld: [1.5, 3] },
+  maize: { label: 'Maize', color: '#ffc61a', icon: 'wheat', unit: 't/ha', yld: [4, 8] },
+  cassava: { label: 'Cassava', color: '#b59a7a', icon: 'sprout', unit: 't/ha', yld: [18, 32] },
+  sugarcane: { label: 'Sugarcane', color: '#86bd2c', icon: 'sprout', unit: 't/ha', yld: [55, 85] },
+  palm: { label: 'Oil palm', color: '#0f5c3c', icon: 'trees', unit: 't FFB/ha', yld: [14, 24] },
+  coffee: { label: 'Coffee', color: '#5a2a10', icon: 'coffee', unit: 't/ha', yld: [1.2, 3.2] },
+  veg: { label: 'Vegetables', color: '#12a89a', icon: 'carrot', unit: 't/ha', yld: [15, 40] },
+  fruit: { label: 'Fruit orchard', color: '#e8541c', icon: 'apple', unit: 't/ha', yld: [6, 18] },
+  tea: { label: 'Tea', color: '#66750f', icon: 'leaf', unit: 't/ha', yld: [1.5, 3] },
 };
 
 export const CROP_IDS = Object.keys(CROPS) as CropId[];
 
 export const RICE_STAGES: readonly (readonly [string, string])[] = [
-  ['Flooded', '#8fd0cf'],
-  ['Seedling', '#a8e0a0'],
-  ['Tillering', '#5cbf6e'],
-  ['Booting', '#3f9f55'],
-  ['Heading', '#a9c25a'],
-  ['Ripening', '#d8b24a'],
-  ['Harvested', '#c9b28d'],
+  ['Flooded', '#2b8fd6'],
+  ['Seedling', '#b6ec5a'],
+  ['Tillering', '#35b56a'],
+  ['Booting', '#0f5f3a'],
+  ['Heading', '#7d7a12'],
+  ['Ripening', '#ffb01f'],
+  ['Harvested', '#b07a4a'],
 ];
 
 export const SOILS: Record<SoilId, readonly [string, string]> = {
@@ -49,6 +49,9 @@ export const STATUS_COLOR: Record<FarmStatus, string> = {
   watch: '#d77a11',
   risk: '#e5322d',
 };
+
+// Rain is teal, so flood risk is blue: both can be on the map at once.
+export const FLOOD_RAMP = ['#a9cdf5', '#5b9ae6', '#2461bd', '#12377a'] as const;
 
 export const BOUND_COLOR = '#232a25';
 

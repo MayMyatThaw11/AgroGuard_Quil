@@ -11,6 +11,8 @@
 
 .aq-fm-mini-btn {
   display: block;
+  width: 100%;
+  margin-top: var(--aq-space-2);
   padding: 0;
   border: 0;
   border-radius: var(--aq-radius-md);
@@ -20,19 +22,47 @@
 
 .aq-fm-mini-canvas {
   display: block;
+  width: 100%;
+  aspect-ratio: 232 / 212;
   border-radius: var(--aq-radius-md);
 }
 
-.aq-fm-mini-foot {
+.aq-fm-mini-head {
   display: flex;
-  justify-content: space-between;
-  margin: var(--aq-space-3) var(--aq-space-1) 0;
+  align-items: center;
+  gap: var(--aq-space-4);
+  width: 100%;
+  min-height: 32px;
+  padding: 0 var(--aq-space-3);
+  border: 0;
+  border-radius: var(--aq-radius-md);
+  background: transparent;
   color: var(--aq-text-muted);
   font: var(--aq-type-caption);
+  text-align: start;
+  cursor: pointer;
 }
 
-.aq-fm-mini-foot b {
-  color: var(--aq-accent-ink);
+.aq-fm-mini-head:hover {
+  background: var(--aq-surface-hover);
+}
+
+.aq-fm-mini-head:focus-visible,
+.aq-fm-mini-btn:focus-visible {
+  outline: 2px solid var(--aq-focus-ring);
+  outline-offset: 2px;
+}
+
+.aq-fm-mini-title {
+  flex: 1;
+  color: var(--aq-text-strong);
+  font: var(--aq-type-label);
+}
+
+@media (pointer: coarse) {
+  .aq-fm-mini-head {
+    min-height: 44px;
+  }
 }
 
 .aq-fm-controls {

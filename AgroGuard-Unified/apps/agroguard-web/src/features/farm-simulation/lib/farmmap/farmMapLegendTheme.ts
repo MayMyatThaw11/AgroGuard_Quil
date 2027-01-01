@@ -1,7 +1,7 @@
 import type { LayerKey } from './farmMapLayerKeys.ts';
 import { LEVEL_COLOR } from './marketBalance.ts';
 import { tr } from '../i18n.ts';
-import { CROPS, CROP_IDS, MAP_COLOR, POI_COLOR, RICE_STAGES, SOILS, STATUS_COLOR } from './farmMapTheme.ts';
+import { CROPS, CROP_IDS, FLOOD_RAMP, MAP_COLOR, POI_COLOR, RICE_STAGES, SOILS, STATUS_COLOR } from './farmMapTheme.ts';
 import { cropLabel, soilLabel, stageAt, statusLabel } from './farmMapText.ts';
 import type { SoilId } from './farmMapTypes.ts';
 
@@ -29,7 +29,7 @@ export function legendFor(key: LayerKey): LegendSpec | null {
     case 'weather':
       return { gradient: ['#c4e6e5', '#5bbcb9', '#006e78', '#003f48'], labels: ['0.5', '12+'], unit: 'mm/h' };
     case 'flood':
-      return { gradient: ['#97d3d1', '#5bbcb9', '#006e78', '#005660'], labels: [tr('farmMap.common.low'), tr('farmMap.common.high')] };
+      return { gradient: [...FLOOD_RAMP], labels: [tr('farmMap.common.low'), tr('farmMap.common.high')] };
     case 'drought':
       return { gradient: ['#f0c56a', '#d77a11', '#bc6c2f'], labels: [tr('farmMap.common.low'), tr('farmMap.common.high')] };
     case 'markets':

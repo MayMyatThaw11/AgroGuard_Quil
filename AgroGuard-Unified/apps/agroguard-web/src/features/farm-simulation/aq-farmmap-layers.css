@@ -49,10 +49,26 @@
   animation: aq-fm-fade var(--aq-dur-base) var(--aq-ease);
 }
 
-.aq-fm-swatches {
+.aq-fm-example {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--aq-space-1) var(--aq-space-5);
+  gap: var(--aq-space-3);
+  margin: 0;
+  padding: var(--aq-space-4) var(--aq-space-5);
+  border-radius: var(--aq-radius-md);
+  background: var(--aq-surface-sunken);
+  color: var(--aq-text-body);
+  font: var(--aq-type-caption);
+}
+
+.aq-fm-example svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.aq-fm-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: var(--aq-space-2) var(--aq-space-4);
   color: var(--aq-text-body);
   font: var(--aq-type-caption);
 }
@@ -65,9 +81,11 @@
 
 .aq-fm-swatch {
   display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--aq-text-strong);
+  border-radius: 4px;
   background: var(--aq-swatch);
 }
 

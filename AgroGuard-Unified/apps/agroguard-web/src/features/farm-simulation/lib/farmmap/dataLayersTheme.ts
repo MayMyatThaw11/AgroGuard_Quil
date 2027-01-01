@@ -1,6 +1,6 @@
 import type { ExpressionSpecification, LayerSpecification } from 'maplibre-gl';
 import { ex, getProp, zoomInterp } from './mapExpr.ts';
-import { MAP_COLOR, POI_COLOR, STATUS_COLOR } from './farmMapTheme.ts';
+import { BOUND_COLOR, FLOOD_RAMP, MAP_COLOR, POI_COLOR, STATUS_COLOR } from './farmMapTheme.ts';
 import { OVERVIEW_ZOOM } from './overviewMap.ts';
 import { SHARE_COLORS, SHARE_STEPS } from './mmFarmland.ts';
 import { FLOOD_COLORS, LOW_COLORS, LOW_STEPS, type FloodLevel } from './riverWatch.ts';
@@ -84,7 +84,11 @@ function farmlandLayers(): LayerEntry[] {
 export const FIELD_FILL_OPACITY = { map: 0.92, satellite: 0.74 } as const;
 const byStatus = (risk: string, watch: string, ok: string) => ex('match', getProp('status'), 'risk', risk, 'watch', watch, ok);
 const STATUS_FILL = byStatus(STATUS_COLOR.risk, STATUS_COLOR.watch, STATUS_COLOR.ok);
-const FIELD_EDGE = byStatus(STATUS_COLOR.risk, STATUS_COLOR.watch, MAP_COLOR.white);
+// A white edge disappears on the pale map, and a dark one on satellite pictures or the dark map.
+export const FIELD_EDGE = {
+  onLight: byStatus(STATUS_COLOR.risk, STATUS_COLOR.watch, BOUND_COLOR),
+  onDark: byStatus(STATUS_COLOR.risk, STATUS_COLOR.watch, MAP_COLOR.white),
+};
 export const hoverOpacity = (normal: number) => ex('case', ex('boolean', ex('feature-state', 'hover'), false), 1, normal);
 
 function poiLayer(id: string, type: PoiType, minzoom: number): LayerEntry {
@@ -108,15 +112,15 @@ function groundLayers(): LayerEntry[] {
     spec: { id, type: 'heatmap', source: 'aq-risk', maxzoom: 13, paint: { 'heatmap-weight': getProp(prop), 'heatmap-radius': radius, 'heatmap-intensity': intensity, 'heatmap-opacity': 0.62, 'heatmap-color': density(...ramp) } },
   });
   return [
-    { before: BEFORE, spec: { id: 'soil', type: 'fill', source: 'aq-soil', paint: { 'fill-color': getProp('color'), 'fill-opacity': 0.34, 'fill-outline-color': MAP_COLOR.soilEdge } } },
+    { before: BEFORE, spec: { id: 'soil', type: 'fill', source: 'aq-soil', paint: { 'fill-color': getProp('color'), 'fill-opacity': 0.5, 'fill-outline-color': MAP_COLOR.soilEdge } } },
     { spec: { id: 'soil-label', type: 'symbol', source: 'aq-soil', minzoom: 7, maxzoom: 11.5, layout: { 'text-field': getProp('label'), 'text-font': ['Noto Sans Italic'], 'text-size': 11 }, paint: { 'text-color': MAP_COLOR.soilLabel, 'text-halo-color': 'rgba(255,255,255,.85)', 'text-halo-width': 1.2 } } },
-    risk('flood', 'flood', [0, 'rgba(0,0,0,0)', 0.2, 'rgba(151,211,209,.5)', 0.45, '#5bbcb9', 0.7, '#006e78', 1, '#005660']),
+    risk('flood', 'flood', [0, 'rgba(0,0,0,0)', ...FLOOD_RAMP.flatMap((color, i) => [[0.2, 0.45, 0.7, 1][i], color])]),
     risk('drought', 'drought', [0, 'rgba(0,0,0,0)', 0.2, 'rgba(240,197,106,.45)', 0.5, '#f0c56a', 0.75, '#d77a11', 1, '#bc6c2f']),
     { before: BEFORE, spec: { id: 'paddies', type: 'fill', source: 'aq-fields', minzoom: 10, filter: ex('==', getProp('rice'), 1), paint: { 'fill-color': getProp('color'), 'fill-opacity': hoverOpacity(FIELD_FILL_OPACITY.map) } } },
     { before: BEFORE, spec: { id: 'crops', type: 'fill', source: 'aq-fields', minzoom: 10, filter: ex('==', getProp('rice'), 0), paint: { 'fill-color': getProp('color'), 'fill-opacity': hoverOpacity(FIELD_FILL_OPACITY.map) } } },
     { before: BEFORE, spec: relief('paddies-3d', 'aq-fields', ex('==', getProp('rice'), 1), getProp('color'), RELIEF_HEIGHT_M.paddy, 12) },
     { before: BEFORE, spec: relief('crops-3d', 'aq-fields', ex('==', getProp('rice'), 0), getProp('color'), RELIEF_HEIGHT_M.crop, 12) },
-    { before: BEFORE, spec: { id: 'field-edges', type: 'line', source: 'aq-fields', minzoom: 10, layout: round, paint: { 'line-color': FIELD_EDGE, 'line-width': zoomInterp(10, 0.9, 16, 2.6), 'line-opacity': 1 } } },
+    { before: BEFORE, spec: { id: 'field-edges', type: 'line', source: 'aq-fields', minzoom: 10, layout: round, paint: { 'line-color': FIELD_EDGE.onLight, 'line-width': zoomInterp(10, 0.9, 16, 2.6), 'line-opacity': 1 } } },
     { before: BEFORE, spec: { id: 'bounds-fill', type: 'fill', source: 'aq-bounds', minzoom: 7.5, paint: { 'fill-color': STATUS_FILL, 'fill-opacity': zoomInterp(7.5, 0.6, 11, 0.38, 13, 0.14) } } },
     { before: BEFORE, spec: { id: 'bounds-halo', type: 'line', source: 'aq-bounds', minzoom: 7.5, layout: round, paint: { 'line-color': STATUS_FILL, 'line-width': zoomInterp(7.5, 6, 12, 14, 16, 26), 'line-blur': zoomInterp(7.5, 3, 16, 10), 'line-opacity': 0.5 } } },
     { spec: { id: 'bounds-case', type: 'line', source: 'aq-bounds', minzoom: 7.5, layout: round, paint: { 'line-color': MAP_COLOR.white, 'line-width': zoomInterp(7.5, 3.6, 16, 7), 'line-opacity': 0.95 } } },

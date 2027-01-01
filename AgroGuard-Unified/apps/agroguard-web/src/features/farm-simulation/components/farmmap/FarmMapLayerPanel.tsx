@@ -1,5 +1,5 @@
 import React from 'react';
-import { ZoomIn } from 'lucide-react';
+import { FlaskConical, ZoomIn } from 'lucide-react';
 import { AqPanel, AqFilterChip, AqSectionLabel, AqSwitch, AqTabs } from '../aq/aqLayout.tsx';
 import type { Filters } from '../../lib/farmmap/engine/engineTypes.ts';
 import { LAYER_GROUPS, type LayerFlags, type LayerKey } from '../../lib/farmmap/farmMapLayerKeys.ts';
@@ -55,31 +55,34 @@ export const FarmMapLayerPanel: React.FC<FarmMapLayerPanelProps> = ({ tab, setTa
       </div>
       <div key={tab} className="aq-panel-scroll aq-fm-panel-body">
         {tab === 'harvest' ? harvest : tab === 'layers' ? (
-          LAYER_GROUPS.map(([group, rows]) => (
-            <div key={group} className="aq-fm-group">
-              <AqSectionLabel>{groupLabel(group)}</AqSectionLabel>
-              {rows.map(([key, , icon, minZoom]) => {
-                const on = layers[key];
-                const legend = on ? legendFor(key) : null;
-                return (
-                  <div key={key} className="aq-fm-layer">
-                    <div className="aq-fm-layer-row">
-                      <span className={`aq-fm-glyph ${on ? 'is-on' : ''}`}><Glyph name={icon} size={13} /></span>
-                      <AqSwitch checked={on} label={layerLabel(key)} onChange={(next) => onLayer(key, next)} />
-                    </div>
-                    {legend ? (
-                      <div className="aq-fm-legend-wrap">
-                        <FarmMapLegend spec={legend} />
-                        {minZoom && zoom < minZoom ? (
-                          <p className="aq-fm-zoomhint"><ZoomIn size={11} aria-hidden="true" />{t('farmMap.panel.zoomHint', { zoom: minZoom })}</p>
-                        ) : null}
+          <>
+            <p className="aq-fm-example"><FlaskConical size={14} aria-hidden="true" />{t('farmMap.panel.exampleNote')}</p>
+            {LAYER_GROUPS.map(([group, rows]) => (
+              <div key={group} className="aq-fm-group">
+                <AqSectionLabel>{groupLabel(group)}</AqSectionLabel>
+                {rows.map(([key, , icon, minZoom]) => {
+                  const on = layers[key];
+                  const legend = on ? legendFor(key) : null;
+                  return (
+                    <div key={key} className="aq-fm-layer">
+                      <div className="aq-fm-layer-row">
+                        <span className={`aq-fm-glyph ${on ? 'is-on' : ''}`}><Glyph name={icon} size={13} /></span>
+                        <AqSwitch checked={on} label={layerLabel(key)} onChange={(next) => onLayer(key, next)} />
                       </div>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-          ))
+                      {legend ? (
+                        <div className="aq-fm-legend-wrap">
+                          <FarmMapLegend spec={legend} />
+                          {minZoom && zoom < minZoom ? (
+                            <p className="aq-fm-zoomhint"><ZoomIn size={11} aria-hidden="true" />{t('farmMap.panel.zoomHint', { zoom: minZoom })}</p>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </>
         ) : (
           <div className="aq-fm-filters">
             <div>

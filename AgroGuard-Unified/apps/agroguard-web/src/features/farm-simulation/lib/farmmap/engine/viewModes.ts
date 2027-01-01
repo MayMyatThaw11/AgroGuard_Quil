@@ -1,4 +1,4 @@
-import { FIELD_FILL_OPACITY, LAYER_MAP, hoverOpacity, reliefVisibility } from '../dataLayersTheme.ts';
+import { FIELD_EDGE, FIELD_FILL_OPACITY, LAYER_MAP, hoverOpacity, reliefVisibility } from '../dataLayersTheme.ts';
 import { SAT_KEEP_LAYERS } from '../basemapTheme.ts';
 import { MAP_COLOR } from '../farmMapTheme.ts';
 import type { LayerFlags, LayerKey } from '../farmMapLayerKeys.ts';
@@ -41,6 +41,7 @@ export function setView(ctx: EngineContext, view: MapView) {
   if (!ctx.state.ready) return;
   const { map } = ctx;
   const satellite = view === 'sat';
+  const lightEdges = satellite || ctx.state.dark;
   map.setLayoutProperty('sat', 'visibility', satellite ? 'visible' : 'none');
   ctx.state.baseIds.forEach((id) => {
     const layer = map.getLayer(id);
@@ -56,7 +57,8 @@ export function setView(ctx: EngineContext, view: MapView) {
   const fieldOpacity = hoverOpacity(satellite ? FIELD_FILL_OPACITY.satellite : FIELD_FILL_OPACITY.map);
   map.setPaintProperty('paddies', 'fill-opacity', fieldOpacity);
   map.setPaintProperty('crops', 'fill-opacity', fieldOpacity);
-  map.setPaintProperty('own-line', 'line-color', satellite ? MAP_COLOR.satText : MAP_COLOR.ownLine);
+  map.setPaintProperty('field-edges', 'line-color', lightEdges ? FIELD_EDGE.onDark : FIELD_EDGE.onLight);
+  map.setPaintProperty('own-line', 'line-color', lightEdges ? MAP_COLOR.satText : MAP_COLOR.ownLine);
 }
 
 export function setFilters(ctx: EngineContext, filters: Filters) {

@@ -1,4 +1,4 @@
-import { blob, hash, offset, rng, shade } from './farmMapRandom.ts';
+import { blob, hash, offset, rng } from './farmMapRandom.ts';
 import type { FarmMap } from './farmMapData.ts';
 import { CROPS, RICE_STAGES, SOILS } from './farmMapTheme.ts';
 import { weatherOf } from './farmMapWeather.ts';
@@ -12,7 +12,7 @@ function look(farm: Farm, random: () => number): { stage: string | null; color: 
     const si = Math.max(0, Math.min(RICE_STAGES.length - 1, farm.stageI + Math.round((random() - 0.5) * 2)));
     return { stage: RICE_STAGES[si][0], color: RICE_STAGES[si][1] };
   }
-  return { stage: null, color: shade(CROPS[farm.crop].color, (random() - 0.5) * 0.18) };
+  return { stage: null, color: CROPS[farm.crop].color };
 }
 
 function outlineGeometry(farm: Farm, ring: Position[], random: () => number): FarmGeometry {

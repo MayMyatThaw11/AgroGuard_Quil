@@ -1,6 +1,5 @@
 import type { LayerSpecification } from 'maplibre-gl';
 import { toDarkValue } from '../darkColors.ts';
-import { MAP_COLOR } from '../farmMapTheme.ts';
 import { setView } from './viewModes.ts';
 import type { EngineContext } from './engineTypes.ts';
 
@@ -38,7 +37,6 @@ export function setTheme(ctx: EngineContext, dark: boolean) {
       map.setPaintProperty(layer.id, prop as 'fill-color', (dark ? road ?? toDarkValue(light) : light) as string);
     });
   });
-  map.setPaintProperty('own-line', 'line-color', dark ? MAP_COLOR.satText : MAP_COLOR.ownLine);
   state.savedPaint = {};
   setView(ctx, state.view);
 }
