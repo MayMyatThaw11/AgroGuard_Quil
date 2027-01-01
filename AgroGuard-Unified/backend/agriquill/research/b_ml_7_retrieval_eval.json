@@ -1,0 +1,379 @@
+{
+  "benchmark": "B-ML-7",
+  "description": "50-question retrieval evaluation set for agriquill/knowledge.py (keyword FTS5 baseline vs future hybrid keyword + embedding search).",
+  "corpus_root": "AgroGuard-Unified",
+  "created_at": "2026-12-31",
+  "queries": [
+    {
+      "id": "Q01",
+      "tier": "exact_term",
+      "question": "disease detection fertilizer spray advice",
+      "expected_notes": ["docs/DISEASE_TREATMENT_DISCOVERY.md"],
+      "expected_topic": "What the disease model can name and fertilizer/spray advice limits"
+    },
+    {
+      "id": "Q02",
+      "tier": "exact_term",
+      "question": "Myanmar data guide inventory limits",
+      "expected_notes": ["docs/agriquill/plan/04-data-guide.md"],
+      "expected_topic": "Where to look for Myanmar data, inventory, sources, and recovery"
+    },
+    {
+      "id": "Q03",
+      "tier": "exact_term",
+      "question": "vault foundation dawn sync",
+      "expected_notes": ["docs/AGENT_SUPPORT_BUILD_PLAN.md"],
+      "expected_topic": "Agent support build plan Phase 1 vault foundation and Phase 2 dawn sync"
+    },
+    {
+      "id": "Q04",
+      "tier": "exact_term",
+      "question": "ASEAN launch readiness charging users",
+      "expected_notes": ["docs/FARM_MAP_ASEAN_LAUNCH.md"],
+      "expected_topic": "Scope of first ASEAN release and what must be settled before charging users"
+    },
+    {
+      "id": "Q05",
+      "tier": "exact_term",
+      "question": "ASEAN pilot campaign plan calendar 8 weeks",
+      "expected_notes": ["docs/FARM_MAP_CAMPAIGN_PLAN.md"],
+      "expected_topic": "8-week pilot campaign plan, audience, key messages, and channels"
+    },
+    {
+      "id": "Q06",
+      "tier": "exact_term",
+      "question": "competitive analysis ASEAN table stakes differentiators",
+      "expected_notes": ["docs/FARM_MAP_COMPETITIVE.md"],
+      "expected_topic": "Who the farm map competes with, adoption sources, and feature comparison"
+    },
+    {
+      "id": "Q07",
+      "tier": "exact_term",
+      "question": "technical edge Blender 3D field",
+      "expected_notes": ["docs/FARM_MAP_TECH_EDGE.md"],
+      "expected_topic": "Technical edge over competing tools, research findings, and 3D field build"
+    },
+    {
+      "id": "Q08",
+      "tier": "exact_term",
+      "question": "single-field season simulator mill sites engines",
+      "expected_notes": ["docs/superpowers/specs/2026-10-23-single-field-season-design.md"],
+      "expected_topic": "Single-field season simulator design: mill sites, season plan, and crop engines"
+    },
+    {
+      "id": "Q09",
+      "tier": "exact_term",
+      "question": "API contracts simulation rules model evidence",
+      "expected_notes": ["docs/agriquill/plan/02-api-simulation-and-ml.md"],
+      "expected_topic": "Boundaries, ownership, shared records, and API contracts for simulation and ML"
+    },
+    {
+      "id": "Q10",
+      "tier": "exact_term",
+      "question": "sidebar workflows interaction design Agronomy Explorer",
+      "expected_notes": ["docs/agriquill/plan/01-sidebar-and-ux.md"],
+      "expected_topic": "One field across six destinations, shell, selection, Agronomy and Explorer"
+    },
+    {
+      "id": "Q11",
+      "tier": "exact_term",
+      "question": "build order verification test matrix competition walkthrough",
+      "expected_notes": ["docs/agriquill/plan/03-build-test-and-demo.md"],
+      "expected_topic": "Reviewable build increments, test matrix, performance, and walkthrough"
+    },
+    {
+      "id": "Q12",
+      "tier": "exact_term",
+      "question": "regional benchmarks competition demo",
+      "expected_notes": ["docs/agriquill/plan/README.md"],
+      "expected_topic": "AgriQill scope, regional benchmarks in the simulator, and connected demo"
+    },
+    {
+      "id": "Q13",
+      "tier": "exact_term",
+      "question": "reconciliation report canonical sources legacy code excluded",
+      "expected_notes": ["docs/RECONCILIATION.md"],
+      "expected_topic": "Canonical sources, preserved code, embedded backend/app investigation"
+    },
+    {
+      "id": "Q14",
+      "tier": "exact_term",
+      "question": "Team guide Farm Simulation AgroGuard setting up machine",
+      "expected_notes": ["docs/TEAM-GUIDE.md"],
+      "expected_topic": "How Farm Simulation joined AgroGuard and machine setup instructions"
+    },
+    {
+      "id": "Q15",
+      "tier": "exact_term",
+      "question": "hybrid input algorithms later ideas",
+      "expected_notes": ["docs/futureplan.md"],
+      "expected_topic": "Later ideas, current limitations, and hybrid input algorithms"
+    },
+    {
+      "id": "Q16",
+      "tier": "exact_term",
+      "question": "regional Harvest offline research verification limits",
+      "expected_notes": ["docs/agriquill/Memory.md"],
+      "expected_topic": "AgriQill checkpoint memory for regional harvest and offline research limits"
+    },
+    {
+      "id": "Q17",
+      "tier": "exact_term",
+      "question": "working agreement AgriQill",
+      "expected_notes": ["docs/agriquill/agent.md"],
+      "expected_topic": "Working agreement rules for AgriQill"
+    },
+    {
+      "id": "Q18",
+      "tier": "exact_term",
+      "question": "public design references limits evidence implementation methods",
+      "expected_notes": ["docs/agriquill/skills.md"],
+      "expected_topic": "Evidence and implementation methods and public design reference limits"
+    },
+    {
+      "id": "Q19",
+      "tier": "exact_term",
+      "question": "demonstrate a decision data model boundaries",
+      "expected_notes": ["docs/agriquill/plan/IMPLEMENTATION.md"],
+      "expected_topic": "Farm map implementation: demonstrate a decision and data/model boundaries"
+    },
+    {
+      "id": "Q20",
+      "tier": "exact_term",
+      "question": "farm map 3D build plan single-farm 3D view",
+      "expected_notes": ["docs/FARM_MAP_3D_BUILD_PLAN.md"],
+      "expected_topic": "Single-farm 3D view build plan and branch status"
+    },
+    {
+      "id": "Q21",
+      "tier": "paraphrase",
+      "question": "which leaf illnesses can the vision classifier identify and what chemical dosages are unsafe to prescribe",
+      "expected_notes": ["docs/DISEASE_TREATMENT_DISCOVERY.md"],
+      "expected_topic": "Disease classifier label coverage and spray/fertilizer safety boundaries"
+    },
+    {
+      "id": "Q22",
+      "tier": "paraphrase",
+      "question": "where are the official Myanmar agricultural archives stored and how do I restore them on a new laptop",
+      "expected_notes": ["docs/agriquill/plan/04-data-guide.md"],
+      "expected_topic": "Workstation archive location, checksums, and recovery steps"
+    },
+    {
+      "id": "Q23",
+      "tier": "paraphrase",
+      "question": "what legal commercial or operational blockers stop us from billing ASEAN farmers today",
+      "expected_notes": ["docs/FARM_MAP_ASEAN_LAUNCH.md"],
+      "expected_topic": "Prerequisites before charging users in ASEAN launch readiness"
+    },
+    {
+      "id": "Q24",
+      "tier": "paraphrase",
+      "question": "how does our paddy twin stand out from existing satellite farming tools in Southeast Asia",
+      "expected_notes": ["docs/FARM_MAP_COMPETITIVE.md", "docs/FARM_MAP_TECH_EDGE.md"],
+      "expected_topic": "Competitive differentiation and defensible technical edge in ASEAN"
+    },
+    {
+      "id": "Q25",
+      "tier": "paraphrase",
+      "question": "how do the six navigation tabs share one selected parcel without losing context",
+      "expected_notes": ["docs/agriquill/plan/01-sidebar-and-ux.md"],
+      "expected_topic": "Shared field selection across six sidebar destinations"
+    },
+    {
+      "id": "Q26",
+      "tier": "paraphrase",
+      "question": "which backend routes should we reuse instead of inventing duplicate endpoints for simulation",
+      "expected_notes": ["docs/agriquill/plan/02-api-simulation-and-ml.md"],
+      "expected_topic": "Reuse existing routes and proposed new interfaces"
+    },
+    {
+      "id": "Q27",
+      "tier": "paraphrase",
+      "question": "what automated checks and manual demo steps must pass before presenting to judges",
+      "expected_notes": ["docs/agriquill/plan/03-build-test-and-demo.md"],
+      "expected_topic": "Verification commands, test matrix, and competition walkthrough"
+    },
+    {
+      "id": "Q28",
+      "tier": "paraphrase",
+      "question": "why was the duplicated backend app folder investigated instead of blindly merged",
+      "expected_notes": ["docs/RECONCILIATION.md"],
+      "expected_topic": "Reconciliation of embedded backend/app copy and legacy exclusions"
+    },
+    {
+      "id": "Q29",
+      "tier": "paraphrase",
+      "question": "how does a new engineer install dependencies and start both services after the repo merge",
+      "expected_notes": ["docs/TEAM-GUIDE.md"],
+      "expected_topic": "Developer onboarding and local environment setup"
+    },
+    {
+      "id": "Q30",
+      "tier": "paraphrase",
+      "question": "how are morning briefing summaries synchronized automatically into the farm notes folder",
+      "expected_notes": ["docs/AGENT_SUPPORT_BUILD_PLAN.md"],
+      "expected_topic": "Vault foundation and dawn sync workflow"
+    },
+    {
+      "id": "Q31",
+      "tier": "paraphrase",
+      "question": "which crop growth simulators power the seasonal harvest estimate for one plot",
+      "expected_notes": [
+        "docs/superpowers/specs/2026-10-23-single-field-season-design.md",
+        "docs/superpowers/plans/2026-10-23-single-field-season.md"
+      ],
+      "expected_topic": "Season engines (WOFOST / AquaCrop) and single-field season plan"
+    },
+    {
+      "id": "Q32",
+      "tier": "paraphrase",
+      "question": "what outreach channels and messaging schedule are planned for recruiting early pilot cooperatives",
+      "expected_notes": ["docs/FARM_MAP_CAMPAIGN_PLAN.md"],
+      "expected_topic": "Pilot audience, key messages, channels, and 8-week schedule"
+    },
+    {
+      "id": "Q33",
+      "tier": "paraphrase",
+      "question": "which parts of our system are easy for rivals to clone versus genuinely hard to replicate",
+      "expected_notes": ["docs/FARM_MAP_TECH_EDGE.md"],
+      "expected_topic": "Copyable vs defensible technical moat"
+    },
+    {
+      "id": "Q34",
+      "tier": "paraphrase",
+      "question": "what known weaknesses remain in the current farm map and what roadmap ideas fix them later",
+      "expected_notes": ["docs/futureplan.md"],
+      "expected_topic": "Current limitations and ordered later improvements"
+    },
+    {
+      "id": "Q35",
+      "tier": "paraphrase",
+      "question": "what pitfalls should the next developer watch out for when running the farm map locally",
+      "expected_notes": ["docs/handsoffagent.md"],
+      "expected_topic": "Owner requirements, how to run, conventions and pitfalls"
+    },
+    {
+      "id": "Q36",
+      "tier": "paraphrase",
+      "question": "what verification commands proved the regional replay and what checks are still open",
+      "expected_notes": ["docs/agriquill/plan/VERIFICATION.md"],
+      "expected_topic": "Regional and replay follow-up verification results and open checks"
+    },
+    {
+      "id": "Q37",
+      "tier": "paraphrase",
+      "question": "what was completed in the October farm map sprints before the December checkpoint",
+      "expected_notes": ["docs/FARM_MAP_HANDOFF.md", "docs/FARM_MAP_CHECKPOINT.md"],
+      "expected_topic": "October build log and 13 December checkpoint summary"
+    },
+    {
+      "id": "Q38",
+      "tier": "paraphrase",
+      "question": "what original acceptance criteria should a reviewer inspect for the December workflow release",
+      "expected_notes": ["docs/agriquill/plan/HANDOFF.md"],
+      "expected_topic": "Workflow release handoff, reading order, and acceptance checklist"
+    },
+    {
+      "id": "Q39",
+      "tier": "paraphrase",
+      "question": "how do we prevent simulated numbers from being confused with real farmer measurements",
+      "expected_notes": [
+        "docs/agriquill/plan/IMPLEMENTATION.md",
+        "docs/agriquill/plan/02-api-simulation-and-ml.md",
+        "docs/agriquill/Memory.md"
+      ],
+      "expected_topic": "Data and model provenance boundaries"
+    },
+    {
+      "id": "Q40",
+      "tier": "paraphrase",
+      "question": "what nutrient amendments and fungicide categories were reviewed for leaf disease guidance",
+      "expected_notes": ["docs/DISEASE_TREATMENT_DISCOVERY.md"],
+      "expected_topic": "Fertilizer types and spray types reviewed in disease treatment discovery"
+    },
+    {
+      "id": "Q41",
+      "tier": "multi_concept",
+      "question": "Myanmar regional yield dataset checksums and missing evidence before field claims",
+      "expected_notes": ["docs/agriquill/plan/04-data-guide.md", "docs/agriquill/Memory.md"],
+      "expected_topic": "Sources, file identity, and evidence still needed for Myanmar data"
+    },
+    {
+      "id": "Q42",
+      "tier": "multi_concept",
+      "question": "can the 3D paddy visualization run together with the seasonal crop engine and mill intake",
+      "expected_notes": [
+        "docs/superpowers/specs/2026-10-23-single-field-season-design.md",
+        "docs/FARM_MAP_3D_BUILD_PLAN.md"
+      ],
+      "expected_topic": "3D field replica integration with mill sites and season simulation"
+    },
+    {
+      "id": "Q43",
+      "tier": "multi_concept",
+      "question": "how do ASEAN farmer adoption barriers affect our pilot campaign and launch checklist",
+      "expected_notes": [
+        "docs/FARM_MAP_COMPETITIVE.md",
+        "docs/FARM_MAP_CAMPAIGN_PLAN.md",
+        "docs/FARM_MAP_ASEAN_LAUNCH.md"
+      ],
+      "expected_topic": "Adoption research connected to pilot messaging and launch readiness"
+    },
+    {
+      "id": "Q44",
+      "tier": "multi_concept",
+      "question": "what happens when an agronomist switches between Agronomy and Workflows for one field",
+      "expected_notes": [
+        "docs/agriquill/plan/01-sidebar-and-ux.md",
+        "docs/agriquill/plan/README.md"
+      ],
+      "expected_topic": "Cross-destination field continuity between Agronomy and Workflows"
+    },
+    {
+      "id": "Q45",
+      "tier": "multi_concept",
+      "question": "why must offline research results stay separate from live farm decisions and API contracts",
+      "expected_notes": [
+        "docs/agriquill/plan/02-api-simulation-and-ml.md",
+        "docs/agriquill/Memory.md",
+        "docs/agriquill/plan/IMPLEMENTATION.md"
+      ],
+      "expected_topic": "Offline ML/research boundary vs live contract decisions"
+    },
+    {
+      "id": "Q46",
+      "tier": "multi_concept",
+      "question": "how are spray advice warnings reconciled with what the AgroGuard app already displays",
+      "expected_notes": ["docs/DISEASE_TREATMENT_DISCOVERY.md"],
+      "expected_topic": "Comparing current app disease advice against fertilizer and spray discovery"
+    },
+    {
+      "id": "Q47",
+      "tier": "multi_concept",
+      "question": "what are the global constraints and review focus for building the single-field season plan",
+      "expected_notes": ["docs/superpowers/plans/2026-10-23-single-field-season.md"],
+      "expected_topic": "Global constraints, review focus, and phased implementation plan"
+    },
+    {
+      "id": "Q48",
+      "tier": "multi_concept",
+      "question": "where does the farm map fall behind competitors and what engineering steps close the gap",
+      "expected_notes": ["docs/FARM_MAP_COMPETITIVE.md", "docs/FARM_MAP_TECH_EDGE.md"],
+      "expected_topic": "Gaps versus competitors and prioritized engineering steps"
+    },
+    {
+      "id": "Q49",
+      "tier": "multi_concept",
+      "question": "what changed for developers when Farm Simulation merged into AgroGuard and how was legacy code handled",
+      "expected_notes": ["docs/TEAM-GUIDE.md", "docs/RECONCILIATION.md"],
+      "expected_topic": "Post-merge developer guide and canonical source reconciliation"
+    },
+    {
+      "id": "Q50",
+      "tier": "multi_concept",
+      "question": "what rules apply across every phase of agent support and what already exists in the vault",
+      "expected_notes": ["docs/AGENT_SUPPORT_BUILD_PLAN.md"],
+      "expected_topic": "Cross-phase rules and existing vault components in Agent Support Build Plan"
+    }
+  ]
+}

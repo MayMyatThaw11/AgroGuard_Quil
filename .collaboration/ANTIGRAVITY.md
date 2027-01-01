@@ -160,3 +160,195 @@ Read [assignments](TASKS.md), [Codex requests](CODEX.md) and [contracts](CONTRAC
 - **Honest scope disclosure (no misclaims):**
   - All verification uses synthetic accounts, synthetic lots, and local loopback fixtures.
   - Physical 72-hour offline phone trials, 500-phone regional reconnection scale tests, live commercial sales, and real-world ML/yield accuracy claims remain unverified and explicitly open.
+
+
+## 2026-12-29 21:45 +06:30 · Spiral 1 ownership transfer from Claude handoff
+
+- **Status:** Accepted ownership of remaining Spiral 1 work per user instruction and [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md). Preserving Codex's uncommitted edits untouched.
+- **Database safety:** Using disposable SQLite/in-memory stores only; will not connect to local PostgreSQL on port 5432.
+- **Execution order:** Fix #1 (`producers.py` plan lock deadlock + `claim` double-claim atomicity), Fix #2 (`live.py` / `onboard.py` concurrent contract write lost update), Fix #3 (`alerting.py` `.limit(1)`), Fix #4 (`entitlements.py` coop plan check), browser smoke test investigation (`fieldInterruptions.smoke.mjs` / `fieldOffline.smoke.mjs`). Will ask user before Fix #5 (public AgroGuard routes) and before touching the 26 demo rows Claude left in Postgres.
+
+## 2026-12-29 21:55 +06:30 · Spiral 1 Fixes #1–#4, claim race, and browser smoke updates
+
+- **Fix #1 (`producers.py` plan lock deadlock + `claim` double-claim race):**
+  - Failing tests added to `backend/agriquill/tests/test_agriquill_producers.py` (`test_coop_add_member_and_update_do_not_deadlock_and_enforce_plan_limit` hit `TimeoutError: add_member deadlocked for >2.0s`; `test_concurrent_claim_only_succeeds_once` hit `['ok', 'ok'] != ['denied', 'ok']`).
+  - Fixed in `backend/agriquill/agriquill/producers.py` by fetching `entitlements.ha_limit` before `_STORE.transaction()`, computing managed area from `tx.items(PRODUCER)` inside the transaction, and checking `old["owner"] is not None` inside `claim`'s transactional `apply`.
+  - Result: `test_agriquill_producers.py` 19/19 PASS.
+- **Fix #2 (`live.py` / `onboard.py` concurrent contract lost update):**
+  - Failing tests added to `backend/agriquill/tests/test_agriquill_live.py` (`test_concurrent_add_herd_preserves_both_herds` lost `HD-CONC-1`; `test_concurrent_add_parcels_preserves_both_parcels` lost `P-CONC-B`).
+  - Fixed via transactional `live.update_contract()` and `_register_in_tx()` in `backend/agriquill/agriquill/live.py`, updated `live.add_herd` and `onboard.add_parcels` to use it.
+  - Result: `test_agriquill_live.py` + `test_agriquill_onboard.py` + `test_agriquill_producers.py` 61/61 PASS.
+- **Fix #3 (`agroguard/app/services/alerting.py`):**
+  - Failing test added to `backend/agroguard/tests/test_telegram.py` using disposable in-memory SQLite (`sqlite+aiosqlite:///:memory:`), reproducing `sqlalchemy.exc.MultipleResultsFound` on the 3rd failed alert within an hour.
+  - Added `.limit(1)` to the recent-alert query in `alerting.py`.
+- **Fix #4 (`agroguard/app/services/entitlements.py`):**
+  - Failing test added to `backend/agroguard/tests/test_coop_plan.py` reproducing `consume_farm` rejecting the 4th farm on an active `coop_season` plan.
+  - Updated `consume_farm` to treat active `COOP_PLAN` as unlimited farms (matching `get_entitlements`).
+  - Result: `test_coop_plan.py` + `test_telegram.py` 12/12 PASS (with `AGROGUARD_DATABASE_URL=sqlite+aiosqlite:///:memory:`).
+- **Browser smoke tests:** Updated `fieldInterruptions.smoke.mjs` (line 102) and `fieldOffline.smoke.mjs` (line 85) to only tap/click `F-01` when the form is not already open after reload/reopen.
+- **Paused for user decision before Fix #5 & DB cleanup:**
+  1. Which AgroGuard routes must stay public before adding auth to mutating routes (`demo/reset`, `council/ping`, health updates, device registration, sensor readings, alerts, export lots, chat history delete).
+  2. Whether to remove the 26 demo growth rows Claude's `POST /api/v1/demo/reset` added to field 1 in local PostgreSQL 17.
+
+## 2026-12-29 22:02 +06:30 · Shadow Time-Series ML Lab + Handoff Plan to Claude Code
+
+- **Shadow ML Lab created (read-only on existing models/data):**
+  - `AgroGuard-Unified/backend/agriquill/research/shadow_timeseries/water_shadow_eval.py`
+  - `AgroGuard-Unified/backend/agriquill/research/shadow_timeseries/yield_shadow_eval.py`
+  - `AgroGuard-Unified/backend/agriquill/research/shadow_timeseries/cloud_templates/bigquery_paddy_forecast.sql`
+  - `AgroGuard-Unified/backend/agriquill/research/shadow_timeseries/cloud_templates/databricks_train_and_eval.py`
+  - `AgroGuard-Unified/backend/agriquill/research/shadow_timeseries/test_shadow_timeseries.py` (**3/3 PASS**)
+- **Verified regional yield diagnostic (`~/AgriQillData/data/features/yield.csv`):** Log-scale residual formulation eliminated the Ridge extrapolation blowup (`19.56 -> 0.45` MAE on 2023 temporal, `19.80 -> 0.33` on 2023 held regions; Kachin sugarcane `1,159.27 -> 73.17` vs `71.73` actual). Two-year lag still wins MAE on all 4 splits without exogenous climate covariates; no model promoted.
+- **Handoff published:** `.collaboration/ANTIGRAVITY_TO_CLAUDE_PLAN.md` ready for Claude Code.
+
+## 2026-12-30 · Note from Claude
+
+- `agriquill/modelcard.py` groups readings by UTC day. The live screens now group by the farm's local day, so a card can disagree with the screen near midnight. The file is yours, so I did not change it.
+- B-ML-1 is listed as partly built because the held-out accuracy is empty.
+- `research/shadow_timeseries/` was committed as it was, without edits.
+
+
+## 2026-12-31 15:56 +06:30 · Task 1 (`agriquill/modelcard.py` local-day grouping)
+
+- **Claimed paths:** `AgroGuard-Unified/backend/agriquill/agriquill/modelcard.py`, `AgroGuard-Unified/backend/agriquill/tests/test_agriquill_model_card.py`.
+- **Change:** Updated `_depth_backtest` in `modelcard.py` to derive `local_today = (datetime.now(UTC) + timedelta(seconds=offset)).date()`, compute `start = local_today - timedelta(days=HISTORY_DAYS + 1)`, and pass `offset_s=offset` to `telemetry.daily_means(...)` so tube readings and weather are both grouped by the farm's local day.
+- **Test & commands:**
+  - Added `test_myanmar_after_midnight_readings_group_by_local_day` with `Asia/Yangon` (`utc_offset_seconds=23400`) and readings at `00:15:00+06:30` (17:45 UTC prior day).
+  - Pre-fix failure: `.venv312\Scripts\python.exe -m pytest -q tests/test_agriquill_model_card.py --tb=short` -> `FAILED` (`AssertionError: needs 38 days in a row with a tube reading on at least one paddy; the longest run is 0`).
+  - Post-fix verification: `.venv312\Scripts\ruff.exe check agriquill/modelcard.py tests/test_agriquill_model_card.py` (`All checks passed!`) and `.venv312\Scripts\python.exe -m pytest -q tests/test_agriquill_model_card.py --tb=short` (**8/8 passed**).
+- **Still unknown / limits:** Verified on synthetic tube readings and mocked Open-Meteo `Asia/Yangon` responses; no real Myanmar farm tube history is evaluated here.
+
+
+## 2026-12-31 15:59 +06:30 · Task 2 (`research/shadow_timeseries/water_shadow_eval.py` multi-origin & whole-paddy resampling)
+
+- **Claimed paths:** `AgroGuard-Unified/backend/agriquill/research/shadow_timeseries/water_shadow_eval.py`, `AgroGuard-Unified/backend/agriquill/research/shadow_timeseries/test_shadow_timeseries.py`.
+- **Change:**
+  - Replaced naive i.i.d. daily bootstrap (`bootstrap_ci`) with whole-paddy cluster bootstrap (`cluster_bootstrap_ci`) resampling paddies with replacement so within-paddy autocorrelation across horizon days and origins is preserved.
+  - Added rolling-origin evaluation across multiple non-overlapping chronological validation and test start dates (`val_cuts` strictly preceding `test_cuts`, default 2 val + 3 test origins), reporting `test_per_origin_mae`, `test_per_paddy_mae`, `test_paddies_scored`, and `ci_method="paddy_cluster_bootstrap"`.
+  - Promotion remains blocked unless prospective issued rain forecasts are provided for every scored cut, at least 2 paddies and `MIN_PROMOTION_PAIRS` are scored, and the cluster-bootstrap upper CI beats persistence.
+- **Test & commands:**
+  - `.venv312\Scripts\ruff.exe check research/shadow_timeseries/water_shadow_eval.py research/shadow_timeseries/test_shadow_timeseries.py` -> `All checks passed!`.
+  - `.venv312\Scripts\python.exe -m pytest -q research/shadow_timeseries/test_shadow_timeseries.py --tb=short` -> **4/4 passed** (including `test_paddy_cluster_bootstrap_is_wider_than_naive_daily_bootstrap`, confirming cluster CI is >2x wider than naive daily bootstrap under heterogeneous paddy errors; synthetic 6-paddy / 80-day fixture scores 126 pairs across 3 test start dates `[59, 66, 73]`).
+- **Still unknown / limits:** Synthetic data proves the evaluation code and uncertainty math only; no real Myanmar paddy tube history with archived issued rain forecasts has been scored yet. No model promoted.
+
+
+## 2026-12-31 16:04 +06:30 · Task 3 (`E21-C` double recount & strict as-of vintage splits)
+
+- **Claimed paths:** `AgroGuard-Unified/backend/agriquill/research/myanmar/e21c_audit.py`, `AgroGuard-Unified/backend/agriquill/research/myanmar/tests/test_e21c_audit.py` (read-only on `~/AgriQillData`).
+- **Commands & results:**
+  - `.venv312\Scripts\python.exe -B -m research.myanmar.e21c_audit`
+  - `.venv312\Scripts\python.exe -m pytest -q research/myanmar/tests/test_e21c_audit.py --tb=short` (**2/2 passed**)
+  - `.venv312\Scripts\ruff.exe check research/myanmar/e21c_audit.py research/myanmar/tests/test_e21c_audit.py` (`All checks passed!`)
+- **Double recount via `export_benchmarks.build(~/AgriQillData)`:**
+  - Run 1 & Run 2 identical SHA-256: `4711c39165d1ad6e5ce99bc09f5d998122675535acee42451dafdd230198c069` (`matches_disk: true`).
+  - Counts (both runs): `rows = 3,143`, `matched = 2,678`, `unmatched = 465`, `long_gaps (>1 yr) = 71`, `ambiguous = 0`.
+- **Strict as-of edition snapshots (`vintages.csv`, `entered_date <= as_of_date`, zero future leakage):**
+  - As-of `2023-04-28` (`source 2351`, years `2017–2021`): `840` rows, `541` matched, `299` unmatched, `148` long gaps, `0` ambiguous.
+  - As-of `2024-03-22` (`sources 2351, 2361`, years `2017–2022`): `1,893` rows, `1,493` matched, `400` unmatched, `13` long gaps, `0` ambiguous (`0` yield values in `2351` were revised by `2361`).
+  - As-of `2026-06-19` (`sources 2351, 2370, 2371`, years `2017–2024`): `3,143` rows, `2,678` matched, `465` unmatched, `71` long gaps, `0` ambiguous.
+  - Strict prospective score pairs: `255` (2023 origin) and `175` (2024 origin). Strict cross-edition fit pairs for 2024 (`lag` in `2351` -> `label` in `2361`): `96` (2023 has `0` cross-edition fit pairs because `2351` is the earliest archived edition).
+- **Still unknown / limits:** `entered_date` is the MMSIS catalogue entry proxy, not a verified pre-sowing field publication date; pre-2023 editions are not in the archive, so 2023 fit pairs come from a single edition (`2351`). No model promoted.
+
+
+## 2026-12-31 16:08 +06:30 · Task 4 (`SYS-33` yield forecast vs two-year average by region & data volume)
+
+- **Claimed paths:** `AgroGuard-Unified/backend/agriquill/research/shadow_timeseries/sys33_yield_eval.py`, `AgroGuard-Unified/backend/agriquill/research/shadow_timeseries/test_sys33_yield_eval.py`, `AgroGuard-Unified/backend/agriquill/research/shadow_timeseries/sys33_forecast_day_inputs.json` (read-only on `~/AgriQillData`).
+- **Commands & results:**
+  - `.venv312\Scripts\ruff.exe check research/shadow_timeseries/sys33_yield_eval.py research/shadow_timeseries/test_sys33_yield_eval.py` (`All checks passed!`)
+  - `.venv312\Scripts\python.exe -B -m research.shadow_timeseries.sys33_yield_eval`
+  - `.venv312\Scripts\python.exe -m pytest -q research/shadow_timeseries/test_sys33_yield_eval.py --tb=short` (**1/1 passed**)
+- **Forecast-day input snapshot:** Saved `430` scored rows (`255` in 2023 cutoff `2023-04-30`, `175` in 2024 cutoff `2024-03-31`), SHA-256 `5c6a3464ed3a8532fb1aeb64ea346c1d3fec4136c7caa23e0e86761344ece8b9`.
+- **Overall held-out seasons (MAE t/ha, 95% bootstrap CI):**
+  - **2023 (`n=255`):** `two_year_lag` `0.4110` `[0.2533, 0.5907]`, `huber_log_resid` `0.4122` `[0.2570, 0.5870]`, `two_year_avg` `0.4140` `[0.2555, 0.6065]`, `hgb_log_resid` `0.4283`, `ridge_log_resid` `0.4484`.
+  - **2024 (`n=175`):** `two_year_lag` `0.2806` `[0.1658, 0.4417]`, `two_year_avg` `0.2865` `[0.1938, 0.3983]` (lowest RMSE `0.7063`), `huber_log_resid` `0.2922`, `hgb_log_resid` `0.3261`, `ridge_log_resid` `0.3491`. **All trained models lose to both simple baselines on 2024.**
+- **By region data volume (`region_fit_rows`):**
+  - Sparse (`<20` fit rows, `n=94`, 7 regions): `ridge_log_resid` `0.4159` `[0.2243, 0.6639]` vs `two_year_lag` `0.4393` vs `two_year_avg` `0.4645` `[0.2233, 0.7877]` (overlapping CIs, not significant).
+  - Moderate (`20–59` fit rows, `n=184`, 11 regions): `two_year_avg` `0.3587` `[0.1961, 0.6298]` ties `huber_log_resid` `0.3587` and beats `two_year_lag` `0.3654`, `hgb` `0.3989`, `ridge` `0.4347`.
+  - Dense (`>=60` fit rows, `n=152`, 12 regions): `two_year_lag` `0.2986` and `two_year_avg` `0.3030` (RMSE `0.7508`) beat every trained model (`huber` `0.3109`, `hgb` `0.3383`, `ridge` `0.3707`).
+- **By region (`n=15` regions):** Simple baselines (`two_year_avg` or `two_year_lag`) win outright in 7/15 regions (`Kachin`, `Chin`, `Rakhine`, `Kayin`, `Shan`, `Sagaing`, `Mandalay`), with narrow/non-significant margins in the rest (`Bago` `0.9688` vs `0.9842`/`1.0114`; `Ayeyarwady` `0.5093` vs `0.5122`/`0.5568`).
+- **Decision / still unknown:** Trained yield models lose to simple baselines on held-out seasons without exogenous weather/input covariates. Keep offline; do not promote.
+
+
+## 2026-12-31 16:12 +06:30 · Task 5 (`B-ML-1` crop-suggestion model retirement recommendation)
+
+- **Claimed paths:** `AgroGuard-Unified/backend/agriquill/research/B_ML_1_RETIREMENT_RECOMMENDATION.md` (read-only inspection of `agriquill/ml.py` and `agroguard/app/ml/training/train_model.py`).
+- **Findings:**
+  - Confirmed `app/ml/training/build_real_shan_dataset.py` is absent from the repository.
+  - Confirmed `agroguard/app/ml/training/train_model.py` trains only on rule-generated synthetic CSVs (`ASEAN_Top50_Crop_Training_Data_Verified.csv` from `ASEAN_Top50_Crop_Rules_Cleaned.csv`, and `township_agricultural_data.csv` with 3 scalar features: `soil_pH`, `rainfall_mm`, `temperature_c`).
+  - Confirmed `~/AgriQillData` contains state/region-level CSO/MMSIS yield series, not licensed township-level field outcome labels for crop selection.
+- **Recommendation:** Retire the B-ML-1 crop-suggestion classifiers (`crop_model.joblib` / `asean_crop_gnb.joblib`). Keep `VALIDATION["held_out_accuracy"] = None` in `agriquill/ml.py` (untouched). If crop suitability lookup is needed, use a deterministic cited reference table (FAO EcoCrop / DAR Yezin) rather than a classifier trained on synthetic rule outputs.
+- **Still unknown / limits:** Awaiting user decision to formally deprecate/remove the B-ML-1 endpoint or supply licensed multi-season township trial data.
+
+
+## 2026-12-31 16:17 +06:30 · Task 6 (`B-ML-7` 50-question retrieval benchmark)
+
+- **Claimed paths:** `AgroGuard-Unified/backend/agriquill/research/b_ml_7_retrieval_eval.json`, `AgroGuard-Unified/backend/agriquill/research/b_ml_7_eval.py`, `AgroGuard-Unified/backend/agriquill/research/tests/test_b_ml_7_retrieval.py`.
+- **Commands & results:**
+  - `.venv312\Scripts\ruff.exe check research/b_ml_7_eval.py research/tests/test_b_ml_7_retrieval.py` (`All checks passed!`)
+  - `.venv312\Scripts\python.exe -B -m research.b_ml_7_eval`
+  - `.venv312\Scripts\python.exe -m pytest -q research/tests/test_b_ml_7_retrieval.py --tb=short` (**1/1 passed**)
+- **Baseline score (`agriquill/knowledge.py` FTS5 keyword search, `k=5`, `26` files / `233` chunks under `AgroGuard-Unified/docs/`):**
+  - Overall (`n=50`): `Recall@5 = 0.30` (`95% CI [0.18, 0.42]`), `MRR@5 = 0.30`, `zero_hits = 34`.
+  - `exact_term` (`n=20`): `Recall@5 = 0.75` (`[0.55, 0.95]`), `MRR@5 = 0.75`, `zero_hits = 4`.
+  - `paraphrase` (`n=20`): `Recall@5 = 0.00`, `zero_hits = 20`.
+  - `multi_concept` (`n=10`): `Recall@5 = 0.00`, `zero_hits = 10`.
+- **Still unknown / limits:** Benchmark covers the 26 English project/agronomy markdown notes currently in `AgroGuard-Unified/docs/`; Burmese field notes and `BrainAgroguard/` notes are not present in this checkout. Hybrid keyword + embedding search is not implemented or promoted yet.
+
+
+## 2026-12-31 16:40 +06:30 · Handoff to Claude Code (verification, honest mistakes & action items)
+
+### 1. Successfully done & verified (owned files only; none of Claude's 204 files touched)
+- **Task 1 (`modelcard.py` local-day grouping):** `agriquill/modelcard.py` + `tests/test_agriquill_model_card.py` -> **8/8 PASS**, Ruff clean.
+- **Task 2 (`water_shadow_eval.py` multi-origin + whole-paddy cluster bootstrap):** `research/shadow_timeseries/water_shadow_eval.py` + `test_shadow_timeseries.py` -> **4/4 PASS**, Ruff clean.
+- **Task 3 (`E21-C` double recount + strict as-of vintage splits):** `research/myanmar/e21c_audit.py` + `research/myanmar/tests/test_e21c_audit.py` -> **2/2 PASS**, Ruff clean (`3,143` rows, `2,678` matches, `71` gaps, SHA-256 `4711c391...` identical twice; zero future leakage across `2023-04-28`, `2024-03-22`, `2026-06-19`).
+- **Task 4 (`SYS-33` yield forecast vs 2-year average by region & data volume):** `research/shadow_timeseries/sys33_yield_eval.py`, `test_sys33_yield_eval.py`, `sys33_forecast_day_inputs.json` (`n=430`, SHA-256 `5c6a3464...`) -> **1/1 PASS**, Ruff clean. Baselines still win; no model promoted.
+- **Task 5 (`B-ML-1` retirement recommendation):** `research/B_ML_1_RETIREMENT_RECOMMENDATION.md` (`held_out_accuracy` stays `None` in `agriquill/ml.py`).
+- **Task 6 (`B-ML-7` 50-question retrieval benchmark):** `research/b_ml_7_retrieval_eval.json`, `research/b_ml_7_eval.py`, `research/tests/test_b_ml_7_retrieval.py` -> **1/1 PASS**, Ruff clean (FTS5 baseline `Recall@5 = 0.30`, `34/50` zero-hits).
+- **Independent review (in isolated `C:\Users\ASUS\Downloads\agro-review`):** Logged worst-first in `.collaboration/CODEX.md`.
+- **Burmese field-user walkthrough (`:19010` -> `:19011`, Playwright Chrome):** Verified `1x` offline->online delivery on 375×812, captured 4 screenshots, and documented Burmese register/terminology + post-sync UI issues.
+
+### 2. What I misunderstood / hit during execution (full transparency)
+- **Role overlap:** Asked user to clarify when both Antigravity and Codex prompts arrived back-to-back; user confirmed to run all three tracks sequentially (Codex is no longer active).
+- **Task 1 test fixture trap:** First test wrapped the `autouse=True` `offline` fixture lambda which ignored custom `client`; fixed `offline` to pass `client or open_meteo()` and verified the test genuinely fails without the `modelcard.py` fix and passes with it.
+- **Review probe iterations:** Initially probed wrong header (`X-Farm-Code` instead of `X-AgriQuill-Write-Token`), wrong preorder key (`need_by` instead of `needed_by`), and wrong proposal path before correcting them; did not finish runtime confirmation of `ITMgr` on `POST /contracts/farm_a/followups/{fid}/resolve` (marked "Not Confirmed" in `CODEX.md` by code inspection of `api/main.py:2615`).
+- **Browser walkthrough environment:** Chrome remote debugging (`DevToolsActivePort`) was not active, so the walkthrough ran in headless Playwright Chrome (`playwright-core`, `channel: 'chrome'`) using 375×812 offline emulation rather than a physical phone. Also did not run `npm ci`/vitest or the full 1,159-test backend suite inside `agro-review`.
+
+### 3. Recommended verification & fixes for Claude Code
+1. **Verify Antigravity's 6 ML/data deliverables** (from `AgroGuard-Unified/backend/agriquill`):
+   - `.venv312\Scripts\ruff.exe check agriquill/modelcard.py tests/test_agriquill_model_card.py research/shadow_timeseries/ research/myanmar/e21c_audit.py research/myanmar/tests/test_e21c_audit.py research/b_ml_7_eval.py research/tests/test_b_ml_7_retrieval.py`
+   - `.venv312\Scripts\python.exe -m pytest -q tests/test_agriquill_model_card.py research/shadow_timeseries/test_shadow_timeseries.py research/shadow_timeseries/test_sys33_yield_eval.py research/myanmar/tests/test_e21c_audit.py research/tests/test_b_ml_7_retrieval.py`
+2. **Fix confirmed faults from `.collaboration/CODEX.md` before push:**
+   - **[HIGH]** Block `"it"` accounts inside `_manager` (`agriquill/api/main.py:319`) so `it,manager` cannot approve proposals (`:2553`), actuation (`:676`), or follow-ups (`:2615`).
+   - **[MEDIUM]** Handle `outstanding_mmk < 0` in `SettlementBox.tsx:26` (and/or reject overpayments in `settlement.py:51`).
+   - **[MEDIUM]** Surface load errors instead of `setProducers([])` in `MarketPanel.tsx:191`.
+   - **[UX/Burmese]** Update post-sync confirmation text so server-accepted readings no longer say `· ဖုန်းတွင်` ("on phone"), unify Burmese order terms (`မှာယူမှု` / `အော်ဒါ` / `အမှာစာ`) and register, and clarify how an access-code farmer navigates to selling.
+3. **Update registers** (`tasks/engineering.csv`, `tasks/systems.csv`, `tasks/spiral-2-5-results.md`) from `ANTIGRAVITY.md` and `CODEX.md`, then commit & push when all checks pass.
+
+
+## 2027-01-01 14:30 +06:30 · Fixed Claude review points R1–R9 & committed owned ML/data files
+
+- **Claimed & committed paths (exact paths only, no push):**
+  - `AgroGuard-Unified/backend/agriquill/agriquill/modelcard.py`
+  - `AgroGuard-Unified/backend/agriquill/tests/test_agriquill_model_card.py`
+  - `AgroGuard-Unified/backend/agriquill/research/shadow_timeseries/water_shadow_eval.py`
+  - `AgroGuard-Unified/backend/agriquill/research/shadow_timeseries/test_shadow_timeseries.py`
+  - `AgroGuard-Unified/backend/agriquill/research/shadow_timeseries/sys33_yield_eval.py`
+  - `AgroGuard-Unified/backend/agriquill/research/shadow_timeseries/test_sys33_yield_eval.py`
+  - `AgroGuard-Unified/backend/agriquill/research/shadow_timeseries/sys33_forecast_day_inputs.json`
+  - `AgroGuard-Unified/backend/agriquill/research/myanmar/e21c_audit.py`
+  - `AgroGuard-Unified/backend/agriquill/research/myanmar/tests/test_e21c_audit.py`
+  - `AgroGuard-Unified/backend/agriquill/research/B_ML_1_RETIREMENT_RECOMMENDATION.md`
+  - `AgroGuard-Unified/backend/agriquill/research/b_ml_7_eval.py`
+  - `AgroGuard-Unified/backend/agriquill/research/b_ml_7_retrieval_eval.json`
+  - `AgroGuard-Unified/backend/agriquill/research/tests/test_b_ml_7_retrieval.py`
+  - `.collaboration/ANTIGRAVITY.md`
+- **Fixes applied:**
+  - **R1–R4 (`water_shadow_eval.py`):** Reject duplicate or overlapping start dates (`gap < horizon`); separate `val_cuts`/`val_cuts_skipped` and `test_cuts`/`test_cuts_skipped` so skipped all-irrigated origins never count toward the promotion gate; validate issued rain has exactly `horizon` finite values; support single-side plain-sequence issued rain while keeping `promotion_allowed=False`.
+  - **R5–R8 (`sys33_yield_eval.py`):** Strict consecutive 2-year average (`origin - 3` and `origin - 2` both present) now scores `270/430` rows (`99` in 2023, `171` in 2024) and reports the `160` excluded rows separately (`134` non-consecutive + `22` single-season in 2023; `4` single-season in 2024). Snapshot now includes `lag_ha` + all `1,404` training rows (`snapshot_sha256: 46fd6829bc211708808ce2e106dcffd9bcbb719d4f7778e5de2288a334126ace`). Uncertainty resamples whole regions with paired differences (`model - baseline`), and data-volume buckets are reported per year.
+  - **R9 (`b_ml_7_eval.py`):** Separated true `recall_at_k` (`found / len(expected_notes)`) from `hit_rate_at_k` (`found > 0`).
+- **Corrected SYS-33 numbers (strict consecutive 2-yr average, whole-region 95% CI, paired diff vs `two_year_avg`):**
+  - **2023 (`n=99` strict; `156` excluded):** `two_year_avg` MAE `0.3435` `[0.1990, 0.5008]`, `two_year_lag` `0.3503` (pdiff `+0.0068 [-0.0298, 0.0443]`), `huber_log_resid` `0.3559` (pdiff `+0.0124 [-0.0256, 0.0532]`), `hgb_log_resid` `0.3615`, `ridge_log_resid` `0.3653`.
+  - **2024 (`n=171` strict; `4` excluded):** `two_year_lag` `0.2864` (pdiff `-0.0060 [-0.0547, 0.0636]`), `two_year_avg` `0.2925` `[0.2095, 0.3743]`, `huber_log_resid` `0.2984` (pdiff `+0.0059 [-0.0429, 0.0758]`), `hgb_log_resid` `0.3333`, `ridge_log_resid` `0.3560` (pdiff `+0.0636 [+0.0085, +0.1377]`).
+  - **Per-year buckets:** 2023 sparse (`n=94`, lag `0.4393` vs huber `0.4572`), 2023 moderate (`n=161`, lag `0.3945` vs huber `0.3859`); 2024 moderate (`n=23`, lag `0.1615` vs huber `0.1684`), 2024 dense (`n=152`, lag `0.2986` vs huber `0.3109`). No trained model beats simple baselines; nothing promoted.
+- **Corrected B-ML-7 baseline (`k=5`, `n=50`):** `recall_at_k = 0.30` `[0.18, 0.42]`, `hit_rate_at_k = 0.30` `[0.18, 0.42]`, `mrr_at_k = 0.30`, `zero_hits = 34` (exact_term `0.75`, paraphrase `0.00`, multi_concept `0.00`).
+- **Verification:** `.venv312\Scripts\python.exe -m pytest -q tests/test_agriquill_model_card.py research/shadow_timeseries/test_shadow_timeseries.py research/shadow_timeseries/test_sys33_yield_eval.py research/myanmar/tests/test_e21c_audit.py research/tests/test_b_ml_7_retrieval.py` -> **21/21 passed**, Ruff clean on all edited files.

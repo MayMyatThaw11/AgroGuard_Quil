@@ -2,7 +2,7 @@ import csv
 import io
 import json
 from collections.abc import Iterator
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
@@ -106,17 +106,23 @@ def offline(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         weather,
         "fetch_hourly",
-        lambda lat, lon, past=14, ahead=8, client=None: hourly(lat, lon, past, ahead, open_meteo()),
+        lambda lat, lon, past=14, ahead=8, client=None: hourly(
+            lat, lon, past, ahead, client or open_meteo()
+        ),
     )
     monkeypatch.setattr(
         weather,
         "fetch_archive_hourly",
-        lambda lat, lon, start, end, client=None: archive(lat, lon, start, end, open_meteo()),
+        lambda lat, lon, start, end, client=None: archive(
+            lat, lon, start, end, client or open_meteo()
+        ),
     )
     monkeypatch.setattr(
         weather,
         "issued_rain",
-        lambda lat, lon, cut, horizon, client=None: issued(lat, lon, cut, horizon, open_meteo()),
+        lambda lat, lon, cut, horizon, client=None: issued(
+            lat, lon, cut, horizon, client or open_meteo()
+        ),
     )
     monkeypatch.setattr(cropvalue.fao_pack, "faostat_qcl", fao_rice)
 
@@ -223,3 +229,62 @@ def test_csv_holds_the_same_table():
 
 def test_unknown_farm_is_404():
     assert client.get("/api/v1/agriquill/contracts/no_such_farm/model-card").status_code == 404
+
+
+def test_myanmar_after_midnight_readings_group_by_local_day():
+    mmt_offset = 23400  # Asia/Yangon UTC+06:30
+    mmt_tz = timezone(timedelta(seconds=mmt_offset))
+
+    def mmt_open_meteo() -> httpx.Client:
+        def handler(request: httpx.Request) -> httpx.Response:
+            params = request.url.params
+            leads = [k for k in params.get("hourly", "").split(",") if "previous_day" in k]
+            if "start_date" in params:
+                start = date.fromisoformat(params["start_date"])
+                days = (date.fromisoformat(params["end_date"]) - start).days + 1
+            else:
+                past = int(params["past_days"])
+                start = datetime.now(mmt_tz).date() - timedelta(days=past)
+                days = past + int(params["forecast_days"])
+            times = _hours(start, days)
+            n = len(times)
+            if leads:
+                body = {"hourly": {"time": times, **{k: [0.1] * n for k in leads}}}
+                return httpx.Response(200, content=json.dumps(body).encode())
+            body = {
+                "timezone": "Asia/Yangon",
+                "utc_offset_seconds": mmt_offset,
+                "hourly_units": {
+                    "temperature_2m": "°C",
+                    "precipitation": "mm",
+                    "wind_speed_10m": "m/s",
+                },
+                "hourly": {
+                    "time": times,
+                    "temperature_2m": [30.0] * n,
+                    "relative_humidity_2m": [65.0] * n,
+                    "wet_bulb_temperature_2m": [25.0] * n,
+                    "precipitation": [0.1] * n,
+                    "wind_speed_10m": [2.0] * n,
+                    "wind_gusts_10m": [3.0] * n,
+                    "et0_fao_evapotranspiration": [
+                        0.3 if 6 <= i % 24 <= 18 else 0.0 for i in range(n)
+                    ],
+                    "is_day": [1 if 6 <= i % 24 <= 18 else 0 for i in range(n)],
+                },
+            }
+            return httpx.Response(200, content=json.dumps(body).encode())
+
+        return httpx.Client(transport=httpx.MockTransport(handler))
+
+    # Log consecutive Myanmar local days at 00:15 +06:30 (17:45 UTC on the prior day).
+    local_today = datetime.now(mmt_tz).replace(hour=0, minute=15, second=0, microsecond=0)
+    for k in range(modelcard.HISTORY_DAYS, 0, -1):
+        stamp = (local_today - timedelta(days=k)).isoformat(timespec="seconds")
+        value = round(5.0 - 0.1 * (modelcard.HISTORY_DAYS - k), 2)
+        telemetry.ingest("PD-01-tube", stamp, {"water_depth_cm": value}, "manual", "tester")
+
+    card = modelcard.build(FARM, mmt_open_meteo())
+    depth = rows_named(card, "depth-forecast")[0]
+    assert depth["value"] is not None, depth["reason"]
+    assert depth["paddies"] == ["PD-01"]

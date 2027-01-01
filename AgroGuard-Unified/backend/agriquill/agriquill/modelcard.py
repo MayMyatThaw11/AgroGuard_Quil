@@ -63,22 +63,21 @@ def _depth_backtest(spec: dict[str, Any], client: Any) -> tuple[dict[str, Any] |
     if wx.get("hourly") is None:
         return None, wx["missing"][0]["reason"]
     offset = int(wx.get("utc_offset_seconds") or 0)
-    today = (datetime.now(UTC) + timedelta(seconds=offset)).date().isoformat()
+    local_today = (datetime.now(UTC) + timedelta(seconds=offset)).date()
+    today = local_today.isoformat()
     days = weather.daily_from_hourly(wx["hourly"])
     past = [d for d in days if d["date"] < today and d["hours"] == 24]
     future = [d for d in days if d["date"] >= today][: cfg.horizon]
     if len(future) < cfg.horizon:
         return None, f"the weather forecast has fewer than {cfg.horizon} days"
-    # shortcut: tube days are UTC dates and weather days are local; key both by local date
-    # once a farm sits far enough from UTC for a reading to land on the wrong day
-    start = datetime.now(UTC).date() - timedelta(days=HISTORY_DAYS + 1)
+    start = local_today - timedelta(days=HISTORY_DAYS + 1)
     runs: dict[str, list[float]] = {}
     longest = 0
     for p in spec["parcels"]:
         device = contract.terms_for(spec, p["id"]).get("sensors", {}).get("water_depth")
         if not device:
             continue
-        means = telemetry.daily_means(device, "water_depth_cm", HISTORY_DAYS + 1)
+        means = telemetry.daily_means(device, "water_depth_cm", HISTORY_DAYS + 1, offset_s=offset)
         by_day = {(start + timedelta(days=i + 1)).isoformat(): v for i, v in enumerate(means)}
         run: list[float] = []
         for d in reversed(past):
