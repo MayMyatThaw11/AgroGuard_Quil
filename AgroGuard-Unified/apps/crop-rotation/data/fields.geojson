@@ -1,0 +1,225 @@
+{
+  "type": "FeatureCollection",
+  "generated_at": "2026-11-14T04:40:48Z",
+  "retrieved_at": "2026-11-14T04:40:48Z",
+  "agent_base": {
+    "lat": 16.809,
+    "lon": 96.157,
+    "name": "Yangon advisory office (DEMO)"
+  },
+  "note": "DEMO field layout. Shapes, names, crop history and irrigation settings are illustrative.",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "F-01",
+      "properties": {
+        "id": "F-01",
+        "name": "Myaungmya demo field",
+        "centroid": [
+          16.62,
+          94.96
+        ],
+        "area_acres": 38.6,
+        "town_id": "myaungmya",
+        "town_name": "Myaungmya",
+        "town_distance_km": 3.9,
+        "power_grid": [
+          16.5,
+          95.0
+        ],
+        "crop_history": [
+          "rice",
+          "rice"
+        ],
+        "irrigation": "unavailable",
+        "status": "DEMO"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              94.958222,
+              16.618077
+            ],
+            [
+              94.96244,
+              16.618936
+            ],
+            [
+              94.961778,
+              16.621923
+            ],
+            [
+              94.95756,
+              16.621064
+            ],
+            [
+              94.958222,
+              16.618077
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "F-02",
+      "properties": {
+        "id": "F-02",
+        "name": "Pathein demo field",
+        "centroid": [
+          16.8,
+          94.78
+        ],
+        "area_acres": 38.5,
+        "town_id": "pathein",
+        "town_name": "Pathein",
+        "town_distance_km": 5.8,
+        "power_grid": [
+          17.0,
+          95.0
+        ],
+        "crop_history": [
+          "rice",
+          "rice"
+        ],
+        "irrigation": "available",
+        "status": "DEMO"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              94.777388,
+              16.798991
+            ],
+            [
+              94.78222,
+              16.798341
+            ],
+            [
+              94.782612,
+              16.801009
+            ],
+            [
+              94.77778,
+              16.801659
+            ],
+            [
+              94.777388,
+              16.798991
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "F-03",
+      "properties": {
+        "id": "F-03",
+        "name": "Bogale demo field",
+        "centroid": [
+          16.31,
+          95.42
+        ],
+        "area_acres": 39.4,
+        "town_id": "bogale",
+        "town_name": "Bogale",
+        "town_distance_km": 3.1,
+        "power_grid": [
+          16.5,
+          95.625
+        ],
+        "crop_history": [
+          "rice",
+          "rice"
+        ],
+        "irrigation": "sometimes",
+        "status": "DEMO"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              95.41897,
+              16.307656
+            ],
+            [
+              95.422533,
+              16.30925
+            ],
+            [
+              95.42103,
+              16.312344
+            ],
+            [
+              95.417467,
+              16.31075
+            ],
+            [
+              95.41897,
+              16.307656
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "F-04",
+      "properties": {
+        "id": "F-04",
+        "name": "Twante demo field",
+        "centroid": [
+          16.7352,
+          95.9548
+        ],
+        "area_acres": 38.0,
+        "town_id": "twante",
+        "town_name": "Twante",
+        "town_distance_km": 2.9,
+        "power_grid": [
+          16.5,
+          96.25
+        ],
+        "crop_history": [
+          "rice",
+          "rice"
+        ],
+        "irrigation": "unavailable",
+        "status": "DEMO"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              95.952659,
+              16.733616
+            ],
+            [
+              95.957151,
+              16.733917
+            ],
+            [
+              95.956941,
+              16.736784
+            ],
+            [
+              95.952449,
+              16.736483
+            ],
+            [
+              95.952659,
+              16.733616
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

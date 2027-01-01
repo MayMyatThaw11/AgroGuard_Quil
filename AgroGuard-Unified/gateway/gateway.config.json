@@ -1,5 +1,8 @@
 {
-  "gateway": { "host": "127.0.0.1", "port": 4000 },
+  "gateway": {
+    "host": "127.0.0.1",
+    "port": 4000
+  },
   "apps": {
     "agroguard": {
       "label": "AgroGuard",
@@ -19,6 +22,16 @@
       "backendDir": "../backend/agriquill",
       "apiPort": 8010,
       "apiUrl": "http://127.0.0.1:8010/api/v1/agriquill/health"
+    },
+    "cropRotation": {
+      "label": "Crop Rotation",
+      "description": "Garvesty (NASA Space Apps 2026): dry-season rotation planner, shown at /crop-rotation. Its frontend is served at /rotation/ through AgroGuard.",
+      "frontendDir": "../apps/crop-rotation/frontend",
+      "backendDir": "../apps/crop-rotation/backend",
+      "url": "http://localhost:5173/rotation/",
+      "fingerprint": "<title>Garvesty",
+      "apiPort": 8020,
+      "apiUrl": "http://127.0.0.1:8020/api/health"
     }
   }
 }

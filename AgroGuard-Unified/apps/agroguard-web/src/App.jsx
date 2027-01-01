@@ -11,6 +11,7 @@ import DashboardLayout from './layouts/DashboardLayout.jsx'
 import DiseaseDetectionPage from './pages/DiseaseDetectionPage.jsx'
 import FarmSimulationPage from './pages/FarmSimulationPage.jsx'
 import PhotoReviewPage from './pages/PhotoReviewPage.jsx'
+import CropRotationPage from './pages/CropRotationPage.jsx'
 import CouncilPage from './pages/CouncilPage.jsx'
 import PricingPage from './pages/PricingPage.jsx'
 import LandingPage from './LandingPage.jsx'
@@ -33,6 +34,7 @@ function App() {
         <Route path="/photo-review" element={<PhotoReviewPage />} />
         <Route path="/iot-simulation" element={<IoTSimulation />} />
         <Route path="/farm-simulation" element={<FarmSimulationPage />} />
+        <Route path="/crop-rotation" element={<CropRotationPage />} />
         <Route path="/pricing" element={<PricingPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

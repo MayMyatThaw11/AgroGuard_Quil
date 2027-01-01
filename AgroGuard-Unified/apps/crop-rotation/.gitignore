@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.pnpm-store/
+node_modules/
+frontend/dist/
+*.pyc
+.env
+.netrc
+_netrc
+.playwright-mcp/
+# raw SMAP history for the soil-moisture model (large; the cleaned table in data/models is committed)
+data/raw/appeears/ml_history/*.csv

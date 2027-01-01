@@ -12,6 +12,7 @@ proxy, copy or replace the app, and it has no npm dependencies of its own.
 |---|---|---|
 | (forwarded to) AgroGuard's landing page | http://localhost:5173/ | `apps/agroguard-web`'s own `npm run dev` |
 | **Farm Simulation** in AgroGuard's dashboard sidebar | http://localhost:5173/farm-simulation | the same `apps/agroguard-web` dev server |
+| **Crop Rotation** in AgroGuard's dashboard sidebar | http://localhost:5173/crop-rotation | the same dev server, plus `apps/crop-rotation/frontend` on :5174 |
 
 ## Ports
 
@@ -21,6 +22,8 @@ proxy, copy or replace the app, and it has no npm dependencies of its own.
 | 5173 | AgroGuard frontend, including the Farm Simulation page (Vite default) |
 | 8000 | AgroGuard API (its frontend's dev-proxy is hardcoded to this port) |
 | 8010 | Farm Simulation API, `backend/agriquill` (not its own 8000 default; see above) |
+| 5174 | Crop Rotation (Garvesty) frontend, shown by AgroGuard at `/rotation/` |
+| 8020 | Crop Rotation API, `apps/crop-rotation/backend` (optional; needs `apps/crop-rotation/.venv`) |
 
 ## Run
 

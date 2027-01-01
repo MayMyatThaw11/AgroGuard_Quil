@@ -60,6 +60,10 @@ check(
 const farmSim = await probe(apps.agroguard.farmSimulationUrl, apps.agroguard.farmSimulationFingerprint)
 check(farmSim.up && farmSim.matches, `${apps.agroguard.farmSimulationUrl} serves the Farm Simulation page`)
 
+// Crop Rotation (Garvesty) is served at /rotation/ through AgroGuard's own port.
+const rotation = await probe(apps.cropRotation.url, apps.cropRotation.fingerprint)
+check(rotation.up && rotation.matches, `${apps.cropRotation.url} serves the Crop Rotation page`)
+
 // The frontend's proxy must send each prefix to the right backend.
 const viaGuard = await (await fetch(new URL('/api/v1/health', apps.agroguard.url))).json().catch(() => null)
 check(viaGuard?.status !== undefined, `AgroGuard frontend proxy reaches AgroGuard API (${JSON.stringify(viaGuard)})`)
